@@ -664,7 +664,8 @@ away, or its object removed or hidden, takes it, and so does a hidden
 parent, on which Flash also drops the focus, which the player does not
 yet. In AS3 the object's `focusRect`, or where that is null the stage's
 `stageFocusRect`, decides as the focus moves, and a change of either
-later leaves it as it is; AVM1's rules are in docs/avm1.md. In a movie
+later leaves it as it is; set to anything but true, null or undefined,
+1 and "true" too, a `focusRect` is false; AVM1's rules are in docs/avm1.md. In a movie
 of both, an AVM1 movie AS3 loaded draws its focus's as its own tracker
 shows it, as Flash Player 32 draws it around a button Tab focuses there. Flash repaints only what changed, and drew a button's rectangle
 only where the button itself was repainted, so one whose hit area

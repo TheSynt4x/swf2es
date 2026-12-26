@@ -225,8 +225,7 @@ function highlightable(s: Scripting, d: DisplayObject): boolean {
     return false;
   }
 
-  const own = (d.object as { $focusRect?: unknown } | null)?.$focusRect;
-  return own === null || own === undefined ? s.stageFocusRect : s.rt.toBoolean(own);
+  return (d.object as { $focusRect?: boolean | null } | null)?.$focusRect ?? s.stageFocusRect;
 }
 
 /** A FocusEvent on `target`, naming `related`: whether a listener cancelled it. */
