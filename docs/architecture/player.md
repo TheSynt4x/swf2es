@@ -421,7 +421,9 @@ clip's own SWF's, which the case does not try across a loaded SWF.
 
 From version 10 a goto, once it happens, runs a frame of its own: what it
 placed is made alive, and anything frames placed that is still waiting to
-be, then `FRAME_CONSTRUCTED` is broadcast, the frame scripts due anywhere
+be, the rest of what another goto placed among them, where one of its
+children's constructors or listeners asks for this one, all in the
+display list's order (`goto-while-made`), then `FRAME_CONSTRUCTED` is broadcast, the frame scripts due anywhere
 on the display list run, the goto's new frame's among them, and
 `EXIT_FRAME` is broadcast, all before the goto returns to a listener that
 asked for it, or before the frame script that asked for it is left behind

@@ -54,8 +54,13 @@ export function bindLibrary(s: Scripting, swf: Swf, library: Library): void {
       return;
     }
 
-    // With what other clips' frames placed and is not made yet: Flash walks the display list
-    // once for all of it, not the goto's own first (`child-errors`).
+    // With what other clips' frames placed and is not made yet, and what a goto under way has
+    // yet to make: Flash walks the display list once for all of it, not the goto's own first
+    // (`child-errors`, `goto-while-made`).
+    if (placed.length > 0 && (library.version ?? 10) >= 10) {
+      takePlacing(s);
+    }
+
     if (placed.length > 0 && s.toConstruct.length > 0) {
       for (const { display, character } of placed.splice(0)) {
         s.toConstruct.push({ display, character, library });
@@ -432,12 +437,25 @@ export function constructPending(s: Scripting): void {
 }
 
 /**
- * The children a goto placed made alive, in order, each once: taken off
- * the list as it is made, so that a button's early frame among them that
- * makes the rest first leaves none to make again. One that fails is
- * reported, and the rest are still made, as in the construct phase.
+ * What the gotos under way, whose children's constructors and listeners
+ * ask for this one, have yet to make, for the next constructPending.
  */
-export function constructGoto(s: Scripting, goto: (typeof s.placing)[number]): void {
+export function takePlacing(s: Scripting): void {
+  for (let i = 0; i < s.placing.length; i++) {
+    const { placed, library } = s.placing[i];
+    for (const { display, character } of placed.splice(0)) {
+      s.toConstruct.push({ display, character, library });
+    }
+  }
+}
+
+/**
+ * The children a goto placed made alive, in order, each once: taken off
+ * the list as it is made, so that a goto or a button's early frame among
+ * them that makes the rest first leaves none to make again. One that fails
+ * is reported, and the rest are still made, as in the construct phase.
+ */
+function constructGoto(s: Scripting, goto: (typeof s.placing)[number]): void {
   for (let next = goto.placed.shift(); next; next = goto.placed.shift()) {
     if (!awaited(next.display)) {
       continue;

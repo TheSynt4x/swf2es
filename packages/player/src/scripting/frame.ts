@@ -15,7 +15,7 @@ import {
 import { advancing } from "../display/displayobject.js";
 import { finishSounds } from "../media/sounds.js";
 import type { Scripting } from "../scripting.js";
-import { constructGoto, constructPending } from "./construct.js";
+import { constructPending, takePlacing } from "./construct.js";
 
 /**
  * A script's jump to `frame`, playing or stopped: at once, or when the
@@ -119,14 +119,10 @@ export function cycle(s: Scripting, button: ButtonObject | null = null, settled 
   s.cycles++;
   let ended = -1;
   try {
-    // What frames placed and has yet to be made alive is made first.
+    // What frames placed and has yet to be made alive is made first, the rest of what the gotos
+    // under way placed too.
+    takePlacing(s);
     constructPending(s);
-    if (button !== null) {
-      // The children of the gotos under way too, which their parents' listeners look for.
-      for (const goto of [...s.placing]) {
-        constructGoto(s, goto);
-      }
-    }
 
     s.broadcast("frameConstructed");
     const root = s.stage ?? button;

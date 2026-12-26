@@ -339,6 +339,20 @@ function gotoNested(abc: Uint8Array): Uint8Array {
   );
 }
 
+/** Clips whose second frames place others, one of three and more on its third, one below it (GotoWhileMade.as). */
+function gotoWhileMade(abc: Uint8Array): Uint8Array {
+  const three = [named(1, 1, "one"), named(2, 1, "two"), named(3, 1, "three")];
+  return clipsOf(
+    abc,
+    [
+      [1, "Kid", [[]]],
+      [2, null, [[], three, [named(4, 1, "four")]]],
+      [3, null, [[], [named(1, 1, "other")]]],
+    ],
+    [[named(1, 3, "low"), named(2, 2, "a"), named(3, 3, "b")]],
+  );
+}
+
 /** Clips that leave the display list as they are put there, on the first frame and later ones (SelfRemoved.as). */
 function selfRemoved(abc: Uint8Array): Uint8Array {
   return clipsOf(
@@ -2682,6 +2696,16 @@ export const timelineCases: PlayerCase[] = [
     swf: gotoNested,
     script: "GotoNested",
     frames: 30,
+    capture: [],
+    tolerance: 0,
+    maxOutliers: 0,
+    root: true,
+  },
+  {
+    name: "goto-while-made",
+    swf: gotoWhileMade,
+    script: "GotoWhileMade",
+    frames: 40,
     capture: [],
     tolerance: 0,
     maxOutliers: 0,
