@@ -1181,12 +1181,13 @@ export class DisplayObject {
   /**
    * Apply record `i` of `places`: its transform, colour, name and
    * visibility; to one a script transformed, its name and clip depth only.
-   * An AS3 child keeps the name it was made with, whatever name a move or
-   * a loop's place gives it (`playhead-events`).
+   * An AS3 child keeps the name of the place that made it, or none,
+   * whatever name a move, a loop's or a goto's place gives it, made alive
+   * by then or not (`playhead-events`, `child-names-9`).
    */
   applyPlace(places: Places, i: number): void {
     const name = places.name(i);
-    if (name !== null && this.object === null) {
+    if (name !== null && (this.parent === null || this.parent.library?.avm1)) {
       this.name = name;
       this.timelineNamed = true;
     }

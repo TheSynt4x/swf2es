@@ -1113,12 +1113,20 @@ export class Code {
 
   /**
    * The SWF whose code is running, the innermost on the stack, as
-   * codeLibrary; null when only the player's is. More frames are asked of
-   * the engine than it keeps by default: the runtime's own, between a
-   * native and the method that called it, take most of those.
+   * codeLibrary; null when only the player's is.
    */
   runningLibrary(): Library | null {
-    return this.codeOrigin(avm2.captureStack(48))?.library ?? null;
+    return this.runningOrigin()?.library ?? null;
+  }
+
+  /**
+   * Where the code running came from. More frames are asked of the engine
+   * than it keeps by default: the runtime's own, between a native and the
+   * method that called it, take most of those. But each costs, a microsecond
+   * or more, and the first few nearly always have it.
+   */
+  private runningOrigin(): { url: string; library: Library } | undefined {
+    return this.codeOrigin(avm2.captureStack(16)) ?? this.codeOrigin(avm2.captureStack(48));
   }
 
   /**
@@ -1132,7 +1140,7 @@ export class Code {
       return true;
     }
 
-    if (this.oldestSwf >= version) {
+    if (!this.anyBefore(version)) {
       return false;
     }
 
@@ -1144,6 +1152,11 @@ export class Code {
     return this.newestSwf < version;
   }
 
+  /** Whether any SWF loaded is. */
+  anyBefore(version: number): boolean {
+    return this.oldestSwf < version;
+  }
+
   private sawVersion(library: Library): void {
     const version = library.version ?? 0;
     this.oldestSwf = Math.min(this.oldestSwf, version);
@@ -1152,7 +1165,7 @@ export class Code {
 
   /** The URL of the SWF whose code is running, as runningLibrary finds it; null when only the player's is. */
   runningUrl(): string | null {
-    return this.codeOrigin(avm2.captureStack(48))?.url ?? null;
+    return this.runningOrigin()?.url ?? null;
   }
 
   /**
