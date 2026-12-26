@@ -131,6 +131,8 @@ function search(
 interface Named {
   count: number;
   first: DisplayObject | null;
+  /** Whether a path that ends in it does not read it as one name, for a `.`, `/` or `:` in it. */
+  readonly parted: boolean;
 }
 
 /**
@@ -215,6 +217,17 @@ export class ChildNames {
     return named.first;
   }
 
+  /** The child that the path of `child`, one of them, finds; null where that takes reading the path. */
+  at(child: DisplayObject): DisplayObject | null {
+    const named = this.named.get(child.name);
+    if (named === undefined || named.parted) {
+      return null;
+    }
+
+    named.first ??= search(this.parent, child.name, this.caseSensitive);
+    return named.first;
+  }
+
   private enter(name: string): Named {
     if (this.named.size >= this.limit) {
       for (const [key, { count }] of this.named) {
@@ -229,7 +242,7 @@ export class ChildNames {
     const key = this.caseSensitive ? name : avm1.fold(name);
     let named = this.named.get(key);
     if (named === undefined) {
-      named = { count: 0, first: null };
+      named = { count: 0, first: null, parted: /[./:]/.test(name) };
       this.named.set(key, named);
     }
 

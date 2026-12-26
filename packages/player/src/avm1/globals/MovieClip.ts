@@ -826,6 +826,14 @@ export class ClipNative implements avm1.DisplayNative {
       return movie.faceOf(target);
     }
 
+    const { parent } = target;
+    if (parent !== null && nativeOf(parent)?.atItsPath()) {
+      const first = this.namesOf(parent).at(target);
+      if (first !== null) {
+        return movie.faceOf(first);
+      }
+    }
+
     // Flash reads the path again: "" finds what holds it. One with `/` or `:` is not followed.
     const path = movie.pathOf(target);
     const at = /[/:]/.test(path) ? null : movie.atPath(path.replace(/(?<!\.)\.$/, ""));
@@ -842,7 +850,9 @@ export class ClipNative implements avm1.DisplayNative {
     const { movie, target } = this;
     const holder = target.parent === null ? null : nativeOf(target.parent);
     const finds =
-      holder === null ? movie.levelOf(target) !== null : this.isFirst() && holder.atItsPath();
+      holder === null
+        ? movie.levelOf(target) !== null
+        : this.namesOf(target.parent as Container).at(target) === target && holder.atItsPath();
     if (!finds) {
       return false;
     }
@@ -851,12 +861,9 @@ export class ClipNative implements avm1.DisplayNative {
     return true;
   }
 
-  /** Whether it is what its name finds in its parent: never by a name that a path does not read as one. */
-  private isFirst(): boolean {
-    const { target } = this;
-    const parent = target.parent as Container;
+  private namesOf(parent: Container): ChildNames {
     parent.names ??= new ChildNames(parent, this.movie.version > 6);
-    return parent.names.find(target.name) === target && !/[./:]/.test(target.name);
+    return parent.names;
   }
 
   samePath(other: avm1.DisplayNative): boolean {
