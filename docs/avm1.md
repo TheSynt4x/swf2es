@@ -1704,7 +1704,9 @@ keeps its arguments as given, NaN and `{}` among them, and what a method
 makes is made by the class `flash.geom` has then, -1 where it has none.
 In doubles where Ruffle works in floats: `rotate`,
 `scale` and `translate` apply after the matrix, `concat` applies its
-argument after; `invert` of a singular matrix is the identity;
+argument after; `invert` takes each axis alone where neither `b` nor `c`
+is set, so that one scaled to 0 comes out infinite and the other as it
+is, while a singular matrix with either set is the identity;
 `createBox` without a rotation is NaN; `createGradientBox` scales by
 1/1638.4. A rectangle's `topLeft` and `size` are points of its values as
 they are; `contains*` of a NaN is undefined; `union` treats a size not

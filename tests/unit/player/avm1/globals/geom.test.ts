@@ -106,3 +106,41 @@ ${cases.map(([args]) => `through(${args});`).join("\n")}`);
     cases.map(([, expected]) => expected),
   );
 });
+
+test("Matrix.invert inverts an unturned matrix by axis, even one flattened, and makes a singular one the identity", async () => {
+  const cases: [string, string][] = [
+    ["2, 0, 0, 4, 8, 12", "(a=0.5, b=0, c=0, d=0.25, tx=-4, ty=-3)"],
+    ["2, 0, 0, 0, 8, 12", "(a=0.5, b=0, c=0, d=Infinity, tx=-4, ty=-Infinity)"],
+    ["0, 0, 0, 2, 8, 12", "(a=Infinity, b=0, c=0, d=0.5, tx=-Infinity, ty=-6)"],
+    ["-2, 0, 0, 0, 8, -12", "(a=-0.5, b=0, c=0, d=Infinity, tx=4, ty=Infinity)"],
+    ["2, 0, 0, 0, 8, 0", "(a=0.5, b=0, c=0, d=Infinity, tx=-4, ty=NaN)"],
+    ["0, 0, 0, 0, 0, 0", "(a=Infinity, b=0, c=0, d=Infinity, tx=NaN, ty=NaN)"],
+    ["0, false, '0', 4, 5, 6", "(a=Infinity, b=0, c=0, d=0.25, tx=-Infinity, ty=-1.5)"],
+    // Another axis' NaN, infinity or scale too small to multiply by is no matter.
+    ["0/0, 0, 0, 1, 3, 4", "(a=NaN, b=0, c=0, d=1, tx=NaN, ty=-4)"],
+    ["1/0, 0, 0, 1, 3, 4", "(a=0, b=0, c=0, d=1, tx=0, ty=-4)"],
+    [
+      "1e-200, 0, 0, 1e-200, 3, 0",
+      "(a=9.99999999999999e+199, b=0, c=0, d=9.99999999999999e+199, tx=-3e+200, ty=0)",
+    ],
+    // With a turn or a skew, through the determinant.
+    ["0, 1, 1, 0, 3, 4", "(a=0, b=1, c=1, d=0, tx=-4, ty=-3)"],
+    ["2, 0, 0.5, 4, 5, 6", "(a=0.5, b=0, c=-0.0625, d=0.25, tx=-2.125, ty=-1.5)"],
+    ["1, 2, 2, 4, 7, 9", "(a=1, b=0, c=0, d=1, tx=0, ty=0)"],
+    ["1, 1, 0, 0, 3, 4", "(a=1, b=0, c=0, d=1, tx=0, ty=0)"],
+    ["0, 0, 1, 0, 3, 4", "(a=1, b=0, c=0, d=1, tx=0, ty=0)"],
+    ["1e-200, 1e-200, 0, 1e-200, 3, 4", "(a=1, b=0, c=0, d=1, tx=0, ty=0)"],
+    ["1, 0/0, 0, 1, 3, 4", "(a=NaN, b=NaN, c=NaN, d=NaN, tx=NaN, ty=NaN)"],
+  ];
+  const played = await play(`
+function inverted(a, b, c, d, tx, ty) { var m = new flash.geom.Matrix(a, b, c, d, tx, ty); m.invert(); trace(m); return m; }
+${cases.map(([args]) => `inverted(${args});`).join("\n")}
+var m = inverted(49, 0, 0, 0.3, 49, 0.9); trace((m.a == 1 / 49) + " " + (m.tx == -49 * (1 / 49)) + " " + (m.ty == -0.9 * (1 / 0.3)));`);
+
+  assert.deepEqual(take(played), [
+    ...cases.map(([, expected]) => expected),
+    // Multiplied by the inverse scale, not divided by the scale.
+    "(a=0.0204081632653061, b=0, c=0, d=3.33333333333333, tx=-1, ty=-3)",
+    "true true true",
+  ]);
+});

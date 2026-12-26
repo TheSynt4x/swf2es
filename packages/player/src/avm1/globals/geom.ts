@@ -466,6 +466,13 @@ function matrixClass(realm: avm1.Realm): Obj {
   });
   method("invert", (self, _, v) => {
     const [a, b, c, d, tx, ty] = matrixOf(self, v);
+    // Without a turn or skew each axis is inverted alone, and one flattened to 0 leaves the other be.
+    if (b === 0 && c === 0) {
+      const ia = 1 / a;
+      const id = 1 / d;
+      return setMatrix(self, [ia, 0, 0, id, -tx * ia, -ty * id], v);
+    }
+
     const det = a * d - b * c;
     if (det === 0) {
       return setMatrix(self, [1, 0, 0, 1, 0, 0], v);
