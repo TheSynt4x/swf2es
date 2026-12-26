@@ -660,14 +660,22 @@ function colorObject(host: GeomHost, c: avm1.Value[] | null, v: number): Value {
   return makeGeom(host.realm, "ColorTransform", c ?? [1, 1, 1, 1, 0, 0, 0, 0], v);
 }
 
-/** A 16-bit integer, wrapped, as a clip's colour transform keeps each value. */
-export const int16 = (n: number) => ((n | 0) << 16) >> 16;
+/** The low 16 bits of an int, signed, as a clip's colour transform keeps each value. */
+export const int16 = (n: number) => (n << 16) >> 16;
 
-/** A multiplier as a clip keeps it, in 8.8 fixed point, 16 bits. */
-const fixed8 = (n: number) => int16(Math.trunc(n * 256)) / 256;
+/** A multiplier as a clip keeps it, 256ths cut toward zero, in 16 bits. */
+const fixed8 = (n: number) => int16(integer(n * 256)) / 256;
 
-/** An offset as a clip keeps it: whole, 16 bits (-66682.5 is -1147). */
-const offset16 = (n: number) => int16(Math.floor(n));
+/** An offset as a clip keeps it, cut toward zero, in 16 bits: -66682.5 is -1146. */
+const offset16 = (n: number) => int16(integer(n));
+
+/**
+ * One colour transform's multiplier by its parent's, and an offset through
+ * the parent's two: products of whole 256ths shifted down, so toward the
+ * lower number where setting one cuts toward zero.
+ */
+const mulThrough = (mul: number, by: number) => int16(Math.floor(mul * by * 256)) / 256;
+const addThrough = (add: number, by: number, plus: number) => int16(Math.floor(add * by) + plus);
 
 /** A display object's colour transform as ColorTransform's eight values. */
 function colorArgs(d: DisplayObject): number[] {
@@ -708,7 +716,7 @@ function setDisplayMatrix(d: DisplayObject, matrix: Value, v: number): void {
 /**
  * A native ColorTransform's values set as `d`'s colour transform, as a
  * clip keeps them: the multipliers in 8.8 fixed point, the offsets whole,
- * each 16 bits, wrapped (the corpus's `transform`: -66682.5 is -1147).
+ * each 16 bits, wrapped.
  */
 function setDisplayColor(d: DisplayObject, color: Value): void {
   const c = colorValues(color);
@@ -802,20 +810,20 @@ function transformClass(host: GeomHost): Obj {
         return undefined;
       }
 
-      // Each ancestor's applied after what is in it, each product kept as a clip keeps a
-      // colour transform (the corpus's `transform`).
+      // Each ancestor's applied after what is in it, each product in a clip's 16 bits (the
+      // corpus's `transform`: -523 through 127.5 is -1147).
       let c = colorArgs(d);
       for (let p = d.parent; p !== null; p = p.parent) {
         const o = colorArgs(p);
         c = [
-          fixed8(c[0] * o[0]),
-          fixed8(c[1] * o[1]),
-          fixed8(c[2] * o[2]),
-          fixed8(c[3] * o[3]),
-          offset16(c[4] * o[0] + o[4]),
-          offset16(c[5] * o[1] + o[5]),
-          offset16(c[6] * o[2] + o[6]),
-          offset16(c[7] * o[3] + o[7]),
+          mulThrough(c[0], o[0]),
+          mulThrough(c[1], o[1]),
+          mulThrough(c[2], o[2]),
+          mulThrough(c[3], o[3]),
+          addThrough(c[4], o[0], o[4]),
+          addThrough(c[5], o[1], o[5]),
+          addThrough(c[6], o[2], o[6]),
+          addThrough(c[7], o[3], o[7]),
         ];
       }
 

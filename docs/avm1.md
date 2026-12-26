@@ -1718,10 +1718,12 @@ read again as it is used, so it follows the clip: `matrix` a new Matrix
 in pixels, set where all six fields are its own, the translation cut to
 whole twips as `_x` is, toward zero, one that does not fit, NaN among
 them, to -107374182.4, and the rest in single precision (`0.1` reads
-0.100000001490116); `colorTransform` set as a clip keeps one, the multipliers in
-8.8 fixed point and the offsets whole, 16 bits each and wrapped, which
-the concatenation up the parents keeps at each step too
-(`concatenatedColorTransform`: -523 × 127.5 is -1147);
+0.100000001490116); `colorTransform` set as a clip keeps one, the
+multipliers in 8.8 fixed point and the offsets whole, each cut toward
+zero to an int of which 16 bits are kept (32768 is -32768, what fits no
+int 0), as Color's `setTransform` cuts its multipliers. The
+concatenation up the parents rounds each product down instead, in 16 bits
+at each step (`concatenatedColorTransform`: -523 × 127.5 is -1147);
 `concatenatedMatrix` to the stage; `pixelBounds` the box on the stage. A
 clip's `transform` is a new Transform of it each read, and one assigned
 gives it the matrix and colour transform of the Transform's clip.

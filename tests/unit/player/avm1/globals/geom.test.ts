@@ -40,3 +40,69 @@ var d = _root.createEmptyMovieClip("d", 2); d.transform = c.transform; trace(d.t
     ),
   ]);
 });
+
+test("a clip's colour offsets and multipliers are cut toward zero as they are set", async () => {
+  // As an offset and as a multiplier's 256ths; what no int holds is -2^31, whose low 16 bits are 0.
+  const cases: [string, string, string][] = [
+    ["10.7", "10,-10", "10.69921875"],
+    ["-0.999", "0,0", "-0.99609375"],
+    ["-1.5", "-1,1", "-1.5"],
+    ["0.003", "0,0", "0"],
+    ["-0.0078", "0,0", "-0.00390625"],
+    ["-255.9", "-255,255", "0.1015625"],
+    ["32767.9", "32767,-32767", "-0.1015625"],
+    ["32768", "-32768,-32768", "0"],
+    ["-32769.5", "32767,-32767", "-1.5"],
+    ["-66682.5", "-1146,1146", "-122.5"],
+    ["8388607.999", "-1,1", "-0.00390625"],
+    ["-8388609", "-1,1", "0"],
+    ["2147483647.5", "-1,1", "0"],
+    ["2147483648", "0,0", "0"],
+    ["4294967301", "0,0", "0"],
+    ["0/0", "0,0", "0"],
+    ["-1/0", "0,0", "0"],
+  ];
+  const played = await play(`
+var c = _root.createEmptyMovieClip("c", 1);
+function kept(n) {
+  c.transform.colorTransform = new flash.geom.ColorTransform(n, 1, 1, 1, n, -n, 0, 0);
+  var t = c.transform.colorTransform; trace(t.redOffset + "," + t.greenOffset + " " + t.redMultiplier);
+}
+${cases.map(([n]) => `kept(${n});`).join("\n")}
+var k = new Color(c); k.setTransform({ra: 4294967301, rb: 4294967301}); var t = k.getTransform(); trace(t.ra + "," + t.rb);
+k.setTransform({ra: 838860801, rb: 70000.7}); t = k.getTransform(); trace(t.ra + "," + t.rb);`);
+
+  // Color's offsets are taken modulo 2^32 where ColorTransform's are cast, its multipliers cast.
+  assert.deepEqual(take(played), [
+    ...cases.map(([, offsets, mul]) => `${offsets} ${mul}`),
+    "0,5",
+    "0,4464",
+  ]);
+});
+
+test("concatenatedColorTransform rounds each parent's product down, in 16 bits", async () => {
+  // A parent's multiplier and offset, a child's two, and red and green (the child's negated) through both.
+  const cases: [string, string][] = [
+    ["0.5, 0, 1, -3", "0.5,-0.5,-2,1"],
+    ["-0.5, 1, 1, 3", "-0.5,0.5,-1,2"],
+    ["0.3, 1, 0.7, -10", "0.20703125,-0.2109375,-2,3"],
+    ["-0.3, 1, 0.7, 10.9", "-0.2109375,0.20703125,-2,3"],
+    ["0.999, 0, 0.999, -1", "0.9921875,-0.99609375,-1,0"],
+    ["1.7, 200, 1.7, 200", "2.88671875,-2.890625,539,-140"],
+    ["127.5, 0, 1, -523", "127.5,-127.5,-1147,1146"],
+    ["2, 0, 1, 20000", "2,-2,-25536,25536"],
+    ["100, 0, 100, 0", "16,-16,0,0"],
+  ];
+  const played = await play(`
+var CT = flash.geom.ColorTransform; var p = _root.createEmptyMovieClip("p", 1); var k = p.createEmptyMovieClip("k", 1);
+function through(m, o, km, ko) {
+  p.transform.colorTransform = new CT(m, m, 1, 1, o, o, 0, 0); k.transform.colorTransform = new CT(km, -km, 1, 1, ko, -ko, 0, 0);
+  var t = k.transform.concatenatedColorTransform; trace([t.redMultiplier, t.greenMultiplier, t.redOffset, t.greenOffset]);
+}
+${cases.map(([args]) => `through(${args});`).join("\n")}`);
+
+  assert.deepEqual(
+    take(played),
+    cases.map(([, expected]) => expected),
+  );
+});
