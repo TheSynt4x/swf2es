@@ -28,10 +28,6 @@ import { constructPending, takePlacing } from "./construct.js";
  * has happened, and its cycle is to run.
  */
 export function gotoFrame(s: Scripting, clip: MovieClip, frame: number, play: boolean): boolean {
-  if ((clip.library.version ?? 10) <= 9) {
-    s.lateGoto(clip, frame);
-  }
-
   if (clip.scriptRuns) {
     clip.queuedGoto = frame;
     clip.queuedPlay = play;
@@ -55,10 +51,13 @@ export function gotoFrame(s: Scripting, clip: MovieClip, frame: number, play: bo
  * them; not one a script puts under it later (`sent-then-added-v9`).
  */
 export function landGoto(s: Scripting, clip: MovieClip, frame: number): void {
-  clip.gotoFrame(frame);
   if ((clip.library.version ?? 10) > 9) {
+    clip.gotoFrame(frame);
     return;
   }
+
+  s.lateGoto(clip, frame);
+  clip.gotoFrame(frame);
 
   // One a script has just made sits out this frame in its own one's stead, and so does each
   // under it (`fresh-clips-v9`).

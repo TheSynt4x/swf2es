@@ -294,8 +294,9 @@ and a button's early frame, take those registered before them, due in
 their own walk, which runs them in its order, and run those registered
 in it after it, before their `EXIT_FRAME`. Before version 10, a goto
 that a script asks for, to another frame with a script, puts the clip
-among them too, once for each goto: the frame a frame script's own goto
-lands on has its script run after the walk, not at once, and so has the
+among them too as it happens, once for each goto, of which a frame
+script's own is but the last it asked for (`goto-twice-9`): the frame that
+one lands on has its script run after the walk, not at once, and so has the
 frame another frame script sends a clip to, whose children the jump
 placed are made once that script returns, and run theirs after it. The
 walk runs the landing script as well only where the clip's frame had a

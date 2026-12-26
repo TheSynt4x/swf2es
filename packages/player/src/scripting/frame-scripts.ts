@@ -280,7 +280,9 @@ export function frameScriptRegistered(
  * scripts ran, before those of the children it places. The walk runs it
  * too where the clip's frame had a script due as it began, not yet run;
  * else, its script run or its frame without one, it passes the clip by,
- * as adl has it.
+ * as adl has it. Each goto that happens has it run, each of several to one
+ * frame too; of those the clip's own script asks for only the last does,
+ * once that returned (`goto-twice-9`).
  */
 export function lateGoto(s: Scripting, clip: MovieClip, frame: number): void {
   const target = Math.max(1, frame);

@@ -2900,6 +2900,17 @@ export const timelineCases: PlayerCase[] = [
     }),
   ),
   {
+    name: "goto-twice-9",
+    swf: (abc) =>
+      clipsOf(abc, [[1, null, [[], [], []]]], [[named(1, 1, "a"), named(2, 1, "b")]], 9),
+    script: "GotoTwice",
+    frames: 20,
+    capture: [],
+    tolerance: 0,
+    maxOutliers: 0,
+    root: true,
+  },
+  {
     name: "self-removed",
     swf: selfRemoved,
     script: "SelfRemoved",
