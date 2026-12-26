@@ -1736,8 +1736,9 @@ them, to -107374182.4, and the rest in single precision (`0.1` reads
 multipliers in 8.8 fixed point and the offsets whole, each cut toward
 zero to an int of which 16 bits are kept (32768 is -32768, what fits no
 int 0), as Color's `setTransform` cuts its multipliers. The
-concatenation up the parents rounds each product down instead, in 16 bits
-at each step (`concatenatedColorTransform`: -523 × 127.5 is -1147);
+concatenation of the parents' rounds each product down instead, in 16
+bits at each step (`concatenatedColorTransform`: -523 × 127.5 is -1147),
+from the root down, which tells from three in a row on;
 `concatenatedMatrix` to the stage; `pixelBounds` the box on the stage. A
 clip's `transform` is a new Transform of it each read, and one assigned
 gives it the matrix and colour transform of the Transform's clip.

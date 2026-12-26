@@ -107,6 +107,34 @@ ${cases.map(([args]) => `through(${args});`).join("\n")}`);
   );
 });
 
+test("concatenatedColorTransform multiplies from the root down, which three in a row tell", async () => {
+  // Flash Player 32's: the multipliers and offsets of three clips each in the next, the
+  // innermost's green ones negated, and red and green through them all.
+  const cases: [string, string][] = [
+    ["0.3, 1, 0.7, -10, 0.9, 7", "0.18359375,-0.1875,-1,-4"],
+    ["-0.7, 5, 0.3, 33, 0.51, -9", "-0.109375,0.10546875,-18,-21"],
+    ["100, 0, 100, 3, 0.1, 20", "1.5625,-1.5625,620,-20"],
+    ["0.999, 0, 0.999, -1, 0.999, -1", "0.98828125,-0.9921875,-2,-1"],
+    ["3.3, 200, 60, 20000, 1.7, 300", "-98.875,98.87109375,-16856,18057"],
+  ];
+  const played = await play(`
+var CT = flash.geom.ColorTransform; var g = _root.createEmptyMovieClip("g", 1); var p = g.createEmptyMovieClip("p", 1); var k = p.createEmptyMovieClip("k", 1);
+function show(d) { var t = d.transform.concatenatedColorTransform; trace([t.redMultiplier, t.greenMultiplier, t.redOffset, t.greenOffset]); }
+function through(gm, go, pm, po, km, ko) {
+  g.transform.colorTransform = new CT(gm, gm, 1, 1, go, go, 0, 0); p.transform.colorTransform = new CT(pm, pm, 1, 1, po, po, 0, 0);
+  k.transform.colorTransform = new CT(km, -km, 1, 1, ko, -ko, 0, 0); show(k);
+}
+${cases.map(([args]) => `through(${args});`).join("\n")}
+_root.transform.colorTransform = new CT(0.33, 0.61, 1, 1, 11, -7, 0, 0); through(${cases[0][0]}); show(_root);`);
+
+  assert.deepEqual(
+    take(played),
+    [...cases.map(([, expected]) => expected), "0.0546875,-0.11328125,10,-10"].concat(
+      "0.328125,0.609375,11,-7",
+    ),
+  );
+});
+
 test("Matrix.invert inverts an unturned matrix by axis, even one flattened, and makes a singular one the identity", async () => {
   const cases: [string, string][] = [
     ["2, 0, 0, 4, 8, 12", "(a=0.5, b=0, c=0, d=0.25, tx=-4, ty=-3)"],

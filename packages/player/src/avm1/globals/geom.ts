@@ -678,8 +678,8 @@ const fixed8 = (n: number) => int16(integer(n * 256)) / 256;
 const offset16 = (n: number) => int16(integer(n));
 
 /**
- * One colour transform's multiplier by its parent's, and an offset through
- * the parent's two: products of whole 256ths shifted down, so toward the
+ * One colour transform's multiplier by that above it, and an offset through
+ * the two above it: products of whole 256ths shifted down, so toward the
  * lower number where setting one cuts toward zero.
  */
 const mulThrough = (mul: number, by: number) => int16(Math.floor(mul * by * 256)) / 256;
@@ -818,20 +818,26 @@ function transformClass(host: GeomHost): Obj {
         return undefined;
       }
 
-      // Each ancestor's applied after what is in it, each product in a clip's 16 bits (the
-      // corpus's `transform`: -523 through 127.5 is -1147).
-      let c = colorArgs(d);
-      for (let p = d.parent; p !== null; p = p.parent) {
-        const o = colorArgs(p);
+      // From the root down, as Flash multiplies them: each product is cut to a clip's 16 bits
+      // (the corpus's `transform`: -523 through 127.5 is -1147), so from three on the order tells.
+      const path: DisplayObject[] = [];
+      for (let p: DisplayObject | null = d; p !== null; p = p.parent) {
+        path.push(p);
+      }
+
+      let c = colorArgs(path[path.length - 1]);
+      for (let i = path.length - 2; i >= 0; i--) {
+        const o = c;
+        const own = colorArgs(path[i]);
         c = [
-          mulThrough(c[0], o[0]),
-          mulThrough(c[1], o[1]),
-          mulThrough(c[2], o[2]),
-          mulThrough(c[3], o[3]),
-          addThrough(c[4], o[0], o[4]),
-          addThrough(c[5], o[1], o[5]),
-          addThrough(c[6], o[2], o[6]),
-          addThrough(c[7], o[3], o[7]),
+          mulThrough(own[0], o[0]),
+          mulThrough(own[1], o[1]),
+          mulThrough(own[2], o[2]),
+          mulThrough(own[3], o[3]),
+          addThrough(own[4], o[0], o[4]),
+          addThrough(own[5], o[1], o[5]),
+          addThrough(own[6], o[2], o[6]),
+          addThrough(own[7], o[3], o[7]),
         ];
       }
 
