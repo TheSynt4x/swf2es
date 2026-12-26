@@ -1043,5 +1043,6 @@ and reach the filters) and the JPEG and GIF fixtures, and checks that
 nothing traps or throws, that the same bytes decode alike, also with the
 arena filled with 0x00 and then 0xa5 first, so that no pixel is left over
 from an earlier image, that `imageSize` tells the decoded image's size,
-and none for a JPEG or a GIF that is refused, and that a valid image
-decodes right after; 45,000 cases find nothing.
+and none for a JPEG or a GIF that is refused, that a PNG damaged in its
+data alone has the whole one's pixels in each row before the damage, and
+that a valid image decodes right after; 100,000 cases find nothing.
