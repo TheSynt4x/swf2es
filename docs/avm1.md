@@ -2030,7 +2030,13 @@ keep a name's first value; `&nbsp;` decodes, and `&#0;` ends its text;
 declaration and DOCTYPE are found in any case and toString writes them
 first; `new XML(undefined)` parses nothing; an `XMLNode` without a type
 and a value is no node; and the prototypes' properties are in Flash's
-for..in order, XMLSocket's hidden.
+for..in order, XMLSocket's hidden. An attribute declares a prefix as
+`xmlns:` and the prefix, and the default namespace where its name and
+`xmlns` are the same as far as the shorter goes (`xml` and `xmlnsx` do),
+the first written of them; an empty URI hides an outer one and is null to
+`getNamespaceForPrefix`, as no declaration is; `namespaceURI` is worked
+out as it is first read and kept until the node is renamed (Flash
+Player 32).
 
 The text `XML`, `LoadVars`, `StyleSheet` and `loadVariables` load is read
 by one rule (`loadedText`, `avm1/net.ts`; the `avm1-loaded-text-swf*`
