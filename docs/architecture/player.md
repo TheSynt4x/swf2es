@@ -252,7 +252,9 @@ display list or not, in the order the objects first listened, with no
 capture or bubble phase. And `SymbolClass` binds its classes after an eager
 `DoABC` has run its initializer, so an instance that initializer makes of a
 bound class has no timeline children, and one the constructor makes has
-(`init`). A goto a frame script asks for waits until the script returns:
+(`init`). A goto asked for while the clip's own frame script runs, by the script
+or by another clip's that a goto in it runs, waits until the script
+returns, the last asked for alone (`goto-nested`):
 `currentFrame` and the children read as before it through the rest of the
 script, then the jump happens and the frame it lands on has its script run
 in the same phase (`gotos`), before the script of any child the jump placed,

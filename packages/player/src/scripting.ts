@@ -405,7 +405,7 @@ export class Scripting {
    * delivers them, before the timers that fall between frames.
    */
   readonly afterExitFrame: (() => void)[] = [];
-  /** The clip whose frame script is running, while one is: a goto it asks for waits for it to return. */
+  /** The clip whose frame script is running, the innermost, while one is. */
   inFrameScript: MovieClip | null = null;
   /** The display objects listening for each frame event, in the order they first listened; a broadcast reaches these. */
   readonly broadcasts = new Map<string, BroadcastTargets>();

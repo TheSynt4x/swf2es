@@ -199,7 +199,9 @@ function runClipScript(s: Scripting, o: MovieClip): boolean {
   // cycle runs scripts inside another's (`goto-cycle-nested`).
   const outer = s.inFrameScript;
   const placed = s.scriptPlaced.length;
+  const own = o.scriptRuns;
   s.inFrameScript = o;
+  o.scriptRuns = true;
   try {
     // Not of the clip: a method closure has its own, and a function's `this` is no script's.
     s.rt.call(script, s.rt.toplevelGlobal);
@@ -210,10 +212,11 @@ function runClipScript(s: Scripting, o: MovieClip): boolean {
     s.reportUncaught(error, script);
   } finally {
     s.inFrameScript = outer;
+    o.scriptRuns = own;
   }
 
   constructScriptPlaced(s, placed);
-  if (o.queuedGoto === null) {
+  if (o.queuedGoto === null || own) {
     return false;
   }
 

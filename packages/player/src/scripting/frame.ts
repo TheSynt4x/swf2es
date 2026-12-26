@@ -19,7 +19,9 @@ import { constructGoto, constructPending } from "./construct.js";
 
 /**
  * A script's jump to `frame`, playing or stopped: at once, or when the
- * frame script asking returns, as Flash defers a goto from one. The clip
+ * clip's own frame script returns, as Flash defers a goto while one runs,
+ * whatever asks for it: the script, or another clip's a goto in it runs
+ * (`goto-nested`). The last asked for happens. The clip
  * plays or stops as the goto happens, before the landing frame's script
  * runs, so a stop() or play() there has the last word, and one the asking
  * script calls after a deferred goto has none (`goto-stops`). Whether it
@@ -30,7 +32,7 @@ export function gotoFrame(s: Scripting, clip: MovieClip, frame: number, play: bo
     s.lateGoto(clip, frame);
   }
 
-  if (s.inFrameScript === clip) {
+  if (clip.scriptRuns) {
     clip.queuedGoto = frame;
     clip.queuedPlay = play;
     return false;

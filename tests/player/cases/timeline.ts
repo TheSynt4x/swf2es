@@ -327,6 +327,18 @@ function scriptErrors(abc: Uint8Array): Uint8Array {
   );
 }
 
+/** Two clips of five frames, one with a third like them on its later frames (GotoNested.as). */
+function gotoNested(abc: Uint8Array): Uint8Array {
+  return clipsOf(
+    abc,
+    [
+      [1, "Traced", [[], [], [], [], []]],
+      [2, "Traced", [[], [named(1, 1, "inside")], [], [], []]],
+    ],
+    [[named(1, 2, "a"), named(2, 1, "b")]],
+  );
+}
+
 /** Clips that leave the display list as they are put there, on the first frame and later ones (SelfRemoved.as). */
 function selfRemoved(abc: Uint8Array): Uint8Array {
   return clipsOf(
@@ -2659,6 +2671,16 @@ export const timelineCases: PlayerCase[] = [
     swf: scriptErrors,
     script: "ScriptErrors",
     // Flash's harness counts the EXIT_FRAMEs of the gotos' frames.
+    frames: 30,
+    capture: [],
+    tolerance: 0,
+    maxOutliers: 0,
+    root: true,
+  },
+  {
+    name: "goto-nested",
+    swf: gotoNested,
+    script: "GotoNested",
     frames: 30,
     capture: [],
     tolerance: 0,

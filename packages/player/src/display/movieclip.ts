@@ -223,7 +223,9 @@ export class MovieClip extends Container {
    * the round's order then (scripting/frame-scripts.ts' pruning).
    */
   listedAlways = false;
-  /** A goto a frame script asked for, taken when the script returns, as Flash defers it; null for none. */
+  /** Whether a frame script of its own is running, those of the gotos in it included. */
+  scriptRuns = false;
+  /** A goto asked for as its frame script ran, taken when that returns, as Flash defers it; null for none. */
   queuedGoto: number | null = null;
   /** Whether that goto plays or stops the clip, as it happens, not as it is asked for. */
   queuedPlay = false;
