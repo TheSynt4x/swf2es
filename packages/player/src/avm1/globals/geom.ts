@@ -605,7 +605,8 @@ function colorTransformClass(realm: avm1.Realm): Obj {
     "rgb",
     (self) => {
       const c = colors.get(self);
-      return c ? (((c[4] | 0) << 16) + ((c[5] | 0) << 8) + (c[6] | 0)) >>> 0 : undefined;
+      // Signed, and each offset over the ones above it, as Color's getRGB gives a clip's.
+      return c ? (integer(c[4]) << 16) | (integer(c[5]) << 8) | integer(c[6]) : undefined;
     },
     (self, args, v) => {
       const c = colors.get(self);

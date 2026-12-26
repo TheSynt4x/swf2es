@@ -1714,8 +1714,10 @@ above 0 as empty, so NaNs go into it; `equals` asks for a Rectangle.
 `normalize` leaves a point of no length as it is.
 
 `ColorTransform` keeps its eight values as given, its accessors defined
-alpha first, as for..in lists them backwards; `rgb` gives and sets the
-offsets, zeroing the multipliers. `Transform` holds a clip's AVM1 object,
+alpha first, as for..in lists them backwards; `rgb` gives the offsets as
+Color's `getRGB` does, signed, each cast to an int and one over 255 or
+below 0 reaching into the bits above it (offsets of 0, -1, 0 are -256),
+and sets them, zeroing the multipliers. `Transform` holds a clip's AVM1 object,
 read again as it is used, so it follows the clip: `matrix` a new Matrix
 in pixels, set where all six fields are its own, the translation cut to
 whole twips as `_x` is, toward zero, one that does not fit, NaN among

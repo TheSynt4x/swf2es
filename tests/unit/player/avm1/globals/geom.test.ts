@@ -144,3 +144,35 @@ var m = inverted(49, 0, 0, 0.3, 49, 0.9); trace((m.a == 1 / 49) + " " + (m.tx ==
     "true true true",
   ]);
 });
+
+test("ColorTransform.rgb is the signed colour of its offsets, each cut to an int and laid over the next", async () => {
+  const cases: [string, number][] = [
+    ["17, 34, 51", 0x112233],
+    ["255, 255, 255", 0xffffff],
+    ["0, -1, 0", -256],
+    ["1, 256, 0", 65536],
+    ["300, 300, 300", 0x12d2d2c],
+    ["-1.9, -2.9, -3.9", -3],
+    ["-0.5, 0, 0", 0],
+    ["32768, 0, 0", -2147483648],
+    ["65536, 1, 1", 257],
+    // A blue no int holds is the least one; red's and green's have no low bits to shift up.
+    ["1, 2, 0/0", -2147417600],
+    ["0, 0, 4294967297.5", -2147483648],
+    ["1/0, 1e10, 3", 3],
+  ];
+  const played = await play(`
+var CT = flash.geom.ColorTransform; var c = _root.createEmptyMovieClip("c", 1);
+function rgb(r, g, b) {
+  var t = new CT(1, 1, 1, 1, r, g, b, 9); trace(t.rgb);
+}
+${cases.map(([args]) => `rgb(${args});`).join("\n")}
+c.transform.colorTransform = new CT(1, 1, 1, 1, 0, -1, 0, 0); trace(new Color(c).getRGB() + " " + c.transform.colorTransform.rgb);
+var t = new CT(0.5, 0.5, 0.5, 0.5, 1, 2, 3, 4); t.rgb = -1; trace(t.rgb + " " + t);`);
+
+  assert.deepEqual(take(played), [
+    ...cases.map(([, expected]) => String(expected)),
+    "-256 -256",
+    "16777215 (redMultiplier=0, greenMultiplier=0, blueMultiplier=0, alphaMultiplier=0.5, redOffset=255, greenOffset=255, blueOffset=255, alphaOffset=4)",
+  ]);
+});
