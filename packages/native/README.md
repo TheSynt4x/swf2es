@@ -1000,25 +1000,32 @@ Once an image's pixels have begun, Flash draws it as far as it goes, as
 Flash Player 32 shows by AVM1's `loadBitmap` and by a `Loader` alike, and
 `src/image/wuffs.c` does the same:
 
-- A JPEG from its first scan on, whatever comes after: cut short, without
-  its EOI, with a DNL after the scan or a segment that is not a JPEG's.
-  What its scans do not reach is grey, 128 in each channel, opaque, as
-  Wuffs clears its buffers to that. Chrome draws a baseline one the same
-  way, and one without its EOI or with a DNL, but refuses a progressive one
-  cut in its scans. The input ends with the last scan's data and 8 zero
-  bytes, which Wuffs, reading ahead, wants to finish a whole scan; those
-  give a cut one a block or so before the grey, and differ from Flash's
-  there. A progressive one whose tables between scans are wrong keeps what
-  the scans before drew, where Flash gives its size and no pixels.
+- A JPEG from its first scan on, whatever comes after: cut short,
+  without its EOI, with a DNL after the scan, a segment that is not a
+  JPEG's or another image begun within a scan. What its scans do not
+  reach is grey, 128 in each channel, opaque, as Wuffs clears its
+  buffers to that. Chrome draws a baseline one the same way, and one
+  without its EOI or with a DNL, but refuses a progressive one cut in
+  its scans. The input ends with the last scan's data and 8 zero bytes,
+  which Wuffs, reading ahead, wants to finish a whole scan; those give a
+  cut one a block or so before the grey, and differ from Flash's there.
+  A progressive one whose tables between scans are wrong keeps what the
+  scans before drew, where Flash gives its size and no pixels, and so
+  does one cut inside a DHT or SOS segment after its first scan, which
+  Flash refuses.
 - A GIF from its first frame's data on. The rest is transparent, as in
   Chrome where that draws one, where Flash gives it the first colour of its
   palette.
 - A PNG whose chunks are whole and whose rows are more than it says, fewer,
-  or of an unknown filter, and one whose zlib stream lacks its Adler-32.
-  Missing rows are black, or transparent if it has alpha. Chrome shows one
-  of too many rows and refuses the others. From an unknown filter on the
-  rows are missing here, where Flash takes that one as unfiltered and goes
-  on.
+  or of an unknown filter, and one whose zlib stream lacks its Adler-32,
+  an interlaced one the passes and rows that came. Missing rows are black,
+  or transparent if it has alpha or a tRNS chunk. Flash has them of samples
+  of 0: the first colour of a palette, with its alpha, and opaque black for
+  a grey or RGB one, whose tRNS key is another colour. It also draws the
+  part of a row that came, which is missing here. Chrome shows one of too
+  many rows and refuses the others. From an unknown filter on the rows are
+  missing here, where Flash takes that one as unfiltered and goes on, and
+  so are those in IDATs after a chunk of another kind, which Flash reads.
 
 Where Flash is laxer still, both paths refuse:
 

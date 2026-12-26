@@ -670,20 +670,24 @@ What is cut short or damaged Flash Player 32 draws as far as it goes,
 whether a tag or a `Loader` brings it, and Wuffs' path does too: a JPEG,
 progressive ones included, from its first scan on, without its EOI or
 with a DNL after the scan, what the scans do not reach grey; a GIF from
-its first frame's data on; and a PNG of more or fewer rows than it says or
-an unknown filter, its missing rows black, or transparent if it has
-alpha. Chrome draws the JPEGs that are missing their end too, but none of
-a progressive one cut in its scans, nor most GIFs cut short, nor a PNG of
-too few rows. Three things still differ from Flash there: a damaged GIF's
-rest is transparent, not of its first colour, as that of a screen its
-frame does not cover is; a PNG's rows from an unknown filter on are
-black, where Flash takes that row as unfiltered and goes on; and a
-progressive JPEG with a damaged table between its scans keeps what the
-scans before drew, where Flash gives a bitmap of its size without pixels.
-A PNG with a wrong CRC, a wrong Adler-32 or wrong codes is such a bitmap
-in Flash too, and 0 × 0 here. Flash also shows, and Wuffs refuses, a PNG
-whose last IDAT's CRC is wrong as far as the IDATs before it go, and one
-with a second IHDR or an unknown critical chunk.
+its first frame's data on; and a PNG of more or fewer rows than it says
+or an unknown filter, its missing rows black, or transparent if it has
+alpha or a tRNS chunk. Chrome draws the JPEGs that are missing their end
+too, but none of a progressive one cut in its scans, nor most GIFs cut
+short, nor a PNG of too few rows. Some things still differ from Flash
+there: a damaged GIF's rest is transparent, not of its first colour, as
+that of a screen its frame does not cover is; a PNG's missing rows are
+in Flash of samples of 0, so of its palette's first colour, with that
+one's alpha, or opaque black in a grey or RGB one with a tRNS key; a
+PNG's rows from an unknown filter on are missing, where Flash takes that
+row as unfiltered and goes on; and a progressive JPEG with a damaged
+table between its scans, or cut inside a DHT or SOS segment there, keeps
+what the scans before drew, where Flash gives the first a bitmap of its
+size without pixels and refuses the second. A PNG with a wrong CRC, a
+wrong Adler-32 or wrong codes is such a bitmap in Flash too, and 0 × 0
+here. Flash also shows, and Wuffs refuses, a PNG whose last IDAT's CRC
+is wrong as far as the IDATs before it go, and one with a second IHDR or
+an unknown critical chunk.
 
 Flash's JPEG decoding matches
 Chrome's to within 2 a channel at 4:4:4, but at 4:2:0 Flash's chroma is
