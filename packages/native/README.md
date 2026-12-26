@@ -938,8 +938,9 @@ The 768 ATFs of a set of Alternativa3D demos, old-header Compressed up to
 
 `decodeImage(data, format, limit?)` decodes a PNG, a JPEG or a GIF to
 straight (not premultiplied) RGBA, rows from the top, or gives null for
-a file that is not of its format, is corrupt or cut short, or has more
-than `limit` pixels (at most `MAX_IMAGE_PIXELS`, 2^25, so that a
+a file that is not of its format, is corrupt before its pixels begin (one
+damaged or cut short after that is drawn as far as it goes, below), or has
+more than `limit` pixels (at most `MAX_IMAGE_PIXELS`, 2^25, so that a
 progressive JPEG's coefficients and the pixels fit the module's 1 GiB of
 memory; Flash's Loader is not as bounded, and decodes a PNG of 16384 by
 16384, though a BitmapData it constructs holds at most 2^24 - 1 pixels).
@@ -952,12 +953,9 @@ in the browser build as a chunk of its own.
 
 `imageSize(data, format, limit?)` tells the size `decodeImage` would give
 a file without decoding it, some 5 ms for a PNG of 5 MB, whose CRCs it
-checks. It gives null for what `decodeImage` refuses before it decodes,
-a baseline JPEG's tables among it, and for a file that is not there to its
-end, a JPEG without its EOI or a GIF that stops within its first frame.
-Where it gives a size, `decodeImage` may still refuse a GIF or a
-progressive JPEG for the data in it, which has no checksum, but gives no
-other size.
+checks, or a JPEG of 4 megapixels, whose tables it reads. It gives null
+where `decodeImage` does, but for a PNG whose CRCs are right and whose
+compressed data is wrong, which only decoding it finds.
 
 The decoders are Wuffs' (`vendor/wuffs`, swf2es/wuffs, a fork of
 google/wuffs-mirror-release-c, `release/c/wuffs-v0.4.c`), compiled
@@ -998,30 +996,52 @@ tables and then its EOI, is refused, as Flash refuses it (IOError 2124),
 where Wuffs would give a frame it wrote no pixel of; every image's pixels
 are cleared first all the same, so that none shows what the arena held.
 
-Where Flash is laxer, both paths refuse:
+Once an image's pixels have begun, Flash draws it as far as it goes, as
+Flash Player 32 shows by AVM1's `loadBitmap` and by a `Loader` alike, and
+`src/image/wuffs.c` does the same:
 
-- Flash decodes a JPEG without its EOI, one whose baseline scan is cut
-  short, and a GIF whose LZW data is cut short, at their full size, which
-  Chrome and Wuffs refuse; a progressive JPEG cut short all three refuse.
-- Flash decodes some PNGs cut short in part, the rest transparent: one
-  whose only IDAT ends halfway, IEND after it, and one whose second IDAT
-  has a wrong CRC.
+- A JPEG from its first scan on, whatever comes after: cut short, without
+  its EOI, with a DNL after the scan or a segment that is not a JPEG's.
+  What its scans do not reach is grey, 128 in each channel, opaque, as
+  Wuffs clears its buffers to that. Chrome draws a baseline one the same
+  way, and one without its EOI or with a DNL, but refuses a progressive one
+  cut in its scans. The input ends with the last scan's data and 8 zero
+  bytes, which Wuffs, reading ahead, wants to finish a whole scan; those
+  give a cut one a block or so before the grey, and differ from Flash's
+  there. A progressive one whose tables between scans are wrong keeps what
+  the scans before drew, where Flash gives its size and no pixels.
+- A GIF from its first frame's data on. The rest is transparent, as in
+  Chrome where that draws one, where Flash gives it the first colour of its
+  palette.
+- A PNG whose chunks are whole and whose rows are more than it says, fewer,
+  or of an unknown filter, and one whose zlib stream lacks its Adler-32.
+  Missing rows are black, or transparent if it has alpha. Chrome shows one
+  of too many rows and refuses the others. From an unknown filter on the
+  rows are missing here, where Flash takes that one as unfiltered and goes
+  on.
+
+Where Flash is laxer still, both paths refuse:
+
+- Flash decodes in part a PNG whose second IDAT has a wrong CRC.
 - Flash shows a PNG whose zlib stream ends before an IDAT with a wrong
-  CRC (an empty one, or one of the Adler-32 alone), and one whose IDAT
-  lacks the Adler-32 before IEND, as the data is all there.
+  CRC (an empty one, or one of the Adler-32 alone), as the data is all
+  there.
 - Flash shows a PNG with a second IHDR before its IDATs, and one with an
   unknown critical chunk whose CRC is right; Wuffs refuses both.
+- Flash gives a PNG with a wrong CRC, a wrong Adler-32 or wrong codes, and
+  a GIF cut within its first frame's header, a bitmap of its size that has
+  no pixels.
 
 A 1600 by 1200 picture decodes in about 22 ms as a 4:2:0 JPEG, 49 ms
 progressive, 17 ms as an RGB PNG, 20 ms as RGBA and 3 ms as a GIF, in node
 on a desktop CPU. Wuffs is memory safe by construction: a corrupt image is
-an error, never a stray read or write. `node tests/fuzz/image.ts [cases]
+an error, or drawn in part, never a stray read or write. `node tests/fuzz/image.ts [cases]
 [seed]` mutates PNGs of every layout (mostly with their CRCs made right
 again, so that corrupt data reaches the inflater, and a third of them with
 their scanlines changed and compressed again, so that they pass Adler-32
 and reach the filters) and the JPEG and GIF fixtures, and checks that
 nothing traps or throws, that the same bytes decode alike, also with the
 arena filled with 0x00 and then 0xa5 first, so that no pixel is left over
-from an earlier image, that `imageSize` tells no other size than the
-decoded image's, and that a valid image decodes right after; 40,000
-cases find nothing.
+from an earlier image, that `imageSize` tells the decoded image's size,
+and none for a JPEG or a GIF that is refused, and that a valid image
+decodes right after; 45,000 cases find nothing.

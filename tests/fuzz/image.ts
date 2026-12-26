@@ -14,7 +14,8 @@
 //   - give the same for the same bytes twice, and the same again from a
 //     module of its own whose free memory is first filled with 0x00 and
 //     then with 0xa5, so that no pixel is what an earlier image left;
-//   - tell a size, where imageSize tells one, that is the image's;
+//   - tell a size, by imageSize, that is the image's, where it gives one, and
+//     none for a JPEG or a GIF where it gives none;
 //   - leave the module working: a valid image decodes exactly right after.
 //
 // The seeds are tests/unit/native-image/'s PNG cases and its JPEG and GIF
@@ -194,11 +195,14 @@ const poisoned = (
 ).exports as unknown as Exports;
 const FORMATS = { png: 0, jpeg: 1, gif: 2 } as const;
 
+/** The bytes the module wants after a file, as src/image/index.ts leaves them. */
+const PAD = 8;
+
 /** Where `poisoned`'s arena ends after decoding `data`, input and all. */
 function arenaEnd(data: Uint8Array, format: Format): number {
   const x = poisoned;
   x.reset();
-  const at = x.alloc(data.length);
+  const at = x.alloc(data.length + PAD);
   new Uint8Array(x.memory.buffer, at, data.length).set(data);
   x.decodeImage(at, data.length, FORMATS[format], LIMIT);
   return x.alloc(1);
@@ -208,7 +212,7 @@ function arenaEnd(data: Uint8Array, format: Format): number {
 function decodePoisoned(data: Uint8Array, format: Format, fill: number, end: number) {
   const x = poisoned;
   x.reset();
-  const at = x.alloc(data.length);
+  const at = x.alloc(data.length + PAD);
   new Uint8Array(x.memory.buffer).fill(fill, at + data.length, end);
   new Uint8Array(x.memory.buffer, at, data.length).set(data);
   if (x.decodeImage(at, data.length, FORMATS[format], LIMIT) !== 0) {
@@ -233,7 +237,7 @@ for (const { data, format } of seeds) {
 }
 
 let decoded = 0;
-/** Files whose size is told though their pixels do not decode, as nothing before them is wrong. */
+/** PNGs whose size is told though their pixels do not decode, as nothing before them is wrong. */
 let sizedAlone = 0;
 const started = performance.now();
 for (let i = 0; i < caseCount; i++) {
@@ -275,9 +279,11 @@ for (let i = 0; i < caseCount; i++) {
   }
 
   const size = imageSize(data, format, LIMIT);
-  if (size && image && (size.width !== image.width || size.height !== image.height)) {
+  if (
+    image ? size?.width !== image.width || size.height !== image.height : size && format !== "png"
+  ) {
     throw new Error(
-      `case ${i}: ${size.width}x${size.height} told, ${image.width}x${image.height} decoded`,
+      `case ${i}: ${size?.width}x${size?.height} told, ${image?.width}x${image?.height} decoded`,
     );
   } else if (size && !image) {
     sizedAlone++;

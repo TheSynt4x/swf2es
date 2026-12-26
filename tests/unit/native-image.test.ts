@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { deflateSync, inflateSync } from "node:zlib";
 import {
   decodeImage,
   imageSize,
@@ -27,6 +28,18 @@ function pixel(image: { width: number; rgba: Uint8Array }, x: number, y: number)
   const at = (y * image.width + x) * 4;
   return [...image.rgba.subarray(at, at + 4)];
 }
+
+/** Where a JPEG's first scan's header is. */
+function scanOf(jpeg: Uint8Array): number {
+  let at = 2;
+  while (!(jpeg[at] === 0xff && jpeg[at + 1] === 0xda)) {
+    at += 2 + ((jpeg[at + 2] << 8) | jpeg[at + 3]);
+  }
+
+  return at;
+}
+
+const join = (...parts: Uint8Array[]) => new Uint8Array(Buffer.concat(parts));
 
 test("PNGs of every colour type, depth and interlacing decode exactly", () => {
   for (const c of pngCases()) {
@@ -78,8 +91,8 @@ test("what is not an image of its format, or too large, is refused, and the modu
     ["a GIF named a PNG", gif, "png"],
     ["a PNG cut short", png.subarray(0, png.length - 20), "png"],
     ["a PNG without its header", png.subarray(0, 30), "png"],
-    ["a JPEG cut short", jpeg.subarray(0, jpeg.length >> 1), "jpeg"],
-    ["a GIF cut short", gif.subarray(0, gif.length >> 1), "gif"],
+    ["a JPEG cut short in its scan's header", jpeg.subarray(0, scanOf(jpeg) + 8), "jpeg"],
+    ["a GIF cut short in its frame's header", gif.subarray(0, gif.indexOf(0x2c, 781) + 9), "gif"],
   ];
   for (const [what, data, format] of refused) {
     assert.equal(decodeImage(data, format), null, what);
@@ -137,16 +150,6 @@ test("CRCs are checked through the IDATs and zlib's Adler-32 too, and what follo
   const flipLast = (body: Uint8Array) => {
     body[body.length - 1] ^= 0xff;
   };
-  const join = (...parts: Uint8Array[]) => {
-    const out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
-    let at = 0;
-    for (const part of parts) {
-      out.set(part, at);
-      at += part.length;
-    }
-
-    return out;
-  };
   // IHDR's CRC, the 4 bytes after its 13.
   const header = png.slice();
   header[8 + 8 + 13] ^= 0xff;
@@ -194,11 +197,7 @@ test("CRCs are checked through the IDATs and zlib's Adler-32 too, and what follo
 
 test("a JPEG without a scan is refused, as Flash refuses it, not given the last image's pixels", () => {
   const jpeg = fixture("baseline-444.jpg");
-  let sos = 2;
-  while (!(jpeg[sos] === 0xff && jpeg[sos + 1] === 0xda)) {
-    sos += 2 + ((jpeg[sos + 2] << 8) | jpeg[sos + 3]);
-  }
-
+  const sos = scanOf(jpeg);
   const scanless = new Uint8Array(sos + 2);
   scanless.set(jpeg.subarray(0, sos));
   scanless.set([0xff, 0xd9], sos);
@@ -212,7 +211,140 @@ test("a JPEG without a scan is refused, as Flash refuses it, not given the last 
   assert.equal(imageTraps(), 0);
 });
 
-test("an image's size is told as decoding gives it, and not where the file is cut short", () => {
+/** Whether each of `rows` of two images' pixels is the same. */
+const alike = (a: Uint8Array, b: Uint8Array, stride: number, rows: number) =>
+  Buffer.compare(a.subarray(0, stride * rows), b.subarray(0, stride * rows)) === 0;
+
+test("a JPEG is drawn as far as its scans go, the rest grey, as Flash draws it", () => {
+  const lines = Uint8Array.of(0xff, 0xdc, 0, 4, 0, 23);
+  for (const name of Object.keys(digests).filter((n) => n.endsWith(".jpg"))) {
+    const jpeg = fixture(name);
+    const whole = decodeImage(jpeg, "jpeg")?.rgba;
+    assert.ok(whole, name);
+
+    // Without its EOI, whatever is in its place, and with a DNL, its height told after a scan.
+    const end = jpeg.length - 2;
+    const scans = jpeg.subarray(0, end);
+    for (const [what, file] of [
+      ["no EOI", scans],
+      ["half of one", jpeg.subarray(0, end + 1)],
+      ["half of another marker", join(scans, Uint8Array.of(0xff, 0xda))],
+      ["a DNL", join(scans, lines, jpeg.subarray(end))],
+      ["a DNL and no EOI", join(scans, lines)],
+      ["another image after it", join(jpeg, fixture("gray.jpg"))],
+    ] as const) {
+      assert.deepEqual(decodeImage(file, "jpeg")?.rgba, whole, `${name}: ${what}`);
+    }
+
+    // Cut short: alike after other images, whose pixels are in the memory it is given.
+    const start = scanOf(jpeg);
+    const cut = jpeg.subarray(0, start + ((jpeg.length - start) >> 1));
+    const first = decodeImage(cut, "jpeg")?.rgba;
+    assert.ok(first, name);
+    decodeImage(jpeg, "jpeg");
+    assert.deepEqual(decodeImage(cut, "jpeg")?.rgba, first, name);
+  }
+
+  // A baseline one's scan goes down it, and holds nothing of what it does not reach.
+  const jpeg = fixture("baseline-420.jpg");
+  const start = scanOf(jpeg);
+  const whole = decodeImage(jpeg, "jpeg");
+  const cut = decodeImage(jpeg.subarray(0, jpeg.length - ((jpeg.length - start) >> 2)), "jpeg");
+  assert.ok(whole && cut);
+  assert.equal(alike(cut.rgba, whole.rgba, 37 * 4, 8), true);
+  assert.equal(alike(cut.rgba, whole.rgba, 37 * 4, 23), false);
+  assert.deepEqual(pixel(cut, 36, 22), [128, 128, 128, 255]);
+  const none = decodeImage(jpeg.subarray(0, start + 2 + jpeg[start + 3]), "jpeg");
+  assert.deepEqual(none && [pixel(none, 20, 2), pixel(none, 36, 22)], [
+    [128, 128, 128, 255],
+    [128, 128, 128, 255],
+  ]);
+
+  // A progressive one's height may be told between its scans, and scans that are wrong, or
+  // whose tables are, leave what the ones before them drew.
+  const progressive = fixture("progressive-420.jpg");
+  const codes = scanOf(progressive) + 2 + 12;
+  const next = progressive.findIndex((b, i) => i >= codes && b === 0xff && progressive[i + 1] > 0);
+  const [head, tail] = [progressive.subarray(0, next), progressive.subarray(next)];
+  assert.deepEqual(
+    decodeImage(join(head, lines, tail), "jpeg")?.rgba,
+    decodeImage(progressive, "jpeg")?.rgba,
+  );
+  const wrongTable = Uint8Array.of(0xff, 0xc4, 0, 4, 0xff, 0xff);
+  const coarse = decodeImage(head, "jpeg")?.rgba;
+  assert.ok(coarse);
+  assert.deepEqual(decodeImage(join(head, wrongTable, tail), "jpeg")?.rgba, coarse);
+  assert.notDeepEqual(decodeImage(progressive, "jpeg")?.rgba, coarse);
+  assert.equal(imageTraps(), 0);
+});
+
+test("a GIF is drawn as far as its codes go, the rest transparent", () => {
+  const gif = fixture("plain.gif");
+  const whole = decodeImage(gif, "gif");
+  const cut = decodeImage(gif.subarray(0, gif.length - ((gif.length - 781) >> 1)), "gif");
+  assert.ok(whole && cut);
+  assert.equal(alike(cut.rgba, whole.rgba, 37 * 4, 4), true);
+  assert.deepEqual([pixel(whole, 36, 22)[3], pixel(cut, 36, 22)], [255, [0, 0, 0, 0]]);
+  assert.equal(imageTraps(), 0);
+});
+
+test("a PNG of too many rows, too few or of an unknown filter is drawn, as Flash draws it", () => {
+  for (const name of ["type 2 depth 8", "type 6 depth 8", "type 3 depth 8"]) {
+    const c = pngCases().find((candidate) => candidate.name === name);
+    assert.ok(c, name);
+    const { png, rgba } = writePng(c);
+    const change = (what: (rows: Buffer) => Uint8Array) => {
+      const image = decodeImage(withRows(png, what), "png");
+      assert.ok(image, name);
+      return image;
+    };
+
+    assert.deepEqual(change((rows) => Buffer.concat([rows, rows])).rgba, rgba, name);
+
+    // Five rows of eleven, and one cut short.
+    const stride = c.width * 4;
+    const row = (rows: Buffer) => rows.length / c.height;
+    const short = change((rows) => rows.subarray(0, 5 * row(rows) + 3));
+    assert.equal(alike(short.rgba, rgba, stride, 5), true, name);
+    const rest = name === "type 2 depth 8" ? [0, 0, 0, 255] : [0, 0, 0, 0];
+    if (name !== "type 3 depth 8") {
+      assert.deepEqual(pixel(short, 12, 10), rest, name);
+    }
+
+    const filtered = change((rows) => {
+      rows[6 * row(rows)] = 9;
+      return rows;
+    });
+    assert.equal(alike(filtered.rgba, rgba, stride, 6), true, name);
+  }
+
+  assert.equal(imageTraps(), 0);
+});
+
+/** `png` with its scanlines as `change` makes them. */
+function withRows(png: Uint8Array, change: (rows: Buffer) => Uint8Array): Uint8Array {
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  let start = 8;
+  const parts: Uint8Array[] = [];
+  let at = 8;
+  for (; at < png.length; at += 12 + view.getUint32(at)) {
+    if (String.fromCharCode(...png.subarray(at + 4, at + 8)) === "IDAT") {
+      start = parts.length > 0 ? start : at;
+      parts.push(png.subarray(at + 8, at + 8 + view.getUint32(at)));
+    } else if (parts.length > 0) {
+      break;
+    }
+  }
+
+  const codes = deflateSync(change(inflateSync(Buffer.concat(parts))));
+  const idat = join(new Uint8Array(4), Buffer.from("IDAT"), codes, new Uint8Array(4));
+  const chunk = new DataView(idat.buffer);
+  chunk.setUint32(0, codes.length);
+  chunk.setUint32(8 + codes.length, crc32(idat.subarray(4, 8 + codes.length)));
+  return join(png.subarray(0, start), idat, png.subarray(at));
+}
+
+test("an image's size is told as decoding gives it, wherever the file is cut short", () => {
   const files: [string, Uint8Array, "png" | "jpeg" | "gif"][] = [
     ...pngCases().map((c) => [c.name, writePng(c).png, "png"] as [string, Uint8Array, "png"]),
     ...Object.keys(digests).map(
@@ -255,16 +387,10 @@ test("an image's size is told as decoding gives it, and not where the file is cu
     assert.equal(decodeImage(jpeg, "jpeg"), null, marker.toString(16));
   }
 
-  // Damage in a GIF's codes or a progressive JPEG's scans is found by decoding them alone.
-  for (const [name, format] of [
-    ["transparent.gif", "gif"],
-    ["progressive-420.jpg", "jpeg"],
-  ] as const) {
-    const damaged = fixture(name);
-    damaged[Math.floor(damaged.length / 2) + 8] ^= 0xff;
-    assert.deepEqual(imageSize(damaged, format), { width: 37, height: 23 }, name);
-    assert.equal(decodeImage(damaged, format), null, name);
-  }
-
+  // Wrong codes of a PNG, whose chunks are whole, are found by decoding them alone.
+  const { png } = writePng(pngCases()[0]);
+  const wrong = changeChunk(png, "IDAT", (body) => body.fill(0xff, 2, 8), true);
+  assert.deepEqual(imageSize(wrong, "png"), { width: 13, height: 11 });
+  assert.equal(decodeImage(wrong, "png"), null);
   assert.equal(imageTraps(), 0);
 });

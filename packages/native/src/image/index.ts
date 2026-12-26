@@ -3,7 +3,7 @@
 // an image decoder of their own, as node, Deno and Bun are. Each call
 // copies the file into the module's memory, decodes in an arena reset
 // first, and copies the pixels out. Wuffs is memory safe: a corrupt image
-// is refused, and leaves nothing behind for the next.
+// is refused or drawn as far as it goes, and leaves nothing for the next.
 import { KeptInstance } from "../instance.js";
 import { binary } from "./binary.js";
 
@@ -37,20 +37,28 @@ const FORMATS = { png: 0, jpeg: 1, gif: 2 } as const;
  */
 export const MAX_IMAGE_PIXELS = 1 << 25;
 
+/** Bytes left free after a file, as wuffs.c's JPEG_PAD, for it to end a JPEG's scan in. */
+const PAD = 8;
+
 const kept = new KeptInstance<Exports>(binary);
 let traps = 0;
 
 /**
  * A PNG's, a JPEG's or a GIF's pixels, a GIF's first frame on its logical
  * screen, transparent where the frame does not reach; null where the file
- * is not of `format`, is corrupt or truncated, has more than `limit`
- * pixels, or cannot have the memory it needs, and so where the module
- * cannot be instantiated. A PNG's 16-bit samples keep their high byte, as
- * browsers' decoders keep them. A PNG's checksums are checked as far as
- * Flash checks them, each chunk's CRC through the IDATs and zlib's
- * Adler-32, with a byte or more after the last IDAT; a JPEG without a scan
- * is refused, as Flash refuses it. No gamma or colour profile is applied,
- * nor a JPEG's EXIF orientation, which Flash ignores too.
+ * is not of `format`, is corrupt before its pixels begin, has more than
+ * `limit` pixels, or cannot have the memory it needs, and so where the
+ * module cannot be instantiated. A PNG's 16-bit samples keep their high
+ * byte, as browsers' decoders keep them. No gamma or colour profile is
+ * applied, nor a JPEG's EXIF orientation, which Flash ignores too.
+ *
+ * A file cut short or damaged further on is drawn as far as it goes, as
+ * Flash draws it: a JPEG once its first scan has begun, the rest grey, and
+ * a GIF once its first frame has, the rest transparent. A PNG is where its
+ * chunks are whole and only its rows are too few, too many or of an unknown
+ * filter, the rest black, or transparent if it has alpha. Its checksums are
+ * checked as far as Flash checks them, each chunk's CRC through the IDATs
+ * and zlib's Adler-32, with a byte or more after the last IDAT.
  */
 export function decodeImage(
   data: Uint8Array,
@@ -70,13 +78,10 @@ export function decodeImage(
 }
 
 /**
- * The size decodeImage would give an image, read from its headers without
- * decoding a pixel; null where decodeImage refuses it for what it reads
- * first (its format, its header, a PNG's CRCs, a baseline JPEG's tables,
- * `limit`), or where the file does not go on to its end, a JPEG's EOI or a
- * GIF's first frame's last block, which decoding alone tells apart. A file
- * that is whole with wrong data in it has a size though decodeImage refuses
- * it.
+ * The size decodeImage would give an image, without decoding a pixel: read
+ * from its headers, and from the tables before a JPEG's first scan. Null
+ * where decodeImage refuses it, but for a PNG whose compressed data is
+ * wrong, which only decoding it finds.
  */
 export function imageSize(
   data: Uint8Array,
@@ -100,7 +105,7 @@ function call<T>(
   try {
     return kept.call((x) => {
       x.reset();
-      const at = x.alloc(data.length);
+      const at = x.alloc(data.length + PAD);
       if (at === 0) {
         return null;
       }

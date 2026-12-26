@@ -659,13 +659,28 @@ chunk's wrong CRC and a wrong Adler-32; and it refuses a JPEG without a
 scan, as Flash does (the package's README has the rest).
 Flash ignores a JPEG's EXIF orientation, as Wuffs does, while the browser
 path turns such a JPEG, as `createImageBitmap` does whatever its
-`imageOrientation`. Flash is laxer with what is cut short: it decodes a
-JPEG without its EOI, one whose baseline scan stops early and a GIF whose
-LZW data stops early at their full size, where both paths refuse them,
-and refuses only a progressive JPEG cut short; it decodes in part a PNG
-whose IDATs stop halfway before IEND or whose last IDAT's CRC is wrong,
-the rest transparent, and shows one with a second IHDR or an unknown
-critical chunk, all of which Wuffs refuses. Flash's JPEG decoding matches
+`imageOrientation`.
+
+What is cut short or damaged Flash Player 32 draws as far as it goes,
+whether a tag or a `Loader` brings it, and Wuffs' path does too: a JPEG,
+progressive ones included, from its first scan on, without its EOI or
+with a DNL after the scan, what the scans do not reach grey; a GIF from
+its first frame's data on; and a PNG of more or fewer rows than it says or
+an unknown filter, its missing rows black, or transparent if it has
+alpha. Chrome draws the JPEGs that are missing their end too, but none of
+a progressive one cut in its scans, nor most GIFs cut short, nor a PNG of
+too few rows. Three things still differ from Flash there: a damaged GIF's
+rest is transparent, not of its first colour, as that of a screen its
+frame does not cover is; a PNG's rows from an unknown filter on are
+black, where Flash takes that row as unfiltered and goes on; and a
+progressive JPEG with a damaged table between its scans keeps what the
+scans before drew, where Flash gives a bitmap of its size without pixels.
+A PNG with a wrong CRC, a wrong Adler-32 or wrong codes is such a bitmap
+in Flash too, and 0 × 0 here. Flash also shows, and Wuffs refuses, a PNG
+whose last IDAT's CRC is wrong as far as the IDATs before it go, and one
+with a second IHDR or an unknown critical chunk.
+
+Flash's JPEG decoding matches
 Chrome's to within 2 a channel at 4:4:4, but at 4:2:0 Flash's chroma is
 neither repeated nor interpolated as libjpeg-turbo's is: it is smoother
 than both, as IJG libjpeg 7's scaled inverse DCT upsamples it, which a
@@ -703,22 +718,20 @@ bitmap's that let go of its pixels does, released, with a `source` that
 makes them, so whatever reads or draws it decodes it, and a fill over
 the whole of it does not. Unlike a lossless one's it asks `source` once:
 the `LateImage` keeps the pixels, which every store of the image shares
-till written, and drops its hold on the tag. A bitmap fill's store
-(`characterStore`) is asked for only as it is drawn, and decodes then.
-SWFs that define an image alike share one `LateImage`, as they share its
-pixels up front.
+till written. A bitmap fill's store (`characterStore`) is asked for only
+as it is drawn, and decodes then. SWFs that define an image alike share
+one `LateImage`, as they share its pixels up front.
 
 Its size, and whether it is transparent, come from the file
 (`imageSize` in `@swf2es/native/image`, `hasAlpha`, the JPEG tag's
 alpha, inflated to see that it is whole) with the checks decoding begins
-with: a PNG's CRCs, a JPEG's markers to its EOI with a baseline one's
-tables and scan header, and a GIF's blocks to the first frame's end. A
-file that fails them is decoded to tell, so one that is cut short is
-0 × 0 before its use as after it. What they cannot see is data that is
-all there and wrong, in a progressive JPEG's scans or a GIF's LZW codes.
-Such an image is transparent black at its full size, which is the size
-Flash Player 32 gives it, drawing what it can of it, where it is 0 × 0
-when decoded up front.
+with: a PNG's CRCs, and the headers and tables before a JPEG's first scan
+or a GIF's first frame. Past those a JPEG or a GIF is always drawn, so
+that its size before its use is its size after it, and one that fails
+them is 0 × 0 before as after. What they cannot see is a PNG's codes that
+are wrong though its CRCs are right: such an image is transparent black
+at its full size, as in Flash a bitmap of its size without pixels, where
+it is 0 × 0 when decoded up front.
 
 Wuffs' limit is 2^25 pixels, twice what a `BitmapData` a script makes may
 have; a larger image, which a browser may decode, is 0 × 0, as in node.

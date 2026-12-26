@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { crc32 } from "node:zlib";
 import { createCodegen } from "@swf2es/codegen";
 import { containerEngine } from "../../../../oracle/oracle.ts";
 import { readSwf, zlibCompress } from "../../../../packages/format/dist/index.js";
@@ -63,8 +64,27 @@ const bytes = (...parts: (number | Uint8Array)[]) =>
   Uint8Array.from(parts.flatMap((part) => (typeof part === "number" ? [part] : [...part])));
 
 let tagged = 0;
-/** `file` with bytes after its end that make a tag of its own of it: alike tags share one image. */
-const unlike = (file: Uint8Array) => bytes(file, ++tagged & 0xff, tagged >> 8);
+/**
+ * `file` with bytes that make a tag of its own of it, as alike tags share
+ * one image: in a JPEG's or GIF's comment, as a cut one would read on into
+ * them, and after a PNG.
+ */
+function unlike(file: Uint8Array): Uint8Array {
+  const own = [++tagged & 0xff, tagged >> 8];
+  switch (file[0]) {
+    case 0xff: {
+      const start = Buffer.from(file).indexOf(Uint8Array.of(0xff, 0xd8)) + 2;
+      return bytes(file.subarray(0, start), 0xff, 0xfe, 0, 4, ...own, file.subarray(start));
+    }
+    case 0x47: {
+      const start = 13 + (file[10] & 0x80 ? 3 * (2 << (file[10] & 7)) : 0);
+      return bytes(file.subarray(0, start), 0x21, 0xfe, 2, ...own, 0, file.subarray(start));
+    }
+    default:
+      return bytes(file, ...own);
+  }
+}
+
 const jpeg2 = (id: number, file: Uint8Array) => w.tag(21, bytes(id, 0, unlike(file)), true);
 const jpeg3 = (id: number, image: Uint8Array, alpha: Uint8Array, version = 3) => {
   const file = unlike(image);
@@ -77,16 +97,23 @@ const jpeg3 = (id: number, image: Uint8Array, alpha: Uint8Array, version = 3) =>
 /** Alpha of a JPEG's own, no two neighbours alike. */
 const ALPHA = zlibCompress(Uint8Array.from({ length: COUNT }, (_, i) => (i * 37) & 0xff));
 
+/** A JPEG with its number of lines, 23, told again after its scan (DNL). */
+const DNL = bytes(JPEG.subarray(0, JPEG.length - 2), 0xff, 0xdc, 0, 4, 0, 23, 0xff, 0xd9);
+
 /** A JPEG whose first Huffman table no decoder takes. */
 const BAD_TABLES = JPEG.slice();
 const table = JPEG.findIndex((b, i) => b === 0xff && JPEG[i + 1] === 0xc4);
 BAD_TABLES.fill(0xff, table + 5, table + 21);
-/** A GIF that is all there, a byte of its codes wrong, which only decoding them finds. */
-const BAD_CODES = GIF.slice();
-BAD_CODES[(GIF.length >> 1) + 8] ^= 0xff;
-/** A PNG whose image data its checksum does not match. */
+/** A PNG whose image data its chunk's checksum does not match. */
 const BAD_CHECKSUM = PNG.slice();
 BAD_CHECKSUM[PNG.length >> 1] ^= 0xff;
+/** One whose chunks are whole, zlib's own checksum wrong, which only decoding it finds. */
+const BAD_CODES = PNG.slice();
+const idat = Buffer.from(PNG).indexOf("IDAT");
+const codes = new DataView(BAD_CODES.buffer);
+const codesEnd = idat + 4 + codes.getUint32(idat - 4);
+BAD_CODES[codesEnd - 1] ^= 0xff;
+codes.setUint32(codesEnd, crc32(BAD_CODES.subarray(idat, codesEnd)));
 
 /** Each kind of image a tag may hold, and files cut short or otherwise not to be read. */
 const IMAGES: [string, (id: number) => Uint8Array][] = [
@@ -102,6 +129,8 @@ const IMAGES: [string, (id: number) => Uint8Array][] = [
   ["a PNG with a JPEG's alpha", (id) => jpeg3(id, PNG, ALPHA)],
   ["a JPEG that Flash shows opaque", (id) => jpeg3(id, JPEG, new Uint8Array(0), 4)],
   ["a JPEG cut short", (id) => jpeg2(id, JPEG.subarray(0, JPEG.length - 40))],
+  ["a JPEG without its end", (id) => jpeg2(id, JPEG.subarray(0, JPEG.length - 2))],
+  ["a JPEG that tells its height after its scan", (id) => jpeg2(id, DNL)],
   ["a PNG cut short", (id) => jpeg2(id, PNG.subarray(0, PNG.length >> 1))],
   ["a GIF cut short", (id) => jpeg2(id, GIF.subarray(0, GIF.length >> 1))],
   ["a PNG of a wrong checksum", (id) => jpeg2(id, BAD_CHECKSUM)],
@@ -155,7 +184,7 @@ test("an image waits for its first use, its size told before as after it", async
     const expected = bitmap(early, i + 1).pixels;
     assert.ok(image && expected);
     const { width, height, transparent } = expected;
-    assert.equal(width > 0, !/short|wrong|corrupt/.test(name), name);
+    assert.equal(width > 0, !/PNG cut|wrong|corrupt/.test(name), name);
     assert.deepEqual(
       { ...image.shape, pixels: null },
       { width, height, transparent, pixels: null },
@@ -167,17 +196,17 @@ test("an image waits for its first use, its size told before as after it", async
 });
 
 test("an image whose data turns out damaged is empty at the size told", async () => {
-  // As Flash gives its size, though Flash draws what it can of it.
+  // As Flash gives its size, and no pixels.
   const library = libraryOf([jpeg2(1, BAD_CODES), jpeg2(2, BAD_CODES)]);
   await decodeImages(library, decodeAtUse);
   const store = symbolStore(bitmap(library, 1));
-  assert.deepEqual([store.width, store.height, store.transparent], [37, 23, true]);
+  assert.deepEqual([store.width, store.height, store.transparent], [13, 11, true]);
   assert.equal(store.getPixel32(3, 3), 0);
-  assert.deepEqual(store.readable, new Uint32Array(COUNT));
-  assert.deepEqual([store.width, store.height], [37, 23]);
+  assert.deepEqual(store.readable, new Uint32Array(13 * 11));
+  assert.deepEqual([store.width, store.height], [13, 11]);
   // And drawn before anything asked its size.
   const drawnFirst = characterStore(bitmap(library, 2));
-  assert.deepEqual([drawnFirst?.width, drawnFirst?.height], [37, 23]);
+  assert.deepEqual([drawnFirst?.width, drawnFirst?.height], [13, 11]);
 });
 
 test("each way to an image's pixels decodes it, once, and keeps them; its size does not", async () => {
