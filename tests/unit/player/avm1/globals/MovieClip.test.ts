@@ -1100,6 +1100,55 @@ d.duplicateMovieClip("clip", 22); trace(typeof(_root.clip));`;
   }
 });
 
+test("a clip kept for its onUnload is the first of its name, of two kept the one that was higher", async () => {
+  const source = `${BOX}
+var c = box("slot", 5, 50, _root); var a = box("slot", 10, 100, _root); var b = box("slot", 20, 200, _root);
+a.onUnload = function() { trace("a goes"); }; b.onUnload = function() { trace("b goes"); };
+trace(at(a) + " " + _root.slot._x);
+a.removeMovieClip(); trace(a.getDepth() + " " + at(b) + " " + _root.slot._x);
+b.removeMovieClip(); trace(b.getDepth() + " " + at(a) + " " + _root.slot._x);
+c.swapDepths(7); trace(c.getDepth());
+_root.onEnterFrame = function() { delete this.onEnterFrame; trace(at(a) + " " + c._x + " " + _root.slot._x); };`;
+
+  for (const version of [6, 8]) {
+    const p = await play(source, {}, version);
+    p.player.tick();
+    assert.deepEqual(p.errors, []);
+    assert.deepEqual(
+      take(p),
+      ["50 50", "-32779 100 100", "-32789 200 200", "5", "a goes", "b goes", "50 50 50"],
+      `SWF ${version}`,
+    );
+  }
+});
+
+test("two dots or more are a clip's name's own in its path, with what follows them", async () => {
+  const source = `${BOX}
+function all(name) {
+  var h = box("h", 1, 1000, _root); var q = box(name, 50, 70, h); var k = box("k", 1, 3, q);
+  var a = box("a", 60, 200, h); var b = box("b", 1, 5, a);
+  trace(name + " " + at(q) + " " + at(k));
+}
+all("a..b"); all("a..."); all("a..b.c"); all("a.b"); all("a."); all(".a"); all("..a"); all(".");`;
+
+  for (const version of [6, 8]) {
+    assert.deepEqual(
+      await traces(source, version),
+      [
+        "a..b 1070 0",
+        "a... 1070 0",
+        "a..b.c 1070 0",
+        "a.b 1205 0",
+        "a. 1200 0",
+        ".a 0 0",
+        "..a 0 0",
+        ". 0 0",
+      ],
+      `SWF ${version}`,
+    );
+  }
+});
+
 test("a clip inside one that another of its name hides is at no path until that other has a clip of its name", async () => {
   const source = `${BOX}
 var a = box("slot", 10, 100, _root); var b = box("slot", 20, 200, _root); var k = box("in", 1, 7, b);

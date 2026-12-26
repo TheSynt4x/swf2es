@@ -244,7 +244,8 @@ export class ChildNames {
 /**
  * The display object at a dot path, `_level0.a.b`, as a clip's reference
  * finds it again: names from the level, each a child, or from `_root` in
- * a `hosted` movie (pathOf). Null where none is.
+ * a `hosted` movie (pathOf). Null where none is. Two dots or more after a
+ * name are that name's, with all that comes after them (Flash Player 32).
  */
 export function atPath(
   path: string,
@@ -252,7 +253,10 @@ export function atPath(
   caseSensitive: boolean,
   hosted = false,
 ): DisplayObject | null {
-  const parts = path.split(".");
+  const dots = /[^.]\.\./.exec(path);
+  const last = dots === null ? -1 : path.lastIndexOf(".", dots.index);
+  const parts =
+    last < 0 ? path.split(".") : [...path.slice(0, last).split("."), path.slice(last + 1)];
   const match = hosted ? /^_root$/.exec(parts[0]) : /^_level(-?\d+)$/.exec(parts[0]);
   if (match === null) {
     return null;

@@ -936,9 +936,9 @@ export class ClipNative implements avm1.DisplayNative {
       return movie.faceOf(target);
     }
 
-    // Flash reads the path again: a name with a separator finds nothing, "" what holds it.
+    // Flash reads the path again: "" finds what holds it, and `/` and `:` are taken for finding nothing.
     const path = movie.pathOf(target);
-    const at = /[/:]/.test(path) ? null : movie.atPath(path.replace(/\.$/, ""));
+    const at = /[/:]/.test(path) ? null : movie.atPath(path.replace(/(?<!\.)\.$/, ""));
     return at === null ? null : movie.faceOf(at);
   }
 

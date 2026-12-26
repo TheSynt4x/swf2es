@@ -980,17 +980,22 @@ A field so copied by CloneSprite is as its tag has it, and a script's an
 empty input field of no size, each with the matrix and colour of the one
 copied (Flash Player 32).
 
-A path that finds nothing, a clip's inside a hidden one whose namesake has
-none of its name, makes the first do nothing: undefined, false from
-`hitTest`, `setMask` and `setFocus`, the point as it was. So does a clip
-whose name has a `.`, `/` or `:` in it, while one named "" stands for the
-clip that holds it. One removed is at the path it had for them all, a
-`Transform` made before included, whose properties are undefined while
-nothing is there, as `BitmapData.draw` of it gives -2; for GetProperty and
-the actions beside it, and those of `loadMovie`, `unloadMovie` and
-`loadVariables`, its path is then the empty one, the target's: a
-`loadMovie` of a reference to nothing replaces the movie its code is on.
-`loadClip` and `unloadClip` of one that is gone give true and do nothing.
+A path that finds nothing, a clip's inside a hidden one whose namesake
+has none of its name, makes the first do nothing: undefined, false from
+`hitTest`, `setMask` and `setFocus`, the point as it was. The path is
+read again as text: a `.` in a name parts it, so that "a.b" finds the
+`b` in `a`, but two or more after a name are part of it, with all that
+follows them, and a clip named "" stands for the one that holds it. A
+`/` or `:` parts a name in Flash too, where here nothing is found. A
+clip kept for its `onUnload` goes below depth -32768 and is the first of
+its name till it goes, by its path and by its name. One removed is at
+the path it had for them all, a `Transform` made before included, whose
+properties are undefined while nothing is there, as `BitmapData.draw` of
+it gives -2; for GetProperty and the actions beside it, and those of
+`loadMovie`, `unloadMovie` and `loadVariables`, its path is then the
+empty one, the target's: a `loadMovie` of a reference to nothing
+replaces the movie its code is on. `loadClip` and `unloadClip` of one
+that is gone give true and do nothing.
 
 A container whose clips are so asked for keeps how many of its children
 have each name, and which is the first (`ChildNames`), told of each child

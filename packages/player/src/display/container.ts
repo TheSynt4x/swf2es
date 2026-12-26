@@ -197,11 +197,8 @@ export class Container extends DisplayObject {
     // An AVM1 clip with an unload handler stays, drawn, at a depth below
     // the timeline's until the next frame, as Flash keeps one (avm1/avm1.ts).
     if (this.library?.avm1?.keeps(child)) {
-      const kept = -depth - 1;
       this.depths.delete(depth);
-      this.depths.set(kept, child);
-      child.depth = kept;
-      this.inDepthOrder = false;
+      this.keepBelow(child, -depth - 1);
       return child;
     }
 
@@ -226,6 +223,23 @@ export class Container extends DisplayObject {
     }
 
     return child;
+  }
+
+  /** `child` moved to `depth`, below all the timeline's: the first of its name from then on (Flash Player 32). */
+  private keepBelow(child: DisplayObject, depth: number): void {
+    const from = this.children.indexOf(child);
+    removeAt(this.children, from);
+    advancing.watch?.children(this, from, null, child);
+    const to = this.indexForDepth(depth);
+    child.depth = depth;
+    this.depths.set(depth, child);
+    insertAt(this.children, to, child);
+    advancing.watch?.children(this, to, child, null);
+    this.names?.moved(child);
+    parentage.changes++;
+    this.relist(child);
+    this.invalidate(CHILDREN);
+    scriptWork.changes++;
   }
 
   /**
