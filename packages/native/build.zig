@@ -348,7 +348,10 @@ fn atf(b: *std.Build, target: std.Build.ResolvedTarget) void {
 /// a tenth smaller.
 fn image(b: *std.Build, target: std.Build.ResolvedTarget, include: std.Build.LazyPath) void {
     const optimize: std.builtin.Optimize = .ReleaseSmall;
-    const exports = [_][]const u8{ "reset", "alloc", "decodeImage", "resultPointer", "resultWidth", "resultHeight" };
+    const exports = [_][]const u8{
+        "reset",         "alloc",       "imageSize",    "decodeImage",
+        "resultPointer", "resultWidth", "resultHeight",
+    };
 
     const wuffs = b.path(vendor ++ "wuffs");
     const root = b.createModule(.{

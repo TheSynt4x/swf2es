@@ -33,6 +33,8 @@ const crossCutting: Record<string, string> = {
     "AVM1's timers on a real clock through Player.advance: timers.ts, clock.ts and the runtime's timers",
   "bitmap/library-bitmaps.test.ts":
     "a SWF's lossless bitmaps inflated when wanted and let go of once uploaded: timeline.ts, bitmap.ts, paints.ts",
+  "bitmap/first-use.test.ts":
+    "a SWF's images decoded at their first use, in both VMs: images.ts, bitmap.ts, timeline.ts and the hosts' option",
   "bitmap/store-textures.test.ts":
     "bitmaps uploaded in part, whatever writes them: bitmap.ts, ops.ts, paints.ts and the renderer's textures",
   "class-constructors.test.ts":

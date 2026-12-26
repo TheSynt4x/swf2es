@@ -256,12 +256,26 @@ export interface CffFontCharacter extends FontName {
 
 export type AnyFontCharacter = FontCharacter | CffFontCharacter;
 
-/** A bitmap's pixels as every copy of it starts: premultiplied ARGB; 0 by 0 for what Flash cannot read. */
-export interface BitmapPixels {
+/** A bitmap's size, 0 by 0 for what Flash cannot read, and whether it is transparent. */
+export interface BitmapShape {
   width: number;
   height: number;
   transparent: boolean;
+}
+
+/** A bitmap's pixels as every copy of it starts: premultiplied ARGB. */
+export interface BitmapPixels extends BitmapShape {
   pixels: Uint32Array;
+}
+
+/** An image its player decodes at its first use (images.ts' LateImage). */
+export interface DeferredImage {
+  /** Its shape as its pixels have it, which its file tells without decoding them. */
+  readonly shape: BitmapShape;
+  /** Its pixels, decoded the first time they are asked for and kept from then on. */
+  readonly pixels: BitmapPixels;
+  /** Its pixels where they are decoded, else null. */
+  readonly made: BitmapPixels | null;
 }
 
 export interface BitmapCharacter {
@@ -271,9 +285,12 @@ export interface BitmapCharacter {
   /**
    * A lossless bitmap's, inflated from its tag whenever asked for and held
    * only while something else holds them (losslessPixels), so a new object
-   * each time though the same pixels; an image's once decoded, null until then.
+   * each time though the same pixels; an image's once decoded, null until
+   * then, and where `late` has them.
    */
   pixels: BitmapPixels | null;
+  /** What decodes an image at its first use, where its player waits for that. */
+  late?: DeferredImage;
   /** The store bitmap fills draw it from, one for every shape; made when one is first drawn. */
   store?: BitmapStore;
 }
@@ -451,6 +468,14 @@ const bitmapsGone = new FinalizationRegistry<{ hash: number; tag: Uint8Array }>(
  */
 const SHARED_BITMAP_MOST = 1 << 20;
 
+/** The definitions the entries of sharedBitmaps hold. */
+const shared = new WeakSet<Bitmap>();
+
+/** Whether other SWFs that define a bitmap alike may be given `definition`. */
+export function isSharedBitmap(definition: Bitmap): boolean {
+  return shared.has(definition);
+}
+
 /**
  * The bitmap tag `t` defines, the one a SWF read before defined alike where
  * there is one; an image from a copy of its tag if `copied`.
@@ -486,6 +511,7 @@ function sharedBitmap(
     ? readBitmap(kept, { ...t, offset: 0 }, tables)
     : readBitmap(bytes, t, tables);
   share(sharedBitmaps, hash, { tag: kept, definition: new WeakRef(definition) });
+  shared.add(definition);
   bitmapsGone.register(definition, { hash, tag: kept });
   return definition;
 }
@@ -689,6 +715,7 @@ function viewsSwf(code: number): boolean {
     case tags.DefineSound:
     case tags.DefineBinaryData:
     case tags.DefineFont4:
+    case tags.DefineBits:
     case tags.DefineBitsJPEG2:
     case tags.DefineBitsJPEG3:
     case tags.DefineBitsJPEG4:
@@ -708,12 +735,13 @@ const COPIED_PART = 1 / 4;
  * keep all of its bytes for as long as a domain its classes went into, which
  * may outlive it. Only where they are few of them, so that a large SWF
  * loads as fast and takes no more memory; and not an AVM1 one, whose actions
- * are read from its bytes as they run.
+ * are read from its bytes as they run. DefineBits' images are not counted,
+ * as they view it only until they are decoded (images.ts' dropTag).
  */
 function copiesTags(swf: Swf): boolean {
   let size = 0;
   for (const t of swf.tags) {
-    if (viewsSwf(t.code)) {
+    if (viewsSwf(t.code) && t.code !== tags.DefineBits) {
       size += t.length;
     }
   }
@@ -1054,7 +1082,8 @@ function timelineOf(
         break;
       }
       case tags.JPEGTables:
-        jpeg.tables = bytes.slice(t.offset, t.offset + t.length);
+        // Not slice(), which gives a view of a node Buffer.
+        jpeg.tables = new Uint8Array(bytes.subarray(t.offset, t.offset + t.length));
         break;
       default:
         if (isBitmapTag(t.code)) {

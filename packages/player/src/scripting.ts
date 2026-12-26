@@ -17,7 +17,7 @@ import type { Codegen } from "@swf2es/codegen";
 import type { Swf } from "@swf2es/format";
 import { avm2 } from "@swf2es/runtime";
 import type { As3 } from "./as3/types.js";
-import { decodeImage, type ImageDecode } from "./bitmap/images.js";
+import { type ImageDecode, type ImageDecoding, imageDecoder } from "./bitmap/images.js";
 import { walkChecks } from "./display/advance.js";
 import {
   type ButtonObject,
@@ -563,6 +563,15 @@ export class Scripting {
       /** Where to keep compiled modules across page loads: none by default (see ModuleCache). */
       moduleCache?: ModuleCache | null;
       decodeImage?: ImageDecode | null;
+      /**
+       * When the images in its SWFs' JPEG tags are decoded: "load", the
+       * default, all of them before a SWF's scripts run; or "first-use",
+       * each as something first needs its pixels, by Wuffs
+       * (@swf2es/native/image, loaded for it), as a browser's decoder
+       * answers too late. The use then waits for the decoding. With a
+       * `decodeImage` of the host's own it means nothing.
+       */
+      imageDecoding?: ImageDecoding;
       screenCapabilities?: Partial<ScreenCapabilities>;
       /**
        * The host's full screen, which Stage.displayState asks for; none by
@@ -616,7 +625,7 @@ export class Scripting {
     this.fullScreen = new FullScreen(this, options.fullScreen ?? null);
     this.trimTrailingHtmlBreak = options.trimTrailingHtmlBreak ?? false;
     this.timers = new Timers(this, options);
-    this.decodeImage = options.decodeImage === undefined ? decodeImage : options.decodeImage;
+    this.decodeImage = imageDecoder(options);
     this.externalInterface = options.externalInterface ?? null;
     const socket = options.socket;
     const secure = socket?.secure;
