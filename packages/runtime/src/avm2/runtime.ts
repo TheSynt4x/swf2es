@@ -298,6 +298,8 @@ export class Runtime {
   runsBefore: (version: number) => boolean = (version) => this.swfVersion < version;
   /** Whether any SWF's code is of one before `version`: cheap to ask, and false says runsBefore's is. */
   anyBefore: (version: number) => boolean = (version) => this.swfVersion < version;
+  /** Whether the Vector.concat under way adds its vectors in reverse, as SWF 10's does (askConcatOrder). */
+  reversesConcat = false;
   /**
    * Whether a subclass of Array that is not dynamic has no elements.
    * avmshell gives it some before SWF 13 (bugzilla 654807), which Flash

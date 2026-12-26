@@ -308,9 +308,12 @@ otherwise and a point left after them with no digits ("0." and "1."), and
 code of SWF 20 and earlier leaves an XML node in its old tree as it puts it
 in another. The player finds the caller on the stack, which takes some tens
 of microseconds, so `anyBefore` is asked first: where no SWF loaded is of
-an earlier version, or all are, nothing is looked for. avmshell also gives
-a sealed subclass of Array elements before SWF 13, which Flash Player and
-AIR do at no version (`Runtime.sealsArrays`). Not kept: SWF 10's
+an earlier version, or all are, nothing is looked for. Nor is it for a
+`Vector.concat` of fewer than two vectors, which have no order: avmplus'
+asks before it looks at them, so a wrapper of it does so instead
+(`askConcatOrder`), and a copy costs what it did. avmshell also gives a
+sealed subclass of Array elements before SWF 13, which Flash Player and AIR
+do at no version (`Runtime.sealsArrays`). Not kept: SWF 10's
 `parseFloat` of several points and its numeric sort of large ints, and SWF
 12's sorts by the whole part of what their function gives, whose order
 follows Flash's quicksort.
