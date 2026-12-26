@@ -957,6 +957,42 @@ as a value reaches what is at that path now, or nothing, as Ruffle's
 `MovieClipReference` does. Its `typeof` is of what it reaches, and
 `movieclip` where that is nothing.
 
+Where another clip answers to the path of one still there, a sibling of
+the same name below it, or one below a clip around it, the natives that
+take a clip by its path act on that other, found again at each call, and
+the rest on the clip itself (Flash Player 32, SWF 6 to 8;
+`DisplayNative.found` against `live`):
+
+- By the path: `localToGlobal`, `globalToLocal`, `getBounds`, `getRect`,
+  `hitTest` and `swapDepths`, of the clip they are called on and of one
+  given them; the mask given to `setMask`; `Color`, at each use;
+  `Selection.setFocus`; GetProperty, SetProperty, CloneSprite,
+  RemoveSprite and StartDrag; and what takes a string anyway, `tellTarget`,
+  `loadMovie`, `unloadMovie`, `loadVariables` and `Sound`.
+- The clip itself: its members and display properties, its other methods
+  (`gotoAndStop`, `attachMovie`, `getDepth`, the drawing API,
+  `duplicateMovieClip`, `removeMovieClip`, `setMask`'s own clip), `with`,
+  its `transform` and a `Transform` of it, `BitmapData.draw` and
+  `MovieClipLoader.getProgress`. `startDrag` as a method is taken for one
+  of these, not measured.
+
+A path that finds nothing, a clip's inside a hidden one whose namesake has
+none of its name, makes the first do nothing: undefined, false from
+`hitTest`, `setMask` and `setFocus`, the point as it was. So does a clip
+whose name has a `.`, `/` or `:` in it, while one named "" stands for the
+clip that holds it. One removed is at the path it had for them all, a
+`Transform` made before included, whose properties are undefined while
+nothing is there, as `BitmapData.draw` of it gives -2; for GetProperty and
+the actions beside it, and those of `loadMovie`, `unloadMovie` and
+`loadVariables`, its path is then the empty one, the target's: a
+`loadMovie` of a reference to nothing replaces the movie its code is on.
+`loadClip` and `unloadClip` of one that is gone give true and do nothing.
+
+Every clip of a game may have a name of its own, so a clip that was the
+first of its name in its parent is taken for it until a child of that name
+is put there, renamed or swapped (`FirstNames`), and one found since the
+display list last changed is not looked for at all.
+
 A text field with a variable name (DefineEditText's `VariableName`, or
 `variable` set) shows a variable on the clip its path names, resolved
 from the field's parent past any button, and a change to either updates
@@ -1726,7 +1762,8 @@ above 0 as empty, so NaNs go into it; `equals` asks for a Rectangle.
 `ColorTransform` keeps its eight values as given, its accessors defined
 alpha first, as for..in lists them backwards; `rgb` gives and sets the
 offsets, zeroing the multipliers. `Transform` holds a clip's AVM1 object,
-read again as it is used, so it follows the clip: `matrix` a new Matrix
+read again as it is used, so it follows the clip, and the one at its path
+once it is gone: `matrix` a new Matrix
 in pixels, set where all six fields are its own, the translation to
 whole twips; `colorTransform` set as a clip keeps one, the multipliers in
 8.8 fixed point and the offsets whole, 16 bits each and wrapped, which

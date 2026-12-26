@@ -639,10 +639,14 @@ function colorTransformClass(realm: avm1.Realm): Obj {
 /** A Transform's clip, by its AVM1 object, read again as it is used, as Ruffle's MovieClipReference is. */
 const transforms = new WeakMap<Obj, Obj>();
 
-/** What a clip's AVM1 object, or a Transform's, is the face of; null for anything else. */
+/**
+ * What a clip's AVM1 object, or a Transform's, reaches now: itself, or what
+ * is at its path once it is gone, as its members do (Flash Player 32); null
+ * for nothing there and for anything else.
+ */
 function displayOf(o: Value): DisplayObject | null {
   const face = o instanceof avm1.Avm1Object ? (transforms.get(o) ?? o) : null;
-  const target = face?.display?.target;
+  const target = face?.display?.live()?.display?.target;
   return target === undefined ? null : (target as DisplayObject);
 }
 
@@ -722,12 +726,13 @@ function transformClass(host: GeomHost): Obj {
   const constr = realm.nativeClassOf(
     proto,
     (self, args) => {
-      // Of exactly one clip; otherwise `new` gives undefined.
-      if (args.length !== 1 || displayOf(args[0]) === null || transforms.has(args[0] as Obj)) {
+      // Of exactly one clip, one that is gone too; otherwise `new` gives undefined.
+      const face = args.length === 1 && args[0] instanceof avm1.Avm1Object ? args[0] : null;
+      if (face === null || face.display === null) {
         return undefined;
       }
 
-      transforms.set(self, args[0] as Obj);
+      transforms.set(self, face);
       return self;
     },
     () => undefined,

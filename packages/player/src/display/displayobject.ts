@@ -1188,6 +1188,12 @@ export class DisplayObject {
   applyPlace(places: Places, i: number): void {
     const name = places.name(i);
     if (name !== null && (this.parent === null || this.parent.library?.avm1)) {
+      if (name !== this.name && this.parent !== null) {
+        // What is at a path is another object from now on (avm1/globals/MovieClip.ts).
+        this.parent.firsts?.taken(name);
+        parentage.changes++;
+      }
+
       this.name = name;
       this.timelineNamed = true;
     }

@@ -114,6 +114,49 @@ export function childByName(
   return null;
 }
 
+/** The last number a child was given as its name found it (FirstNames). */
+let lastFirst = 0;
+
+/**
+ * The names that found a child of one container (childByName), each with a
+ * number the child keeps, forgotten as another child may be the first of
+ * that name (Container.firsts): a game's many clips, each a name of its
+ * own, are so not searched whenever one of them comes.
+ */
+export class FirstNames {
+  private readonly numbers = new Map<string, number>();
+  private readonly caseSensitive: boolean;
+
+  constructor(caseSensitive: boolean) {
+    this.caseSensitive = caseSensitive;
+  }
+
+  /** A child of the name `name` was put, renamed or swapped. */
+  taken(name: string): void {
+    this.numbers.delete(this.key(name));
+  }
+
+  /** Whether `name` still finds the child given `number`. */
+  finds(name: string, number: number): boolean {
+    return number !== 0 && this.numbers.get(this.key(name)) === number;
+  }
+
+  /** The number of the child of `parent` that `name` found. */
+  found(parent: Container, name: string): number {
+    // Mostly names of children long gone: each is looked for once more.
+    if (this.numbers.size > 2 * parent.children.length + 64) {
+      this.numbers.clear();
+    }
+
+    this.numbers.set(this.key(name), ++lastFirst);
+    return lastFirst;
+  }
+
+  private key(name: string): string {
+    return this.caseSensitive ? name : avm1.fold(name);
+  }
+}
+
 /**
  * The display object at a dot path, `_level0.a.b`, as a clip's reference
  * finds it again: names from the level, each a child, or from `_root` in

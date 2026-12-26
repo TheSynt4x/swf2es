@@ -120,9 +120,10 @@ export function setTarget2(cx: Activation, value: Value, version: number): void 
 }
 
 /**
- * The display object a GetProperty or SetProperty names: a clip's AVM1
- * object itself, else the path it converts to, from `start`; the empty
- * path is `start` where `empty`, else none.
+ * The display object an action's operand names: for a clip's AVM1 object
+ * what is at its path (DisplayNative.found), else the path it converts to,
+ * from `start`; the empty path, a clip's that is gone too, is `start` where
+ * `empty`, else none.
  */
 function displayOf(
   cx: Activation,
@@ -132,7 +133,10 @@ function displayOf(
   version: number,
 ): Target | null {
   if (value instanceof Avm1Object && value.display !== null) {
-    return value.display.target;
+    const found = value.display.found();
+    if (found !== null || value.display.live() !== null) {
+      return found?.display?.target ?? null;
+    }
   }
 
   const path = stringOf(value, version);

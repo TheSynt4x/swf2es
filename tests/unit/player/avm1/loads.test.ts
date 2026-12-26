@@ -61,6 +61,34 @@ trace(mc.v + " " + mc._url);`,
   ]);
 });
 
+test("a load into the reference of a removed clip goes into the clip at its path by now, or by loadVariables into the target, by loadClip nowhere", async () => {
+  // Flash Player 32, SWF 8, over HTTP.
+  const played = await play(
+    `var into = createEmptyMovieClip("slot", 1); var dead = createEmptyMovieClip("gone", 2);
+var told = createEmptyMovieClip("told", 3); var loader = new MovieClipLoader();
+into.removeMovieClip(); dead.removeMovieClip(); told.removeMovieClip();
+createEmptyMovieClip("slot", 4); createEmptyMovieClip("told", 5);
+loadVariables("vars.txt", into); loadVariables("vars.txt", dead);
+trace(loader.loadClip("child.swf", told) + " " + loader.loadClip("child.swf", dead));
+this.onEnterFrame = function () { this.n++; if (this.n == 3) { trace(_root.slot.x + " " + _root.x); } };
+this.n = 0;`,
+    {
+      url: "http://example.test/t/test.swf",
+      fetch: files({
+        "vars.txt": new TextEncoder().encode("x=5"),
+        "child.swf": movie(`trace("child " + this);`, 8),
+      }),
+    },
+  );
+
+  for (let i = 0; i < 4; i++) {
+    await played.deliver();
+    played.player.tick();
+  }
+
+  assert.deepEqual(take(played), ["true true", "child _level0.told", "5 5"]);
+});
+
 test("a loaded SWF's class keeps working after its clip is removed, its methods' calls returning", async () => {
   const played = await play(
     `var a = createEmptyMovieClip("a", 1);
