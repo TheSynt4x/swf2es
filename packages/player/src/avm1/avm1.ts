@@ -124,6 +124,7 @@ import { videoPrototype } from "./globals/Video.js";
 import { xmlClass } from "./globals/XML.js";
 import { type XmlNodes, xmlNodeClass, serialize as xmlString } from "./globals/XMLNode.js";
 import { xmlSocketClass } from "./globals/XMLSocket.js";
+import { ClipHandlers, METHODS, ON_CONSTRUCT, ON_DATA, ON_UNLOAD } from "./handlers.js";
 import { type Avm1Imported, Avm1Imports, type Gathered } from "./imports.js";
 import { Avm1Input } from "./input.js";
 import { MovieLoads, queryVariables } from "./loads.js";
@@ -388,27 +389,6 @@ interface ClipActions {
   corrupt: number;
 }
 
-const ENTER_FRAME = ["onEnterFrame"];
-
-/** The AS2 methods a clip's events call from SWF 6, by the event's bit. */
-const METHODS = new Map<number, string>([
-  [ClipEvent.load, "onLoad"],
-  [ClipEvent.enterFrame, "onEnterFrame"],
-  [ClipEvent.unload, "onUnload"],
-  [ClipEvent.mouseMove, "onMouseMove"],
-  [ClipEvent.mouseDown, "onMouseDown"],
-  [ClipEvent.mouseUp, "onMouseUp"],
-  [ClipEvent.keyDown, "onKeyDown"],
-  [ClipEvent.keyUp, "onKeyUp"],
-  [ClipEvent.press, "onPress"],
-  [ClipEvent.release, "onRelease"],
-  [ClipEvent.releaseOutside, "onReleaseOutside"],
-  [ClipEvent.rollOver, "onRollOver"],
-  [ClipEvent.rollOut, "onRollOut"],
-  [ClipEvent.dragOver, "onDragOver"],
-  [ClipEvent.dragOut, "onDragOut"],
-]);
-
 export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
   readonly rt = new avm1.Runtime();
   /** Whether the SWF has stopped for good at what Flash cannot read: nothing plays or runs after. */
@@ -462,6 +442,8 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
   private stopNext = false;
   /** The clips, in the order they were made, which play the newest first. */
   clips: MovieClip[] = [];
+  /** Which event handlers the clips and buttons have. */
+  readonly handlers = new ClipHandlers(this);
   /** What the frame, events and scripts queue, and what runs it. */
   readonly queue = new ActionQueue(this);
   /** Whether the module is loaded: until it is, the first frame's actions wait in the queue. */
@@ -1264,6 +1246,8 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     this.timers.begin();
     try {
       this.frameStart();
+      // Before anything of the frame runs, what the network answered among it (Flash Player 32).
+      this.handlers.look();
       this.dropPending();
       // What the last frame's scripts, and the events since, did to the fields' scroll.
       this.tellScrollers();
@@ -1286,12 +1270,12 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
         // A clip a load has just filled enters its first frame, its load event its first; one
         // of no frames, unloaded or in error, stays before it, but has its event (Flash Player 32).
         if (clip.currentFrame !== 0) {
-          this.dispatch(clip, ClipEvent.enterFrame);
+          this.enterFrame(clip);
           clip.advance();
         } else if (clip.totalFrames > 0) {
           clip.enterFirstFrame();
         } else {
-          this.dispatch(clip, ClipEvent.enterFrame);
+          this.enterFrame(clip);
         }
 
         if (this.halted) {
@@ -1300,6 +1284,7 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
       }
 
       this.clips = clips.filter((clip) => !this.removed(clip));
+      this.handlers.sweep();
       // The timers due come with the frame, once its clips have played on and before its actions
       // run, those they queue then after its own (Flash Player 32).
       this.timers.withFrame();
@@ -1623,6 +1608,10 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     this.bindings.retry(d);
 
     if (!clip) {
+      if (d instanceof ButtonObject) {
+        this.handlers.button(d);
+      }
+
       return;
     }
 
@@ -1668,7 +1657,7 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     if (
       this.exported(d) ||
       constructBlocks(native).length > 0 ||
-      avm1.find(face, "onConstruct", version) !== undefined
+      (version > 5 && this.handlers.has(d, ON_CONSTRUCT))
     ) {
       this.queue.enqueue(CONSTRUCT, new Queued(CONSTRUCTION, d));
     }
@@ -2147,7 +2136,10 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
       }
 
       if (into instanceof MovieClip) {
-        this.queue.enqueue(NORMAL, new Queued(METHOD, into, null, 0, 0, false, "onData"));
+        if (this.handlers.has(into, ON_DATA)) {
+          this.queue.enqueue(NORMAL, new Queued(METHOD, into, null, 0, 0, false, "onData"));
+        }
+
         this.dispatch(into, ClipEvent.data, false);
       }
     });
@@ -2290,6 +2282,11 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     if (face !== null) {
       for (const p of face.ownProperties()) {
         face.remove(p);
+      }
+
+      face.handlers = 0;
+      if (face.display !== null) {
+        face.display.remembered = 0;
       }
 
       face.define("__proto__", this.clipProto, avm1.DONT_ENUM | avm1.DONT_DELETE);
@@ -2561,9 +2558,7 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
         return true;
       }
 
-      const face = d.avm1;
-      const version = face === null ? 0 : this.methodVersion(d);
-      if (face !== null && version >= 6 && avm1.find(face, "onUnload", version) !== undefined) {
+      if (this.methodVersion(d) >= 6 && this.handlers.has(d, ON_UNLOAD)) {
         return true;
       }
     }
@@ -2689,36 +2684,36 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
    * SWF it shows (Ruffle's movie version), but where a load left an image,
    * the error state or nothing, which have none, the SWF that made it.
    */
-  private methodVersion(clip: DisplayObject): number {
+  methodVersion(clip: DisplayObject): number {
     const shown = this.swfOf(clip);
     const made = nativeOf(clip)?.swf ?? null;
     return shown.library === null && made !== null ? made.version : shown.version;
   }
 
   /**
-   * From SWF 6, the AS2 method of `event` on `clip`'s object, queued. An
-   * onEnterFrame comes only where there is one as the frame's events are
-   * queued: one a timer or a script of that frame sets first runs in the
-   * next, one it puts in another's place at once (Flash Player 32). The
-   * page's listener for it counts as one.
+   * From SWF 6, the AS2 method of `event` on `clip`'s object, queued where
+   * the clip has one as the event comes: one that an earlier clip's gives
+   * it first runs at the next event, while one put in another's place runs
+   * at once, a prototype's in the place of its own deleted among them. The
+   * load of a movie, a loaded one's too, or of a clip with clip actions is
+   * looked up as it runs instead, by its version's case (Flash Player 32).
    */
   method(clip: DisplayObject, event: number, unload: boolean): void {
-    const name = METHODS.get(event);
-    if (name === undefined || this.methodVersion(clip) < 6) {
-      return;
-    }
-
-    const face = clip.avm1;
+    const asked = METHODS.get(event);
     if (
-      event === ClipEvent.enterFrame &&
-      face !== null &&
-      avm1.find(face, name, this.swfOf(clip).version) === undefined &&
-      !this.external.hears(face, ENTER_FRAME)
+      asked !== undefined &&
+      this.methodVersion(clip) >= 6 &&
+      (event === ClipEvent.load || this.handlers.has(clip, asked))
     ) {
-      return;
+      this.queue.enqueue(NORMAL, new Queued(METHOD, clip, null, 0, 0, unload, asked.names[0]));
     }
+  }
 
-    this.queue.enqueue(NORMAL, new Queued(METHOD, clip, null, 0, 0, unload, name));
+  /** A clip's enterFrame, which most have nothing for. */
+  private enterFrame(clip: MovieClip): void {
+    if (this.handlers.entersFrame(clip)) {
+      this.dispatch(clip, ClipEvent.enterFrame);
+    }
   }
 
   startDrag(d: DisplayObject, lockCenter: boolean, bounds: number[] | null): void {

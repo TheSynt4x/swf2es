@@ -30,6 +30,11 @@ export interface DisplayNative {
    */
   given: boolean;
   /**
+   * The handlers its movie found on it or its prototypes when it last
+   * looked, by their bits (handlers.ts), less those deleted from it since.
+   */
+  remembered: number;
+  /**
    * `_root`, `_parent`, `_global` and `_levelN`, in the version's case; a
    * child by its instance name; a display property (`_x`...), in any case;
    * ABSENT for none of them.
