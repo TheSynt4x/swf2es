@@ -237,7 +237,9 @@ export class FocusTracker implements TabHost {
   /** `d` hidden: the focus goes where it has it, or where it is on its way to it, but to a field (Flash Player 32). */
   hidden(d: DisplayObject): void {
     const { going } = this;
-    if (going === undefined ? this.focusedObject === d : going === d && !(d instanceof TextObject)) {
+    if (
+      going === undefined ? this.focusedObject === d : going === d && !(d instanceof TextObject)
+    ) {
       this.focus(null);
     }
   }
