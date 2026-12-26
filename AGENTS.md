@@ -457,6 +457,10 @@ node tests/bench/hooks/run.ts [--runs N] [--before DIR]   # a method called in a
                               # runtime's alone, then removed, with another class's untyped calls
                               # and method closures read and made; DIR, a built checkout, in turn
                               # with this one (one without hooks runs the same phases unhooked)
+node tests/bench/hit-boxes/run.ts [--runs N, 5] [--before DIR] [--version 15]   # hit tests by
+                              # bounds, AS3's hitTestPoint and hitTestObject and AVM1's hitTest, that
+                              # miss and that hit: objects alone, deep, turned, of 20 children, with
+                              # one of them moving and moved themselves; DIR, a built checkout, in turn
 node tests/bench/avm1-hooks.ts [runs, 7] [--before DIR]   # AVM1 calls, `new` and members while
                               # another function of the same object is hooked from the page, against
                               # none hooked and the hook removed, and the hooked one's own calls;
