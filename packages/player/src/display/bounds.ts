@@ -58,7 +58,6 @@ import { TagShape } from "./tag-shapes.js";
 import { misses, testChecks } from "./test-bounds.js";
 import { TextLineObject } from "./textline.js";
 import type { ShapeCharacter } from "./timeline.js";
-import { rectTwips, toStageQuarters, toStageTwips, transformTwips } from "./twips.js";
 
 const TWIPS = 20;
 const IDENTITY: Matrix = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
@@ -1655,96 +1654,4 @@ function nearPolyline(points: number[], px: number, py: number, half: number, li
  */
 export function shownBounds(d: DisplayObject): Rect | null {
   return d.scroll ?? reportedBounds(d, true);
-}
-
-/**
- * Whether the point (x, y) is in the box around `d` on the stage: a
- * script's hit test by bounds. The point is in the main root's space, as
- * hitsPoint's, and cut to twips. `whole`, for what is of a SWF from 11 on,
- * takes the box in whole pixels (stageBox).
- */
-export function hitsBox(
-  d: DisplayObject,
-  x: number,
-  y: number,
-  root: DisplayObject | null,
-  stage: DisplayObject | null,
-  whole: boolean,
-): boolean {
-  if (inSpace(d, stage) || (root !== null && inSpace(root, stage))) {
-    return hitsPoint(d, cutToTwips(x), cutToTwips(y), false, root);
-  }
-
-  const px = Math.trunc(x * TWIPS);
-  const py = Math.trunc(y * TWIPS);
-  // Past an int's twips, or NaN, a point is nowhere.
-  if (!(Math.abs(px) < 0x80000000 && Math.abs(py) < 0x80000000)) {
-    return false;
-  }
-
-  const box = stageBox(d, stage, whole);
-  if (box === null) {
-    return false;
-  }
-
-  if (root === null) {
-    return contains(box, px, py);
-  }
-
-  const [sx, sy] = transformTwips(toStageTwips(root, stage), px, py);
-  return contains(box, sx, sy);
-}
-
-/** Whether the boxes around the two objects on the stage overlap, each as hitsBox takes it. */
-export function hitsObject(
-  a: DisplayObject,
-  b: DisplayObject,
-  stage: DisplayObject | null,
-  wholeA: boolean,
-  wholeB: boolean,
-): boolean {
-  const ra = stageBox(a, stage, wholeA);
-  const rb = ra && stageBox(b, stage, wholeB);
-  return ra !== null && rb !== null && overlaps(ra, rb);
-}
-
-/**
- * The box around `d`'s bounds on the stage, in twips; null for an object
- * with nothing in it. `whole` takes it as Flash Player 32 does what is of a
- * SWF from 11 on: from the renderer's matrix, in quarters of a pixel
- * (toStageQuarters), each edge then cut to a whole pixel toward 0.
- */
-function stageBox(d: DisplayObject, stage: DisplayObject | null, whole: boolean): Rect | null {
-  const r = shownBounds(d);
-  if (r === null) {
-    return null;
-  }
-
-  // Through a plane, a box is of whole pixels as it is.
-  if (inSpace(d, stage)) {
-    return rectTwips(transformRect(r, toStage(d, stage)), null);
-  }
-
-  if (!whole) {
-    return rectTwips(r, toStageTwips(d, stage));
-  }
-
-  const box = rectTwips(r, toStageQuarters(d, stage));
-  return {
-    xMin: Math.trunc(box.xMin / 4) * TWIPS,
-    yMin: Math.trunc(box.yMin / 4) * TWIPS,
-    xMax: Math.trunc(box.xMax / 4) * TWIPS,
-    yMax: Math.trunc(box.yMax / 4) * TWIPS,
-  };
-}
-
-/** Whether `d` is a 3D object below the stage, or in one. */
-function inSpace(d: DisplayObject, stage: DisplayObject | null): boolean {
-  for (let o: DisplayObject | null = d; o !== null && o !== stage; o = o.parent) {
-    if (o.space !== null) {
-      return true;
-    }
-  }
-
-  return false;
 }

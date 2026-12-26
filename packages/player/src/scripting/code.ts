@@ -1164,10 +1164,12 @@ export class Code {
    * placed or a symbol made is of its own SWF, anything else of the one
    * whose code made it. The player notes no maker, as it would read the
    * stack for every `new Sprite()`: such an object goes with the nearest
-   * one of a timeline above it, or, with none, with the code running. All
-   * are asked, as a SWF of no code is not among those anyBefore knows.
+   * one of a timeline above it. With none, it goes with the code running,
+   * which runsBefore tells: null where that would have to read the stack.
+   * All above are asked first, as a SWF of no code is not among those
+   * anyBefore knows.
    */
-  objectBefore(d: DisplayObject, version: number): boolean {
+  objectBefore(d: DisplayObject, version: number): boolean | null {
     for (let o: DisplayObject | null = d; o !== null; o = o.parent) {
       let library = o === this.s.stage ? this.s.library : null;
       if (o instanceof Container && !(o instanceof MovieClip && o.plain)) {
@@ -1179,7 +1181,7 @@ export class Code {
       }
     }
 
-    return this.runsBefore(version);
+    return this.allBefore(version) ? true : this.anyBefore(version) ? null : false;
   }
 
   private sawVersion(library: Library): void {

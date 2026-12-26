@@ -1132,6 +1132,43 @@ trace(hits(box(_root, 1, 100, 50, 120, 70), 110, 60));`;
   assert.deepEqual(await traces(source, 15), whole, "SWF 15");
 });
 
+test("a test by bounds joins the corners of all a clip holds, each through its whole matrix", async () => {
+  // Flash Player 32's projector: not the box of a turned clip turned again with the one it is in.
+  const source = `${boxes}
+function clip(on, n, x, y, turn) { return place(on.createEmptyMovieClip("c" + n, n), x, y, 100, turn); }
+var a = clip(_root, 3, 100, 100, 45); var inner = clip(a, 1, 0, 0, 45); box(inner, 1, 0, 0, 20, 10);
+trace(hits(a, 95, 110));
+var body = clip(_root, 4, 100.35, 100.6, 37); box(clip(body, 1, -5.05, 1.7, 160), 1, -3, -4, 3, 6);
+var limb = clip(body, 2, 4.3, -2.15, 71); box(limb, 1, -2, 0, 2, 10);
+var hand = clip(limb, 2, 0, 10, -48); var palm = box(hand, 1, -1, 0, 1, 7);
+trace(hits(body, 100, 100));
+hand._rotation = 20; trace(hits(body, 100, 100));
+body._x += 3; trace(hits(body, 100, 100));
+palm.clear(); trace(hits(body, 100, 100));
+trace(a.hitTest(body) + " " + body.hitTest(a)); body._x += 20; trace(a.hitTest(body) + " " + body.hitTest(a));`;
+  const exact = [
+    "90 to 100, 100 to 120",
+    "89.05 to 105.7, 92.3 to 103.6",
+    "89.45 to 105.7, 92.3 to 103.6",
+    "92.45 to 108.7, 92.3 to 103.6",
+    "94.25 to 108.7, 92.3 to 103.6",
+    "true true",
+    "false false",
+  ];
+  const whole = [
+    "90 to 100, 100 to 120",
+    "89 to 105, 92 to 103",
+    "89 to 105, 92 to 103",
+    "92 to 108, 92 to 103",
+    "94 to 108, 92 to 103",
+    "true true",
+    "false false",
+  ];
+  assert.deepEqual(await traces(source, 8), exact, "SWF 8");
+  assert.deepEqual(await traces(source, 10), exact, "SWF 10");
+  assert.deepEqual(await traces(source, 15), whole, "SWF 15");
+});
+
 test("clips touch by their boxes in whole pixels from SWF 11 on", async () => {
   const source = `${boxes}
 function touch(right, left) {

@@ -6,16 +6,25 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createCodegen } from "@swf2es/codegen";
 import type { avm2 } from "@swf2es/runtime";
+import { containerEngine } from "../../../../../../oracle/oracle.ts";
 import { Player } from "../../../../../../packages/player/dist/player.js";
 import { Scripting } from "../../../../../../packages/player/dist/scripting.js";
 import { libraryAbcs } from "../../../../../player/libraries.ts";
-import { movie } from "../../../avm1/network.ts";
+import { compiler } from "../../../../../player/scripts.ts";
+import * as w from "../../../../../swf-writer.ts";
 
 const wasm = await WebAssembly.compile(
   await readFile(fileURLToPath(import.meta.resolve("@swf2es/codegen/codegen.wasm"))),
 );
 // This file's own out directory: the other test files compile at the same time.
 const out = fileURLToPath(new URL("../../../../out/player-display-object/", import.meta.url));
+
+let skip: string | false = false;
+try {
+  containerEngine();
+} catch (e) {
+  skip = (e as Error).message;
+}
 
 type Edges = [x0: number, y0: number, x1: number, y1: number];
 interface Place {
@@ -24,13 +33,30 @@ interface Place {
   scaleX?: number;
   scaleY?: number;
   rotation?: number;
+  width?: number;
+  height?: number;
 }
+
+/** An AS3 movie of `version`, 200 by 200, of the code of `abc` if any, whose document class is Main. */
+const as3Movie = (version: number, abc?: Uint8Array): Uint8Array =>
+  w.swf({
+    version,
+    width: 200,
+    height: 200,
+    frameCount: 1,
+    tags: [
+      w.fileAttributes(true),
+      ...(abc ? [w.doAbc(abc, "Main"), w.symbolClass([[0, "Main"]])] : []),
+      w.showFrame(),
+      w.end(),
+    ],
+  });
 
 /** An empty AS3 movie of `version`, and what the tests ask of its objects as AS3 does. */
 async function stageOf(version: number) {
   const s = new Scripting(await createCodegen(wasm), { audio: null, realTime: null });
   await s.loadLibraries(libraryAbcs(`${out}libraries/`));
-  const player = new Player(movie("", version, true), s);
+  const player = new Player(as3Movie(version), s);
   await player.start();
   const rt = s.rt;
   const call = (o: unknown, name: string, ...args: unknown[]) =>
@@ -117,6 +143,168 @@ test("hitTestPoint by bounds takes the box on the stage, in whole pixels from SW
   assert.deepEqual(await answers(11), whole, "SWF 11");
 });
 
+test("a box by bounds joins the corners of all an object holds, each through its whole matrix", async () => {
+  // Flash Player 32's projector, SWF 10 and 15: not a turned child's box turned again.
+  const answers = async (version: number) => {
+    const { s, player, root, call, place, sprite, box, hits } = await stageOf(version);
+    const { rt } = s;
+    const make = (name: string, ...args: unknown[]) =>
+      rt.construct(rt.classNamed(name), ...args) as avm2.AsObject;
+    const add = (o: avm2.AsObject, on = root) => call(on, "addChild", o) as avm2.AsObject;
+
+    const a = add(sprite({ x: 100, y: 100, rotation: 45 }));
+    const b = add(box([0, 0, 20, 10], { rotation: 45 }), a);
+    const lines = [hits(a, 95, 110), hits(b, 95, 110)];
+
+    const body = add(sprite({ x: 100.35, y: 100.6, rotation: 37 }));
+    add(box([-3, -4, 3, 6], { x: -5.05, y: 1.7, rotation: 200 }), body);
+    const limb = add(box([-2, 0, 2, 10], { x: 4.3, y: -2.15, rotation: 71 }), body);
+    add(box([-1, 0, 1, 7], { y: 10, rotation: -48 }), limb);
+    lines.push(hits(body, 100, 100));
+
+    // A Bitmap goes by whole pixels in any SWF, one of no pixels is a point; what holds it does not.
+    const holder = add(sprite({ x: 1.25, y: 0.3 }));
+    const pixels = make("flash.display::BitmapData", 10, 10);
+    const bitmap = add(
+      place(make("flash.display::Bitmap", pixels), { x: 20.35, y: 30.85 }),
+      holder,
+    );
+    const none = add(place(make("flash.display::Bitmap", null), { x: 40.6, y: 50.35 }));
+    lines.push(hits(bitmap, 25, 35), hits(holder, 25, 35), hits(none, 40, 50));
+
+    // In 3D, by what its plane shows.
+    const flat = add(sprite({ x: 120, y: 120 }));
+    const turned = add(box([-8, -8, 8, 8]), flat);
+    rt.setProperty(turned, rt.publicName("rotationY"), 50);
+    rt.setProperty(turned, rt.publicName("z"), 40);
+    lines.push(hits(flat, 120, 120), hits(turned, 120, 120));
+
+    // Scrolled, the scroll's size where the object is, not what the scroll shows moved.
+    const outer = add(sprite({ x: 10.35, y: 5.6 }));
+    const scrolled = add(box([0, 0, 90, 90], { x: 50, y: 50, scaleX: 1.37, scaleY: 1.37 }), outer);
+    const scroll = make("flash.geom::Rectangle", 3.3, 2.7, 13.45, 9.6);
+    rt.setProperty(scrolled, rt.publicName("scrollRect"), scroll);
+    player.tick();
+    lines.push(hits(scrolled, 65, 60), hits(outer, 65, 60));
+    place(scrolled, { rotation: 30 });
+    lines.push(hits(scrolled, 65, 60), hits(outer, 65, 60));
+    player.destroy();
+    return lines;
+  };
+
+  assert.deepEqual(
+    await answers(10),
+    [
+      "90 to 100, 100 to 120",
+      "90 to 100, 100 to 120",
+      "89.05 to 105.7, 93.1 to 103.6",
+      "21 to 31, 31 to 41",
+      "21.6 to 31.6, 31.15 to 41.15",
+      "40 to 40, 50 to 50",
+      "112 to 122, 109 to 124",
+      "112 to 122, 109 to 124",
+      "60.35 to 79.55, 55.6 to 67.95",
+      "60.35 to 79.55, 55.6 to 67.95",
+      "54.2 to 76.95, 55.6 to 75.85",
+      "54.2 to 76.95, 55.6 to 75.85",
+    ],
+    "SWF 10",
+  );
+  assert.deepEqual(
+    await answers(15),
+    [
+      "90 to 100, 100 to 120",
+      "90 to 100, 100 to 120",
+      "89 to 105, 93 to 103",
+      "21 to 31, 31 to 41",
+      "21 to 31, 31 to 41",
+      "40 to 40, 50 to 50",
+      "112 to 122, 109 to 124",
+      "112 to 122, 109 to 124",
+      "60 to 79, 55 to 67",
+      "60 to 79, 55 to 67",
+      "54 to 76, 55 to 75",
+      "54 to 76, 55 to 75",
+    ],
+    "SWF 15",
+  );
+});
+
+test("an object's box by bounds follows all that moves or changes it between two tests", async () => {
+  // Flash Player 32's projector, SWF 10; each line a container's box and its first child's.
+  const { s, player, root, call, place, sprite, box, hits } = await stageOf(10);
+  const add = (on: avm2.AsObject, o: avm2.AsObject) => call(on, "addChild", o) as avm2.AsObject;
+  const graphics = (o: avm2.AsObject) => s.rt.getProperty(o, s.rt.publicName("graphics"));
+  const lines: string[] = [];
+  const show = (a: avm2.AsObject, b: avm2.AsObject, x: number, y: number) =>
+    lines.push(hits(a, x, y), hits(b, x, y));
+
+  const o = add(root, sprite({ x: 60, y: 60 }));
+  const c = add(o, box([0, 0, 10, 10]));
+  show(o, c, 65, 65);
+  place(c, { x: 2.25 });
+  show(o, c, 65, 65);
+  place(o, { rotation: 45 });
+  show(o, c, 60, 65);
+  place(c, { rotation: 45 });
+  show(o, c, 60, 65);
+  call(graphics(c), "drawRect", 0, 0, 16, 4);
+  show(o, c, 60, 65);
+  const e = add(o, box([-3, -3, 3, 3]));
+  show(o, c, 60, 65);
+  call(o, "removeChild", c);
+  show(o, c, 60, 60);
+  lines.push(hits(c, 5, 5));
+  const other = add(root, sprite({ x: 1.25, y: 0.3, scaleX: 0.5 }));
+  add(other, o);
+  show(o, e, 31, 60);
+  place(other, { x: 4.25 });
+  show(o, e, 34, 60);
+  call(graphics(e), "clear");
+  show(o, e, 34, 60);
+  player.destroy();
+
+  assert.deepEqual(lines, [
+    ...["60 to 70, 60 to 70", "60 to 70, 60 to 70"],
+    ...["62.25 to 72.25, 60 to 70", "62.25 to 72.25, 60 to 70"],
+    ...["54.55 to 68.65, 61.6 to 75.75", "54.55 to 68.65, 61.6 to 75.75"],
+    ...["51.6 to 61.6, 61.6 to 71.6", "51.6 to 61.6, 61.6 to 71.6"],
+    ...["51.6 to 61.6, 61.6 to 77.6", "51.6 to 61.6, 61.6 to 77.6"],
+    ...["51.6 to 64.25, 55.75 to 77.6", "51.6 to 61.6, 61.6 to 77.6"],
+    ...["55.75 to 64.25, 55.75 to 64.25", "none, none"],
+    "-4.8 to 13.55, 0 to 18.4",
+    ...["29.15 to 33.35, 56.05 to 64.55", "29.15 to 33.35, 56.05 to 64.55"],
+    ...["32.15 to 36.35, 56.05 to 64.55", "32.15 to 36.35, 56.05 to 64.55"],
+    ...["none, none", "none, none"],
+  ]);
+});
+
+test("a text field's box by bounds follows its autoSize, set after a test", async () => {
+  const { s, player, root, call, place, sprite, hits } = await stageOf(10);
+  const field = () => {
+    const holder = call(root, "addChild", sprite({ x: 60, y: 60 })) as avm2.AsObject;
+    const text = s.rt.construct(s.rt.classNamed("flash.text::TextField")) as avm2.AsObject;
+    place(text, { width: 5, height: 5 });
+    s.rt.setProperty(text, s.rt.publicName("text"), "Text");
+    call(holder, "addChild", text);
+    return { holder, text };
+  };
+  const { holder, text } = field();
+  const other = field();
+  assert.equal(hits(holder, 62, 62), "60 to 65, 60 to 65");
+  assert.equal(hits(text, 62, 62), "60 to 65, 60 to 65");
+
+  for (const o of [text, other.text]) {
+    s.rt.setProperty(o, s.rt.publicName("autoSize"), "left");
+  }
+
+  // The fit is put off until something asks: these are asked first of the one tested before.
+  const fitted = [hits(holder, 62, 62), hits(text, 62, 62)];
+  assert.notEqual(fitted[0], "60 to 65, 60 to 65");
+  assert.deepEqual(fitted, [hits(other.holder, 62, 62), hits(other.text, 62, 62)]);
+  player.destroy();
+});
+
 test("hitTestObject touches by boxes in whole pixels from SWF 11 on, each by its own SWF", async () => {
   const pairs: [right: number, left: number][] = [
     [110, 110],
@@ -148,7 +336,7 @@ test("hitTestObject touches by boxes in whole pixels from SWF 11 on, each by its
     const { s, player, root, call, box } = await stageOf(main);
     const loader = s.rt.construct(s.rt.classNamed("flash.display::Loader")) as avm2.AsObject;
     const bytes = s.rt.construct(s.rt.classNamed("flash.utils::ByteArray")) as avm2.AsObject;
-    for (const byte of movie("", loaded, true)) {
+    for (const byte of as3Movie(loaded)) {
       call(bytes, "writeByte", byte);
     }
 
@@ -170,6 +358,63 @@ test("hitTestObject touches by boxes in whole pixels from SWF 11 on, each by its
       [call(own, "hitTestObject", right), call(right2, "hitTestObject", other)],
       [main === 11, loaded === 11],
     );
+    player.destroy();
+  }
+});
+
+test("an object of no timeline goes by the code running, its stack read only where the rules part", {
+  skip,
+}, async () => {
+  const source = `package {
+  import flash.display.*;
+  public class Main extends MovieClip {
+    public function point(o:DisplayObject, x:Number, y:Number):Boolean { return o.hitTestPoint(x, y); }
+    public function object(o:DisplayObject, by:DisplayObject):Boolean { return o.hitTestObject(by); }
+  }
+}`;
+  const abc = compiler(out)("Main", source);
+  for (const [main, loaded] of [
+    [10, 11],
+    [11, 10],
+  ]) {
+    const { s, player, root, call, box } = await stageOf(main);
+    const own = call(root, "addChild", box([100.5, 50, 110.95, 60])) as avm2.AsObject;
+    const loader = s.rt.construct(s.rt.classNamed("flash.display::Loader")) as avm2.AsObject;
+    const bytes = s.rt.construct(s.rt.classNamed("flash.utils::ByteArray")) as avm2.AsObject;
+    for (const byte of as3Movie(loaded, abc)) {
+      call(bytes, "writeByte", byte);
+    }
+
+    call(loader, "loadBytes", bytes);
+    await s.loads.settled();
+    player.tick();
+    const content = s.rt.getProperty(loader, s.rt.publicName("content")) as avm2.AsObject;
+
+    let reads = 0;
+    const runsBefore = s.code.runsBefore.bind(s.code);
+    s.code.runsBefore = (version) => {
+      reads++;
+      return runsBefore(version);
+    };
+    const loose = box([100.5, 50, 110.35, 60]);
+    const whole = loaded === 11;
+    const cases: [asked: string, o: avm2.AsObject, by: unknown[], hit: boolean, read: number][] = [
+      ["point", loose, [105, 55], true, 0],
+      ["point", loose, [300, 55], false, 0],
+      ["point", loose, [100, 55], whole, 1],
+      ["point", loose, [110.3, 55], !whole, 1],
+      ["object", loose, [box([105, 50, 125, 60])], true, 0],
+      ["object", loose, [box([300, 50, 325, 60])], false, 0],
+      ["object", loose, [box([110.6, 50, 125, 60])], whole, 1],
+      // The main timeline's, whoever asks.
+      ["point", own, [100, 55], !whole, 0],
+    ];
+    for (const [i, [asked, o, by, hit, read]] of cases.entries()) {
+      reads = 0;
+      const answer = call(content, asked, o, ...by);
+      assert.deepEqual([answer, reads], [hit, read], `case ${i} in SWF ${main}`);
+    }
+
     player.destroy();
   }
 });

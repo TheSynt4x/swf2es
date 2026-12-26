@@ -10,14 +10,8 @@
 
 import { avm1 } from "@swf2es/runtime";
 import type { BitmapStore } from "../../bitmap/bitmap.js";
-import {
-  cutToTwips,
-  hitsBox,
-  hitsObject,
-  hitsPoint,
-  reportedBounds,
-  toStage,
-} from "../../display/bounds.js";
+import { cutToTwips, hitsPoint, reportedBounds, toStage } from "../../display/bounds.js";
+import { type Edges, hitsBox, hitsObject } from "../../display/box-hits.js";
 import {
   ButtonObject,
   type DisplayObject,
@@ -1145,7 +1139,11 @@ export function movieClipClass(movie: Movie): {
     return undefined;
   });
   // By the SWF whose clip it is, whichever SWF's code asks (Flash Player 32).
-  const wholeEdges = (d: DisplayObject) => movie.swfOf(d).version >= 11;
+  const edges: Edges = {
+    whole: (d) => movie.swfOf(d).version >= 11,
+    // Never asked, as every clip is of a SWF.
+    running: () => movie.version >= 11,
+  };
   method("hitTest", 0, (clip, args, version) => {
     if (args.length > 1) {
       const x = avm1.toNumber(args[0], version);
@@ -1158,7 +1156,7 @@ export function movieClipClass(movie: Movie): {
       // In the root's space, which may have moved.
       const stage = movie.root.parent;
       if (!shape) {
-        return hitsBox(clip, x, y, movie.root, stage, wholeEdges(clip));
+        return hitsBox(clip, x, y, movie.root, stage, edges);
       }
 
       // Under a main movie before SWF 8 a half goes to the pixel after it, whatever the clip's
@@ -1172,10 +1170,7 @@ export function movieClipClass(movie: Movie): {
 
     if (args.length === 1) {
       const other = targetOf(movie, clip, args[0], version);
-      return (
-        other !== null &&
-        hitsObject(clip, other, movie.root.parent, wholeEdges(clip), wholeEdges(other))
-      );
+      return other !== null && hitsObject(clip, other, movie.root.parent, edges);
     }
 
     return false;

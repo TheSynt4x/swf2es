@@ -2,6 +2,7 @@
 // is their index in AS3, and apart from it the children the timeline
 // placed, by depth, which is how SWF tags address them; a child the
 // timeline places goes before the first child of a greater depth.
+import type { Held } from "./box-hits.js";
 import {
   advancing,
   CHILDREN,
@@ -53,6 +54,8 @@ export class Container extends DisplayObject {
    */
   testBounds: Rect | null = null;
   testBoundsAt = 0;
+  /** What a script's hit tests by bounds keep of all in it (box-hits.ts); null until one asks. */
+  hitHeld: Held | null = null;
   /** Counts the children put on the list, for removeAtDepth to see whether a listener put one back. */
   protected puts = 0;
 

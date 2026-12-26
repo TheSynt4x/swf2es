@@ -6,13 +6,12 @@ import type { As3 } from "../../../as3/types.js";
 import {
   boundsIn,
   cutToTwips,
-  hitsBox,
-  hitsObject,
   hitsPoint,
   placedRect,
   reportedBounds,
   toStage,
 } from "../../../display/bounds.js";
+import { type Edges, hitsBox, hitsObject } from "../../../display/box-hits.js";
 import {
   ButtonObject,
   CONTENT,
@@ -285,8 +284,13 @@ export function displayObjectNatives(s: Scripting): avm2.Natives {
 
   // How the natives are written: each runs with the AS3 object as `this`,
   // whose $display is the player's display object (registerNativeClass).
-  /** From SWF 11 on, tests by bounds take their edges to whole pixels (hitsBox). */
-  const wholeEdges = (d: DisplayObject) => !s.code.objectBefore(d, 11);
+  const edges: Edges = {
+    whole(d) {
+      const before = s.code.objectBefore(d, 11);
+      return before === null ? null : !before;
+    },
+    running: () => !s.code.runsBefore(11),
+  };
 
   class DisplayObjectNatives {
     declare $display: DisplayObject;
@@ -619,16 +623,17 @@ export function displayObjectNatives(s: Scripting): avm2.Natives {
       if (point) {
         const px = Number(x);
         const py = Number(y);
-        return shape
-          ? hitsPoint(this.$display, cutToTwips(px), cutToTwips(py), true, s.root, s.quality)
-          : hitsBox(this.$display, px, py, s.root, s.stage, wholeEdges(this.$display));
+        const d = this.$display;
+        if (shape) {
+          return hitsPoint(d, cutToTwips(px), cutToTwips(py), true, s.root, s.quality);
+        }
+
+        return hitsBox(d, px, py, s.root, s.stage, edges);
       }
 
       given(s, other, "hitTestObject");
       const o = (other as AsObject).$display;
-      return o
-        ? hitsObject(this.$display, o, s.stage, wholeEdges(this.$display), wholeEdges(o))
-        : false;
+      return o ? hitsObject(this.$display, o, s.stage, edges) : false;
     }
 
     get blendMode(): string {
