@@ -1600,8 +1600,7 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     // Flash assigns names to clips, buttons and text fields. An unnamed video
     // has no script object (adl and the corpus's place_and_lookup).
     if (d.name === "" && !this.levelNumbers.has(d)) {
-      d.name = `instance${++this.instances}`;
-      d.parent?.firsts?.taken(d.name);
+      d.rename(`instance${++this.instances}`);
     }
 
     // A registered class's prototype comes as it is constructed: its initialize

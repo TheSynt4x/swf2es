@@ -98,6 +98,19 @@ const SCENES: Record<string, [string, number, number]> = {
     600,
     1500,
   ],
+  // Sorted by depth each frame, as a game sorts what stands before what, and asked for a hit.
+  sorted: [
+    `var k = 0; for (var i = 0; i < 300; i++) { attachMovie("clip", "u" + i, 1000 + i); }
+createEmptyMovieClip("driver", 9000).onEnterFrame = function () { _root.frame(); };
+frame = function () {
+  k++;
+  for (var i = 0; i < 300; i++) {
+    var c = _root["u" + i]; c.swapDepths(1000 + ((i * 7 + k) % 300)); c.hitTest(5, 5);
+  }
+};`,
+    300,
+    900,
+  ],
 };
 
 const median = (v: number[]) => [...v].sort((x, y) => x - y)[Math.floor(v.length / 2)];

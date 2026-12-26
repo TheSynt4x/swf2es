@@ -34,7 +34,7 @@ import {
 import { apply, contains, invert, type Rect, transformRect } from "../../display/geometry.js";
 import { qualitySet } from "../../display/picture.js";
 import { cached } from "../../display/shapeobject.js";
-import { asciiLower, childByName, FirstNames, slashPathOf } from "../paths.js";
+import { asciiLower, ChildNames, childByName, slashPathOf } from "../paths.js";
 import type { Avm1Swf, Handler } from "../swf.js";
 import { blendModeOf, storeOf } from "./BitmapData.js";
 import { drawingMethods } from "./drawing.js";
@@ -397,8 +397,7 @@ const PROPERTIES: [string, DisplayProperty][] = [
         );
         if (name !== f.target.name) {
           f.movie.renaming(f.target);
-          f.target.name = name;
-          f.target.parent?.firsts?.taken(name);
+          f.target.rename(name);
         }
       },
     },
@@ -815,8 +814,6 @@ export class ClipNative implements avm1.DisplayNative {
   private missed = -1;
   /** parentage's count as its path last found itself, -1 before. */
   private foundAt = -1;
-  /** The number it was given as its name found it in its parent (FirstNames), 0 before. */
-  private firstAs = 0;
   /** The last rectangle its `scrollRect` was set to, which one cleared comes back to. */
   scrollRect: Rect = NO_SCROLL;
   /** A clip's clip actions, from its place or the clip it duplicates; null for none. */
@@ -964,26 +961,12 @@ export class ClipNative implements avm1.DisplayNative {
     return true;
   }
 
-  /** Whether it is what its name finds in its parent, looked for once and then only as that may have changed. */
+  /** Whether it is what its name finds in its parent: never by a name that a path does not read as one. */
   private isFirst(): boolean {
     const { target } = this;
-    const { name } = target;
     const parent = target.parent as Container;
-    const caseSensitive = this.movie.version > 6;
-    if (parent.firsts === null) {
-      parent.firsts = new FirstNames(caseSensitive);
-    }
-
-    if (parent.firsts.finds(name, this.firstAs)) {
-      return true;
-    }
-
-    if (/^$|[./:]/.test(name) || childByName(parent, name, caseSensitive) !== target) {
-      return false;
-    }
-
-    this.firstAs = parent.firsts.found(parent, name);
-    return true;
+    parent.names ??= new ChildNames(parent, this.movie.version > 6);
+    return parent.names.find(target.name) === target && !/[./:]/.test(target.name);
   }
 
   samePath(other: avm1.DisplayNative): boolean {
@@ -1655,14 +1638,16 @@ function swapDepths(movie: Movie, clip: DisplayObject, arg: Value, version: numb
 
   const other = parent.depths.get(depth);
   if (other !== undefined) {
-    parent.swapChildren(clip, other);
+    if (parent.swapChildren(clip, other)) {
+      // What is at a path may be another object (ClipNative.found).
+      parentage.changes++;
+    }
+
     parent.depths.set(from, other);
     other.depth = from;
     // The clip swapped away is the script's too: the timeline no longer
     // moves it, nor makes it anew on a rewind (`avm1-rewind-swapped-other`).
     other.touch();
-    // What is at a path may be another object (ClipNative.found).
-    parentage.changes++;
   } else {
     // It never leaves the picture last drawn (display/picture.ts).
     const { drawnMatrix, movedAt } = clip;

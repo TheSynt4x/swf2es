@@ -350,6 +350,8 @@ clip's variables (`variable`), and new objects' (`added`). `paths`,
 `pathsMade` and `pathsFew` ask each of 1,000 or 100 siblings, their names
 all their own, for a hit, its place on the stage and its bounds, natives
 that find a clip by its path, while nothing comes or goes or as clips do.
+`sorted` gives each of 300 siblings another depth every frame, mostly
+swapping two, as a game sorts by depth, and asks it for a hit.
 
 Against Flash, AVM1 is timed by `players.ts`: see "AVM1 against Flash"
 below.

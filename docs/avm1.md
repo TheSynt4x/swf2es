@@ -992,10 +992,12 @@ the actions beside it, and those of `loadMovie`, `unloadMovie` and
 `loadMovie` of a reference to nothing replaces the movie its code is on.
 `loadClip` and `unloadClip` of one that is gone give true and do nothing.
 
-Every clip of a game may have a name of its own, so a clip that was the
-first of its name in its parent is taken for it until a child of that name
-is put there, renamed or swapped (`FirstNames`), and one found since the
-display list last changed is not looked for at all.
+A container whose clips are so asked for keeps how many of its children
+have each name, and which is the first (`ChildNames`), told of each child
+that comes, goes, moves or is renamed: mostly every clip has a name of its
+own, and is then the first of it without a search, however a game sorts
+them by depth. One found since the display list last changed is not looked
+for at all.
 
 A text field with a variable name (DefineEditText's `VariableName`, or
 `variable` set) shows a variable on the clip its path names, resolved

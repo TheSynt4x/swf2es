@@ -1178,6 +1178,14 @@ export class DisplayObject {
     this.invalidate(TRANSFORM);
   }
 
+  /** Its name set, which a parent that keeps its children's names is told of (Container.names). */
+  rename(name: string): void {
+    const names = this.listed ? (this.parent?.names ?? null) : null;
+    names?.take(this);
+    this.name = name;
+    names?.put(this);
+  }
+
   /**
    * Apply record `i` of `places`: its transform, colour, name and
    * visibility; to one a script transformed, its name and clip depth only.
@@ -1190,11 +1198,10 @@ export class DisplayObject {
     if (name !== null && (this.parent === null || this.parent.library?.avm1)) {
       if (name !== this.name && this.parent !== null) {
         // What is at a path is another object from now on (avm1/globals/MovieClip.ts).
-        this.parent.firsts?.taken(name);
         parentage.changes++;
       }
 
-      this.name = name;
+      this.rename(name);
       this.timelineNamed = true;
     }
 

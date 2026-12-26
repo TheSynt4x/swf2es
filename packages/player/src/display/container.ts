@@ -2,7 +2,7 @@
 // is their index in AS3, and apart from it the children the timeline
 // placed, by depth, which is how SWF tags address them; a child the
 // timeline places goes before the first child of a greater depth.
-import type { FirstNames } from "../avm1/paths.js";
+import type { ChildNames } from "../avm1/paths.js";
 import {
   advancing,
   CHILDREN,
@@ -56,12 +56,8 @@ export class Container extends DisplayObject {
   testBoundsAt = 0;
   /** Counts the children put on the list, for removeAtDepth to see whether a listener put one back. */
   protected puts = 0;
-  /**
-   * Which names found a child of its AVM1 has asked for, told of each child
-   * put, renamed or swapped, whose name may find another by now; null
-   * before it asks (avm1/paths.ts).
-   */
-  firsts: FirstNames | null = null;
+  /** Its children's names, told of each child that comes, goes, moves or is renamed; null before AVM1 asks (avm1/paths.ts). */
+  names: ChildNames | null = null;
 
   constructor(source: "timeline" | "script" = "timeline") {
     super(source);
@@ -104,7 +100,7 @@ export class Container extends DisplayObject {
     countBlends(this, child.blendsWithin);
     advancing.watch?.children(this, index, child, null);
     this.puts++;
-    this.firsts?.taken(child.name);
+    this.names?.put(child);
     if (this.depths === NO_DEPTHS) {
       this.depths = new Map();
     }
@@ -260,6 +256,7 @@ export class Container extends DisplayObject {
     removeAt(this.children, index);
     advancing.watch?.children(this, index, null, child);
     child.listed = false;
+    this.names?.take(child);
     countBlends(this, -child.blendsWithin);
     this.relist(child);
     this.invalidate(CHILDREN);
@@ -290,7 +287,7 @@ export class Container extends DisplayObject {
     child.listed = true;
     countBlends(this, child.blendsWithin);
     this.puts++;
-    this.firsts?.taken(child.name);
+    this.names?.put(child);
     this.relist(child);
     if (this.kind === OTHER) {
       orphanGains(this);
@@ -307,20 +304,25 @@ export class Container extends DisplayObject {
     }
   }
 
-  swapChildren(a: DisplayObject, b: DisplayObject): void {
+  /** Whether the name of one may find another child by now, as far as is known. */
+  swapChildren(a: DisplayObject, b: DisplayObject): boolean {
     const i = this.children.indexOf(a);
     const j = this.children.indexOf(b);
     this.children[i] = b;
     this.children[j] = a;
     this.inDepthOrder = false;
-    this.firsts?.taken(a.name);
-    this.firsts?.taken(b.name);
     advancing.watch?.children(this, i, b, a);
     advancing.watch?.children(this, j, a, b);
     this.relist(a);
     this.relist(b);
     this.invalidate(CHILDREN);
     scriptWork.changes++;
+    if (this.names === null) {
+      return true;
+    }
+
+    const moved = this.names.moved(a);
+    return this.names.moved(b) || moved;
   }
 }
 
