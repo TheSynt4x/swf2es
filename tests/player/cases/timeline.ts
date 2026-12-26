@@ -177,6 +177,7 @@ function clipsOf(
   clips: [id: number, className: string | null, frames: Uint8Array[][]][],
   frames: Uint8Array[][],
   version = 30,
+  characters: Uint8Array[] = [],
 ): Uint8Array {
   const shown = (list: Uint8Array[][]) => list.flatMap((tags) => [...tags, w.showFrame()]);
   return w.swf({
@@ -187,6 +188,7 @@ function clipsOf(
     frameCount: frames.length,
     tags: [
       w.fileAttributes(true),
+      ...characters,
       ...clips.map(([id, , list]) => w.sprite(id, list.length, [...shown(list), w.end()])),
       w.doAbc(abc),
       w.symbolClass([
@@ -366,6 +368,58 @@ function gotoLater(abc: Uint8Array): Uint8Array {
     ],
     [[named(1, 4, "low"), named(2, 2, "a"), named(3, 3, "b")]],
     9,
+  );
+}
+
+/** A clip whose places and moves name its children (ChildNames.as). */
+function childNames(abc: Uint8Array, version: number): Uint8Array {
+  const move = (name: string, character?: number) =>
+    w.place({ depth: 1, move: true, name, character });
+  const off = w.remove(1);
+  return clipsOf(
+    abc,
+    [
+      [2, "Kid", [[]]],
+      [3, null, [[]]],
+      [
+        4,
+        null,
+        [
+          [],
+          [named(1, 2, "a")],
+          [move("b")],
+          [off, named(1, 2, "c")],
+          [off],
+          [named(1, 2, "d")],
+          [off, named(1, 1, "e")],
+          [move("f")],
+          [off, named(1, 2, "g")],
+          [move("h", 3)],
+          [off, w.place({ depth: 1, character: 2 })],
+          [move("i")],
+        ],
+      ],
+    ],
+    [[named(1, 4, "clip")]],
+    version,
+    [
+      w.shape({
+        id: 1,
+        bounds: [0, 200, 0, 200],
+        fills: [0xffff0000],
+        paths: [
+          {
+            fill1: 1,
+            commands: [
+              { move: [0, 0] },
+              { line: [200, 0] },
+              { line: [200, 200] },
+              { line: [0, 0] },
+            ],
+          },
+        ],
+      }),
+    ],
   );
 }
 
@@ -2784,6 +2838,19 @@ export const timelineCases: PlayerCase[] = [
     maxOutliers: 0,
     root: true,
   },
+  ...[9, 30].map(
+    (version): PlayerCase => ({
+      name: `child-names-${version}`,
+      swf: (abc) => childNames(abc, version),
+      script: "ChildNames",
+      // Flash's harness counts the EXIT_FRAMEs of the gotos, which version 9 has none of.
+      frames: version === 9 ? 14 : 28,
+      capture: [],
+      tolerance: 0,
+      maxOutliers: 0,
+      root: true,
+    }),
+  ),
   {
     name: "self-removed",
     swf: selfRemoved,

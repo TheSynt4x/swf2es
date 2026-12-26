@@ -719,10 +719,10 @@ export class MovieClip extends Container {
         // and a place in a child's stead places anew.
         if (places.character(place) < 0) {
           if (jump.place >= 0) {
-            scratch.merge(jump.place, places, place);
+            scratch.merge(jump.place, places, place, !!avm1);
           } else if (!rewind) {
             if (jump.before >= 0) {
-              scratch.merge(jump.before, places, place);
+              scratch.merge(jump.before, places, place, !!avm1);
             } else {
               jump.before = scratch.copy(places, place);
             }
@@ -742,7 +742,7 @@ export class MovieClip extends Container {
           jump.placed = true;
           anew.push({ jump, place });
         } else if (jump.place >= 0) {
-          scratch.merge(jump.place, places, place);
+          scratch.merge(jump.place, places, place, !!avm1);
         } else if (!rewind && this.depths.has(depth)) {
           jump.place = scratch.copy(places, place);
           jump.frame = f;
