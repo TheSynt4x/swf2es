@@ -974,7 +974,8 @@ found again at each call, and the rest on the clip itself (Flash Player
 
 - By the path: `localToGlobal`, `globalToLocal`, `getBounds`, `getRect`,
   `hitTest` and `swapDepths`, of the clip they are called on and of one
-  given them; the mask given to `setMask`; `Color`, at each use;
+  given them, though a path given `hitTest`, `getBounds` or `getRect` as
+  text is read from the clip itself; the mask given to `setMask`; `Color`, at each use;
   `Selection.setFocus`; GetProperty, SetProperty, CloneSprite,
   RemoveSprite and StartDrag; and what takes a string anyway, `tellTarget`,
   `loadMovie`, `unloadMovie`, `loadVariables` and `Sound`.
@@ -1559,8 +1560,9 @@ so a field that takes the focus back in its `onKillFocus` has it in the
 end, the usual check of a form, and of two fields that both do, the one
 that had it, with no third round. Where it went to a clip, a button or
 nothing, or by a press, it stays there. A focused object
-removed, or hidden by its own `_visible`, loses the focus, and so does one
-hidden while the focus is on its way to it (all as Flash Player 32).
+removed, or hidden by its own `_visible`, loses the focus, and so does a
+clip hidden while the focus is on its way to it, though not a field (all as
+Flash Player 32).
 `setSelection` takes two arguments and does nothing with any other number
 of them. The highlight
 shows as the focus moves where the object draws something and its

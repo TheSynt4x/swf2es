@@ -862,7 +862,12 @@ export class ClipNative implements avm1.DisplayNative {
   }
 
   private namesOf(parent: Container): ChildNames {
-    parent.names ??= new ChildNames(parent, this.movie.version > 6);
+    // Another main movie in level 0 brings its own rule of case.
+    const caseSensitive = this.movie.version > 6;
+    if (parent.names?.caseSensitive !== caseSensitive) {
+      parent.names = new ChildNames(parent, caseSensitive);
+    }
+
     return parent.names;
   }
 
@@ -926,6 +931,12 @@ function clipOf(self: Value): MovieClip | null {
   const live = self.display.live();
   const d = live?.display?.target;
   return d instanceof MovieClip ? d : null;
+}
+
+/** The clip a method was called on, or the one in its place since: what a path given as text is read from. */
+function calledOn(self: Value): DisplayObject | null {
+  const d = self instanceof avm1.Avm1Object ? self.display?.live()?.display?.target : null;
+  return (d as DisplayObject | undefined) ?? null;
 }
 
 /**
@@ -1141,7 +1152,7 @@ export function movieClipClass(movie: Movie): {
     () => undefined,
   );
 
-  type Method<T> = (clip: T, args: Value[], version: number) => Value;
+  type Method<T> = (clip: T, args: Value[], version: number, self: Value) => Value;
   const define = <T>(
     name: string,
     flags: number,
@@ -1153,14 +1164,14 @@ export function movieClipClass(movie: Movie): {
       name,
       realm.method((self, args, version) => {
         const clip = of(self);
-        return clip === null ? none : fn(clip, args, version);
+        return clip === null ? none : fn(clip, args, version, self);
       }),
       avm1.DONT_ENUM | avm1.DONT_DELETE | flags,
     );
   const method = (name: string, flags: number, fn: Method<MovieClip>) =>
     define(name, flags, clipOf, undefined, fn);
   // One that acts on what is at the path of the clip it is called on (ClipNative.found), and
-  // gives `none` where there is nothing.
+  // gives `none` where there is nothing. A path it is given is read from the clip itself.
   const pathMethod = (name: string, flags: number, none: Value, fn: Method<DisplayObject>) =>
     define(name, flags, foundOf, none, fn);
 
@@ -1217,7 +1228,7 @@ export function movieClipClass(movie: Movie): {
     // Never asked, as every clip is of a SWF.
     running: () => movie.version >= 11,
   };
-  pathMethod("hitTest", 0, false, (clip, args, version) => {
+  pathMethod("hitTest", 0, false, (clip, args, version, self) => {
     if (args.length > 1) {
       const x = avm1.toNumber(args[0], version);
       const y = avm1.toNumber(args[1], version);
@@ -1242,7 +1253,7 @@ export function movieClipClass(movie: Movie): {
     }
 
     if (args.length === 1) {
-      const other = targetOf(movie, clip, args[0], version);
+      const other = targetOf(movie, calledOn(self) ?? clip, args[0], version);
       return other !== null && hitsObject(clip, other, movie.root.parent, edges);
     }
 
@@ -1256,8 +1267,9 @@ export function movieClipClass(movie: Movie): {
       version,
     ),
   );
-  pathMethod("getBounds", 0, undefined, (clip, args, version) => {
-    const target = args.length > 0 ? targetOf(movie, clip, args[0], version) : clip;
+  pathMethod("getBounds", 0, undefined, (clip, args, version, self) => {
+    const target =
+      args.length > 0 ? targetOf(movie, calledOn(self) ?? clip, args[0], version) : clip;
     return target === null ? undefined : boundsObject(movie, clip, target, true, version);
   });
   // A sprite's are its tags', a SWF's root's the SWF's, or a load's as it comes.
@@ -1487,8 +1499,9 @@ export function movieClipClass(movie: Movie): {
     const version = movie.swfOf(clip).version;
     return version > 0 ? version : -1;
   });
-  pathMethod("getRect", avm1.VERSION_8, undefined, (clip, args, version) => {
-    const target = args.length > 0 ? targetOf(movie, clip, args[0], version) : clip;
+  pathMethod("getRect", avm1.VERSION_8, undefined, (clip, args, version, self) => {
+    const target =
+      args.length > 0 ? targetOf(movie, calledOn(self) ?? clip, args[0], version) : clip;
     return target === null ? undefined : boundsObject(movie, clip, target, false, version);
   });
   method("createEmptyMovieClip", avm1.VERSION_6, (clip, args, version) => {

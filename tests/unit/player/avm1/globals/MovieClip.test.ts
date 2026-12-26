@@ -1539,3 +1539,59 @@ onEnterFrame = function() {
     );
   }
 });
+
+test("a path given as text is read from the clip asked, whichever of its name is measured", async () => {
+  // Flash Player 32's projector.
+  const source = `${boxes}
+var h = createEmptyMovieClip("h", 5);
+function mk(d, x, kx) {
+  var c = h.createEmptyMovieClip("t" + d, d); c._x = x;
+  var k = box(c, 1, 0, 0, 10, 10); k._name = "k"; k._x = kx;
+  var o = box(c, 2, 0, 0, 10, 10); o._name = "only" + d; o._x = kx + 7;
+  return c;
+}
+var lower = mk(1, 10, 100); var upper = mk(2, 60, 200); lower._name = "a"; upper._name = "a";
+function left(b) { return typeof b == "object" ? Math.round(b.xMin * 10) / 10 : typeof b; }
+trace([upper.hitTest("k"), upper.hitTest("only1"), upper.hitTest("only2"), lower.hitTest("only1")].join(" "));
+trace([left(upper.getBounds("k")), left(upper.getBounds("only1")), left(upper.getBounds("only2")), left(lower.getBounds("k"))].join(" "));
+trace(left(upper.getBounds("_parent")));`;
+  const expected = ["false false false true", "-150 undefined -157 0", "110"];
+  assert.deepEqual(await traces(source, 6), expected);
+  assert.deepEqual(await traces(source, 8), expected);
+  assert.deepEqual(
+    await traces(
+      `${source} trace(left(upper.getRect("k")) + " " + left(upper.getRect("only2")));`,
+      8,
+    ),
+    [...expected, "-150 -157"],
+  );
+});
+
+test("another main movie in level 0 finds its clips by its own rule of case", async () => {
+  // Flash Player 32's projector: the first movie asked for a clip by its path before the second came.
+  for (const [main, version, expected] of [
+    [6, 8, ["11 21", "1 7"]],
+    [8, 6, ["11 11", "7 2"]],
+  ] as const) {
+    const played = await play(
+      `var z = createEmptyMovieClip("z", 1); var p = {x: 0, y: 0}; z.localToGlobal(p); z.hitTest(1, 1);
+loadMovieNum("child.swf", 0);`,
+      {
+        fetch: files({
+          "child.swf": movie(
+            `var upper = createEmptyMovieClip("A", 1); var lower = createEmptyMovieClip("b", 2); lower._name = "a";
+upper._x = 10; lower._x = 20;
+function at(c) { var p = {x: 1, y: 0}; c.localToGlobal(p); return p.x; }
+trace(at(upper) + " " + at(lower)); lower.swapDepths(7); trace(upper.getDepth() + " " + lower.getDepth());`,
+            version,
+          ),
+        }),
+      },
+      main,
+    );
+    await played.deliver();
+    played.player.tick();
+    played.player.tick();
+    assert.deepEqual(take(played), expected, `SWF ${version} in place of ${main}`);
+  }
+});

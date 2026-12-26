@@ -234,6 +234,23 @@ Key.addListener(this);`,
     ]);
   });
 
+  test(`SWF ${version}: a field hidden on the focus's way to it gets it, with nothing more told`, async () => {
+    assert.equal(await asked("f1", "f2", "f2._visible = false;"), `${first} | f2`);
+  });
+
+  test(`SWF ${version}: handlers that move the focus for ever run out of stack, which stops the scripts`, async () => {
+    const played = await play(
+      `${FIELDS}Selection.setFocus(f1);
+f1.onSetFocus = function() { Selection.setFocus(f2); };
+f2.onSetFocus = function() { Selection.setFocus(f1); };
+Selection.setFocus(f2);`,
+      {},
+      version,
+    );
+    assert.ok(played.avm1.rt.disabled);
+    assert.deepEqual(played.errors, []);
+  });
+
   test(`SWF ${version}: setSelection takes two arguments, and nothing less or more`, async () => {
     const played = await play(
       `createTextField("t", 1, 0, 0, 100, 20);
