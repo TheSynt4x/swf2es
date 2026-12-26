@@ -266,9 +266,11 @@ the difference that a method the traits bind stays the method where XML
 hides the methods of its names behind its children (`hidesMethods`):
 every unbound name goes to the `flash_proxy` methods as ProxyObject
 sends it, a written name as a QName in its namespace, the empty URI for
-a set of several, an index as its string, `in` with the string, and an
-unbound call, `hasOwnProperty` or `toString` included, to
-`callProperty`; for-in walks `nextNameIndex`, `nextName` and `nextValue`.
+a set of several, an index as its string, `in` with the string, as
+Object's `hasOwnProperty` does, and an unbound call, `hasOwnProperty`
+included, to `callProperty`, where a conversion's `valueOf` and
+`toString` go too; for-in walks `nextNameIndex`, `nextName` and
+`nextValue`.
 
 ## The standard library
 

@@ -2354,11 +2354,12 @@ export class Runtime {
 
     const own = this.traitsOf(o);
     const b = own.find(mn);
-    if (own.properties !== null && hookedBinding(b, mn, own.properties)) {
-      return own.properties.has(this, o, mn);
+    const hooked = own.properties !== null && hookedBinding(b, mn, own.properties);
+    if (hooked && own.properties?.has(this, o, mn)) {
+      return true;
     }
 
-    if (b !== 0) {
+    if (!hooked && b !== 0) {
       return true;
     }
 
@@ -2367,13 +2368,15 @@ export class Runtime {
       return false;
     }
 
-    const indexed = this.indexHas(o, name);
-    if (indexed !== undefined) {
-      return indexed;
-    }
+    if (!hooked) {
+      const indexed = this.indexHas(o, name);
+      if (indexed !== undefined) {
+        return indexed;
+      }
 
-    if (this.getOwn(o, name) !== NOT_FOUND) {
-      return true;
+      if (this.getOwn(o, name) !== NOT_FOUND) {
+        return true;
+      }
     }
 
     for (let p = this.protoOf(o); p; p = p.$p) {
@@ -3672,7 +3675,7 @@ export class Runtime {
 
     // XML's is its string, as XMLObject::toString gives it.
     const properties: PropertyHook | null | undefined = o.$traits?.properties;
-    if (properties) {
+    if (properties && properties.toString !== null) {
       return properties.toString(this, o);
     }
 
