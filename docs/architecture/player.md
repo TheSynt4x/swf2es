@@ -723,7 +723,10 @@ A clip a script takes off the display list plays on in Flash, an
 orphan, and so does one a script makes with `new` and never adds: its
 timeline advances and its frame scripts run each frame, with `parent`
 and `stage` null, until it is put back, where it carries on from the
-frame it reached, or until it is collected (the `orphans` case; Ruffle
+frame it reached. One a timeline placed is an orphan as well where it
+takes itself off in its constructor or as it hears `ADDED`; it hears that
+all the same, of no parent, after the constructor (`self-removed`). An
+orphan plays until it is collected (the `orphans` case; Ruffle
 keeps them by weak reference, and so does the player
 (`scripting/lifecycle.ts`), with `WeakRef`, so
 an orphan nothing refers to stops as Flash's does, and a test that wants

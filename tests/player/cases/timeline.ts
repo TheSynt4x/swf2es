@@ -327,6 +327,30 @@ function scriptErrors(abc: Uint8Array): Uint8Array {
   );
 }
 
+/** Clips that leave the display list as they are put there, on the first frame and later ones (SelfRemoved.as). */
+function selfRemoved(abc: Uint8Array): Uint8Array {
+  return clipsOf(
+    abc,
+    [
+      [1, null, [[]]],
+      [2, "Leaver", [[], [named(1, 1, "inside")], []]],
+    ],
+    [
+      [named(1, 2, "made1")],
+      [],
+      [],
+      [named(2, 2, "made2")],
+      [],
+      [],
+      [named(3, 2, "added")],
+      [],
+      [],
+      [named(4, 2, "addedToStage")],
+      ...Array.from({ length: 12 }, () => []),
+    ],
+  );
+}
+
 // A button on frame 2 of a clip in all four states, another in two, and a Sprite in two: each of
 // the clips holds one of its own, and the up and over states are of two characters or more.
 function buttonStates(abc: Uint8Array, version: number): Uint8Array {
@@ -2636,6 +2660,16 @@ export const timelineCases: PlayerCase[] = [
     script: "ScriptErrors",
     // Flash's harness counts the EXIT_FRAMEs of the gotos' frames.
     frames: 30,
+    capture: [],
+    tolerance: 0,
+    maxOutliers: 0,
+    root: true,
+  },
+  {
+    name: "self-removed",
+    swf: selfRemoved,
+    script: "SelfRemoved",
+    frames: 16,
     capture: [],
     tolerance: 0,
     maxOutliers: 0,
