@@ -2107,11 +2107,16 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
    * `clip`, or on what is at its path by then, between frames, then a
    * clip's onData and its data event, as Ruffle's load_form_into_object
    * has them. A main SWF up to 5 reads the text as Windows-1252, a later
-   * one as XML's and LoadVars' loads do.
+   * one as XML's and LoadVars' loads do; from 6 it asks nothing for an
+   * empty URL, but into a level (Flash Player 32).
    */
   loadVariables(clip: DisplayObject, url: string, form: avm1.UrlForm | null): void {
     // Nothing loads into the root of a movie an AS3 Loader holds (Flash Player 32).
     if (this.hosted && clip === this.root) {
+      return;
+    }
+
+    if (url === "" && this.version > 5 && this.levelOf(clip) === null) {
       return;
     }
 

@@ -3,6 +3,7 @@
 // listeners hear, in Flash's order.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { FetchRequest } from "../../../../../packages/player/dist/hosts.js";
 import { flashAssembler, script } from "../../../../avm1-script.ts";
 import * as w from "../../../../swf-writer.ts";
 import { files, movie, play, take } from "../network.ts";
@@ -223,4 +224,27 @@ mcl.loadClip("child.swf", mc);`,
   played.player.tick();
   played.player.tick();
   assert.deepEqual(take(played), ["start", "progress"]);
+});
+
+test("loadClip of an empty URL unloads the clip, makes no level and tells nothing", async () => {
+  // As Flash Player 32's projector traced it, asking its server for nothing.
+  const asked: FetchRequest[] = [];
+  const played = await play(
+    `var mcl = new MovieClipLoader();
+var o = {};
+o.onLoadStart = function (t) { trace("told " + t); };
+o.onLoadProgress = o.onLoadStart; o.onLoadComplete = o.onLoadStart; o.onLoadInit = o.onLoadStart; o.onLoadError = o.onLoadStart;
+mcl.addListener(o);
+mc.x = 1;
+trace(mcl.loadClip("", mc) + " " + mcl.loadClip("", 5) + " " + mc._totalframes);
+onEnterFrame = function () { trace(mc._totalframes + " " + mc.x + " " + _level5); };`,
+    { fetch: files({}, asked) },
+    8,
+    [w.sprite(1, 1, [w.showFrame(), w.end()]), w.place({ depth: 1, character: 1, name: "mc" })],
+  );
+
+  await played.deliver();
+  played.player.tick();
+  assert.deepEqual(take(played), ["true true 1", "0 undefined undefined"]);
+  assert.deepEqual(asked, []);
 });

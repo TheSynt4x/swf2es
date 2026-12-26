@@ -2116,6 +2116,16 @@ goes nowhere. Each load asked unloads the clip once more, as each
 `unloadMovie` does. A level, though, shows what it did until the answer
 begins.
 
+An empty URL, which `unloadMovie` compiles to, unloads the clip and asks
+for nothing where the main movie is SWF 6 or later, whatever the version
+of the SWF that asks; where the main movie is up to SWF 5 it is a relative
+URL as any other, and the player asks for the directory it names and
+loads what comes, by GetURL2, `loadMovie` and `unloadMovie` alike. A
+level is always unloaded, and `loadClip` of an empty URL, true, tells its
+listeners nothing. `loadVariables` of an empty URL asks for the directory
+into a clip up to SWF 5 alone, but into a level at every version, as the
+`load` of LoadVars and XML does (Flash Player 32, over HTTP).
+
 As a load arrives:
 
 - its clip is emptied again, of all that scripts gave it as it waited or

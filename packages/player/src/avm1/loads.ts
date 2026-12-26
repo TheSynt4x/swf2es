@@ -197,9 +197,11 @@ export class MovieLoads {
   /**
    * loadMovie and loadMovieNum: the SWF or image at `url` into a clip, or
    * into a level, which the load makes where there is none; an empty URL
-   * unloads what is there. A movie an AS3 Loader holds has no levels, and
-   * Flash Player 32 loads nothing into one there, nor into its root, nor
-   * unloads it.
+   * unloads what is there, but for a clip where the main movie is up to
+   * SWF 5, which loads the URL's directory as any relative URL (Flash Player
+   * 32, whatever the asking SWF's version). A movie an AS3 Loader holds has
+   * no levels, and Flash Player 32 loads nothing into one there, nor into
+   * its root, nor unloads it.
    */
   loadMovie(into: DisplayObject | number, url: string, form: avm1.UrlForm | null): void {
     if (this.movie.hosted && (typeof into === "number" || into === this.movie.root)) {
@@ -214,7 +216,8 @@ export class MovieLoads {
         this.unloadMovie(level);
       }
     } else if (into instanceof MovieClip) {
-      if (url !== "") {
+      const directory = this.movie.version < 6 && this.movie.levelOf(into) === null;
+      if (url !== "" || directory) {
         this.startLoad(into, url, form, null);
       } else {
         this.unloadMovie(into);
@@ -224,11 +227,17 @@ export class MovieLoads {
 
   /**
    * MovieClipLoader.loadClip: the SWF or image at `url` into `target`,
-   * `loader`'s listeners told of it; false for a target that is no clip.
+   * `loader`'s listeners told of it; false for a target that is no clip. An
+   * empty URL unloads it, which tells them nothing (Flash Player 32).
    */
   loadClip(loader: avm1.Avm1Object, target: DisplayObject, url: string): boolean {
     if (!(target instanceof MovieClip)) {
       return false;
+    }
+
+    if (url === "") {
+      this.unloadMovie(target);
+      return true;
     }
 
     this.startLoad(target, url, null, loader);

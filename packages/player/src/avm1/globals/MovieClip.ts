@@ -1332,8 +1332,9 @@ export function movieClipClass(movie: Movie): {
     movie.loadMovie(clip, url, form);
     return undefined;
   });
+  // As a load of an empty URL, which a main movie up to SWF 5 asks for (Flash Player 32).
   method("unloadMovie", 0, (clip) => {
-    movie.unloadMovie(clip);
+    movie.loadMovie(clip, "", null);
     return undefined;
   });
   method("play", 0, (clip) => {

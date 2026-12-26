@@ -1233,3 +1233,42 @@ trace(x + " " + mine._x + " " + _level0.mine._x);`,
     assert.deepEqual(take(played), ["main _level0 5", "child 10 30", "main on 2"]);
   });
 }
+
+test("an empty URL loads the directory into a clip of a main movie up to SWF 5, whatever the asking SWF's version", async () => {
+  // What Flash Player 32's projector asked an HTTP server for.
+  const ask = `loadMovie("", "a");
+b.loadMovie("");
+c.unloadMovie();
+loadVariables("", "d");
+loadMovieNum("", 0);
+loadVariablesNum("", 0);`;
+  const clips = [
+    w.sprite(1, 1, [w.showFrame(), w.end()]),
+    ...["a", "b", "c", "d", "kid"].map((name, i) => w.place({ depth: i + 1, character: 1, name })),
+  ];
+  for (const [main, child, directories] of [
+    [5, 5, 5],
+    [5, 8, 5],
+    [6, 5, 1],
+    [8, 5, 1],
+    [8, 8, 1],
+  ]) {
+    const asked: FetchRequest[] = [];
+    const swf = frames(child, [[...clips, actions(ask, child)]]);
+    const played = await play(
+      `loadMovie("child.swf", "kid");`,
+      { url: "http://h.test/p/main.swf?q=1", fetch: files({ "child.swf": swf }, asked) },
+      main,
+      clips,
+    );
+    await played.deliver();
+    played.player.tick();
+    await played.deliver();
+    assert.deepEqual(
+      asked.map(({ url }) => url),
+      ["http://h.test/p/child.swf", ...Array(directories).fill("http://h.test/p/")],
+      `SWF ${child} in ${main}`,
+    );
+    played.player.destroy();
+  }
+});

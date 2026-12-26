@@ -111,9 +111,10 @@ export function movieClipLoaderClass(host: LoaderHost, version: number): avm1.Av
         return false;
       }
 
-      const target = targetOf(args[1], v, true);
+      // An empty URL unloads what is there, and makes no level (Flash Player 32).
+      const target = targetOf(args[1], v, url !== "");
       if (target === null) {
-        return false;
+        return url === "" && typeof args[1] === "number" && !host.hosted;
       }
 
       return host.loadClip(self, target, url);
