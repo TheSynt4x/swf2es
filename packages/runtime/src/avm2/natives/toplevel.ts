@@ -143,6 +143,14 @@ const constructs: ClassHook = { call: (rt, cls, args) => rt.constructClass(cls, 
  */
 const errorClass: ClassHook = {
   ...constructs,
+  // Error.prototype is an Error: its name and message are slots, which no subclass's prototype
+  // inherits and no for-in finds. Without its JavaScript error, whose stack would keep alive,
+  // for good, whatever ran as the class was first used.
+  prototype: (_rt, cls) => {
+    const prototype = cls.$it.instance();
+    delete prototype.$jsError;
+    return prototype;
+  },
   create: (traits, rt) => {
     const o = Object.create(traits.proto);
     // V8 keeps 10 frames, and the runtime's own take most of those before the first AS3 one.
@@ -151,7 +159,7 @@ const errorClass: ClassHook = {
     const engine = Error as ErrorConstructor & { stackTraceLimit?: number };
     const limit = engine.stackTraceLimit;
     engine.stackTraceLimit = rt.debugger ? 192 : 48;
-    Object.defineProperty(o, "$jsError", { value: new Error() });
+    Object.defineProperty(o, "$jsError", { value: new Error(), configurable: true });
     engine.stackTraceLimit = limit;
     return o;
   },
