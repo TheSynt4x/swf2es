@@ -468,6 +468,14 @@ const bitmapsGone = new FinalizationRegistry<{ hash: number; tag: Uint8Array }>(
  */
 const SHARED_BITMAP_MOST = 1 << 20;
 
+/** The definitions the entries of sharedBitmaps hold. */
+const shared = new WeakSet<Bitmap>();
+
+/** Whether other SWFs that define a bitmap alike may be given `definition`. */
+export function isSharedBitmap(definition: Bitmap): boolean {
+  return shared.has(definition);
+}
+
 /**
  * The bitmap tag `t` defines, the one a SWF read before defined alike where
  * there is one; an image from a copy of its tag if `copied`.
@@ -503,6 +511,7 @@ function sharedBitmap(
     ? readBitmap(kept, { ...t, offset: 0 }, tables)
     : readBitmap(bytes, t, tables);
   share(sharedBitmaps, hash, { tag: kept, definition: new WeakRef(definition) });
+  shared.add(definition);
   bitmapsGone.register(definition, { hash, tag: kept });
   return definition;
 }
@@ -726,12 +735,13 @@ const COPIED_PART = 1 / 4;
  * keep all of its bytes for as long as a domain its classes went into, which
  * may outlive it. Only where they are few of them, so that a large SWF
  * loads as fast and takes no more memory; and not an AVM1 one, whose actions
- * are read from its bytes as they run.
+ * are read from its bytes as they run. DefineBits' images are not counted,
+ * as they view it only until they are decoded (images.ts' dropTag).
  */
 function copiesTags(swf: Swf): boolean {
   let size = 0;
   for (const t of swf.tags) {
-    if (viewsSwf(t.code)) {
+    if (viewsSwf(t.code) && t.code !== tags.DefineBits) {
       size += t.length;
     }
   }
@@ -1072,7 +1082,8 @@ function timelineOf(
         break;
       }
       case tags.JPEGTables:
-        jpeg.tables = bytes.slice(t.offset, t.offset + t.length);
+        // Not slice(), which gives a view of a node Buffer.
+        jpeg.tables = new Uint8Array(bytes.subarray(t.offset, t.offset + t.length));
         break;
       default:
         if (isBitmapTag(t.code)) {

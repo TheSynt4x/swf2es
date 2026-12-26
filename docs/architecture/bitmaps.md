@@ -620,9 +620,14 @@ script wrote is its own and never let go of. An image is decoded once, as
 the SWF is linked (below) or, where the host asks for it, at its first
 use, and kept: the browser decodes only asynchronously, and a script may
 read a bitmap's pixels at any time. Until then its tag's bytes alone are
-held: a JPEG is put in order, and `DefineBitsJPEG3`'s alpha inflated, as
-the decoder asks for them, and neither is kept.
-Format 3 holds a
+held, viewed in the SWF's where copies would be much of it: a JPEG is put
+in order, and `DefineBitsJPEG3`'s alpha inflated, as the decoder asks for
+them, and neither is kept. Once decoded an image lets go of its tag, which
+would keep all of an unloaded SWF's bytes for as long as the domain its
+classes went into; one of up to 1 MB keeps it, as SWFs that define a
+bitmap alike share its definition by those bytes. An image left to its
+first use and not used yet keeps its SWF's bytes as a large SWF's sounds
+and data do. Format 3 holds a
 palette of RGB, or RGBA with the 2 tag, and rows of indices padded to 4
 bytes; format 4 15-bit RGB, each 5-bit channel v widened
 to v · 8 + 7 and 0 kept at 0; format 5 xRGB, or with the 2 tag ARGB
