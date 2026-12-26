@@ -367,21 +367,34 @@ export class FocusTracker implements TabHost {
   /**
    * Enter or Space on what has the focus, where the highlight shows: a press
    * and a release of it. Whether it was pressed, the key then the SWF's.
+   * The key's own handlers run first, and the press's before the release:
+   * each may give the object the handler the next event calls, disable it or
+   * move the focus.
    */
   activate(): boolean {
+    this.movie.queue.run();
     const d = this.focusedObject;
-    if (
-      this.highlight !== "visible" ||
-      d === null ||
-      this.movie.removed(d) ||
-      !this.movie.input.flag(d, "enabled")
-    ) {
+    if (d === null || !this.pressable(d)) {
       return false;
     }
 
     this.movie.input.buttonDispatch(d, ClipEvent.press);
-    this.movie.input.buttonDispatch(d, ClipEvent.release);
+    this.movie.queue.run();
+    if (this.pressable(d)) {
+      this.movie.input.buttonDispatch(d, ClipEvent.release);
+    }
+
     return true;
+  }
+
+  /** Whether Enter and Space press `d`: it has the focus and the highlight, and is enabled. */
+  private pressable(d: DisplayObject): boolean {
+    return (
+      this.focusedObject === d &&
+      this.highlight === "visible" &&
+      !this.movie.removed(d) &&
+      this.movie.input.flag(d, "enabled")
+    );
   }
 
   /**

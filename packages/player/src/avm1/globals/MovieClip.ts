@@ -792,6 +792,9 @@ export class ClipNative implements avm1.DisplayNative {
   /** A clip's own `_focusrect` from SWF 6, null for the stage's. */
   focusRect: boolean | null = null;
   given = false;
+  remembered = 0;
+  /** Whether the page has ever listened to it (listeners.ts). */
+  listened = false;
   /**
    * The path its references find a clip at once it is gone: where it was as
    * a script first got it, written as a rename or its removal would lose it.
