@@ -727,6 +727,11 @@ till written. A bitmap fill's store (`characterStore`) is asked for only
 as it is drawn, and decodes then. SWFs that define an image alike share
 one `LateImage`, as they share its pixels up front.
 
+The automatic drawer learns from what draws take (`DrawChoice`), and a
+draw may be the first use of an image, which says nothing of the CPU
+against WebGL. `drawClock`, which times those draws, stands still while an
+image is decoded.
+
 Its size, and whether it is transparent, come from the file
 (`imageSize` in `@swf2es/native/image`, `hasAlpha`, the JPEG tag's
 alpha, inflated to see that it is whole) with the checks decoding begins

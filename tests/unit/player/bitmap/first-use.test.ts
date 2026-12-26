@@ -11,8 +11,14 @@ import { crc32 } from "node:zlib";
 import { createCodegen } from "@swf2es/codegen";
 import { containerEngine } from "../../../../oracle/oracle.ts";
 import { readSwf, zlibCompress } from "../../../../packages/format/dist/index.js";
+import * as decoders from "../../../../packages/native/dist/image/index.js";
 import { Avm1, type Avm1Options } from "../../../../packages/player/dist/avm1/avm1.js";
-import { characterStore, symbolStore } from "../../../../packages/player/dist/bitmap/bitmap.js";
+import {
+  BitmapStore,
+  characterStore,
+  symbolStore,
+} from "../../../../packages/player/dist/bitmap/bitmap.js";
+import { drawDisplayObject } from "../../../../packages/player/dist/bitmap/draw.js";
 import {
   decodeAtUse,
   decodeImage,
@@ -20,7 +26,10 @@ import {
   hasUndecoded,
   type ImageDecoding,
 } from "../../../../packages/player/dist/bitmap/images.js";
+import { automatic } from "../../../../packages/player/dist/cpu/auto.js";
 import { cpuDrawer } from "../../../../packages/player/dist/cpu/index.js";
+import { ShapeObject } from "../../../../packages/player/dist/display/display.js";
+import { Drawing } from "../../../../packages/player/dist/display/drawing.js";
 import {
   type BitmapCharacter,
   type Library,
@@ -28,7 +37,9 @@ import {
 } from "../../../../packages/player/dist/display/timeline.js";
 import { Player } from "../../../../packages/player/dist/player.js";
 import { Paints } from "../../../../packages/player/dist/scene/paints.js";
+import { RenderView } from "../../../../packages/player/dist/scene/view.js";
 import { Scripting } from "../../../../packages/player/dist/scripting.js";
+import { CpuBackend } from "../../../../packages/render/dist/cpu/index.js";
 import { Textures } from "../../../../packages/render/dist/index.js";
 import { flashAssembler, script } from "../../../avm1-script.ts";
 import { libraryAbcs } from "../../../player/libraries.ts";
@@ -114,6 +125,19 @@ const codes = new DataView(BAD_CODES.buffer);
 const codesEnd = idat + 4 + codes.getUint32(idat - 4);
 BAD_CODES[codesEnd - 1] ^= 0xff;
 codes.setUint32(codesEnd, crc32(BAD_CODES.subarray(idat, codesEnd)));
+
+const IDENTITY = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
+
+/** A Shape of one red square. */
+function square(): ShapeObject {
+  const shape = new ShapeObject(null);
+  const drawing = new Drawing();
+  drawing.beginFill({ type: "solid", color: 0xffff0000 });
+  drawing.drawRect(2, 3, 10, 10);
+  drawing.endFill();
+  shape.drawing = drawing;
+  return shape;
+}
 
 /** Each kind of image a tag may hold, and files cut short or otherwise not to be read. */
 const IMAGES: [string, (id: number) => Uint8Array][] = [
@@ -207,6 +231,69 @@ test("an image whose data turns out damaged is empty at the size told", async ()
   // And drawn before anything asked its size.
   const drawnFirst = characterStore(bitmap(library, 2));
   assert.deepEqual([drawnFirst?.width, drawnFirst?.height], [13, 11]);
+});
+
+test("a draw is not timed by the images it decodes first", async () => {
+  const { backend, choice } = automatic(4096, null, false);
+  // Stands in for WebGL, whose draws into textures need no more here than to be counted.
+  const webgl = Object.assign(new CpuBackend(), { drawIntoTexture: () => true });
+  const view = new RenderView({ width: 40, height: 30, backend: webgl });
+  Object.assign(view, { companion: backend });
+  (view as unknown as { paints: Paints }).paints.choice = choice;
+  const times: string[] = [];
+  let name = "";
+  const timed = (ms = -1) => times.push(`${name}: ${Math.round(ms)}`);
+  choice.wrote = (_o, _store, _cpu, _samples, ms) => timed(ms);
+  choice.wroteBlended = (...args) => timed(args[6]);
+  choice.leavesBlended = () => true;
+  choice.composites = () => true;
+  const { now } = performance;
+  let clock = 1000;
+  performance.now = () => clock;
+  try {
+    // A bitmap drawn, and one drawn into, on either side.
+    for (const [cpu, into, blend] of [
+      [false, false, "normal"],
+      [true, false, "normal"],
+      [false, true, "normal"],
+      [true, true, "normal"],
+      [false, false, "add"],
+      [false, true, "add"],
+    ] as const) {
+      name = `${into ? "into" : "from"} it, ${blend}, on the ${cpu ? "CPU" : "GPU"}`;
+      choice.prefers = () => cpu;
+      const library = libraryOf([jpeg2(1, RGB), filled(5, 1)]);
+      await decodeImages(library, decodeAtUse);
+      const character = bitmap(library, 1);
+      const late = character.late as unknown as { decoders: typeof decoders };
+      late.decoders = {
+        ...decoders,
+        decodeImage: (data, format) => {
+          clock += 70;
+          return decoders.decodeImage(data, format);
+        },
+      };
+      const shape = library.characters.get(5);
+      assert.ok(shape?.type === "shape");
+      const art = into ? square() : new ShapeObject(shape);
+      const store = into ? symbolStore(character, true) : new BitmapStore(37, 23, true, 0);
+      drawDisplayObject(view, store, art, IDENTITY, null, blend, null, 1);
+      assert.deepEqual(waiting(library), [], name);
+    }
+  } finally {
+    performance.now = now;
+    view.destroy();
+  }
+
+  assert.equal(clock, 1000 + 6 * 70);
+  assert.deepEqual(times, [
+    "from it, normal, on the GPU: 0",
+    "from it, normal, on the CPU: 0",
+    "into it, normal, on the GPU: 0",
+    "into it, normal, on the CPU: 0",
+    "from it, add, on the GPU: 0",
+    "into it, add, on the GPU: 0",
+  ]);
 });
 
 test("each way to an image's pixels decodes it, once, and keeps them; its size does not", async () => {

@@ -328,6 +328,28 @@ export async function decodeImages(
   await Promise.all(undecoded.map((character) => decodeOne(character, decode)));
 }
 
+/** The ms that images decoded at their first use have taken. */
+let decoding = 0;
+
+/**
+ * The clock draws are timed by, which stands still while an image is decoded
+ * at its first use: that happens once, whichever drawer comes first, so it
+ * must not count for or against one (DrawChoice).
+ */
+export function drawClock(): number {
+  return performance.now() - decoding;
+}
+
+/** `work` done while drawClock stands still, that within it counted once. */
+function untimed<T>(work: () => T): T {
+  const start = drawClock();
+  try {
+    return work();
+  } finally {
+    decoding += drawClock() - start;
+  }
+}
+
 /**
  * An image decoded at its first use. Its pixels are kept, as those of an
  * image decoded up front are.
@@ -343,12 +365,12 @@ class LateImage implements DeferredImage {
 
   get shape(): BitmapShape {
     // What its file does not tell, decoding it does.
-    this.told ??= this.made ?? this.shapeInFile() ?? this.pixels;
+    this.told ??= this.made ?? untimed(() => this.shapeInFile()) ?? this.pixels;
     return this.told;
   }
 
   get pixels(): BitmapPixels {
-    this.made ??= this.decode();
+    this.made ??= untimed(() => this.decode());
     return this.made;
   }
 
