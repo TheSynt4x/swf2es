@@ -2181,10 +2181,24 @@ into it in one go, though the holder's name still finds the old clip for
 that frame where that has an `onUnload`. Nothing there as the actions
 that asked end, a frame's or a button event's, and the load is lost,
 whatever is made there later. `loadVariables` into a clip goes the same
-way. Once its answer has begun, a load keeps to its clip. One unloaded
-before its load arrives tells onLoadStart as it arrives, and no more
-(adl's `load_cancel_*`, which Ruffle fails); one whose listener removes
-or unloads it is told no more after that listener.
+way. Once its answer has begun, a load keeps to its clip, and one whose
+clip is removed is told no more.
+
+An unload cancels nothing as it is asked: it goes as the frame's actions
+end, or the next frame's for one asked in a listener between frames, and
+ends the load whose answer has begun by then. So over HTTP a clip
+unloaded right after its `loadClip`, or while the load waits, is loaded
+all the same, and one unloaded in onLoadStart is told what came until the
+frame's end: progress alone where more is to come, and all of it where
+the answer came at once, onLoadComplete, its first frame's actions and
+onLoadInit, before it is emptied. A file's answer begins as it is asked
+for, and one unloaded in the same frame tells onLoadStart as it arrives,
+and no more (the corpus's `load_cancel_*`, which Flash Player 32 follows
+from a file alone, and Ruffle fails). An onLoadInit waits for the frame's
+actions, so one asked to unload its clip in that frame or in
+onLoadComplete is told of it still, while a clip its first frame's
+actions removed is not, whatever they made in its place, nor one still
+there for its `onUnload` (Flash Player 32).
 
 A clip's clip actions are the blocks of the SWF whose timeline placed it,
 and run by its version: an imported clip's are the importer's, or the
