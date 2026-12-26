@@ -314,6 +314,19 @@ function childErrors(abc: Uint8Array): Uint8Array {
   );
 }
 
+/** Clips of four frames, named after what their second frame's script does as it throws (ScriptErrors.as). */
+function scriptErrors(abc: Uint8Array): Uint8Array {
+  const names = ["throws", "plays", "goes", "lands", "calls", "heard", "idle"];
+  return clipsOf(
+    abc,
+    [
+      [1, null, [[]]],
+      [2, "Thrower", [[], [], [], []]],
+    ],
+    [names.map((name, i) => named(i + 1, 2, name)), []],
+  );
+}
+
 // A button on frame 2 of a clip in all four states, another in two, and a Sprite in two: each of
 // the clips holds one of its own, and the up and over states are of two characters or more.
 function buttonStates(abc: Uint8Array, version: number): Uint8Array {
@@ -2612,6 +2625,17 @@ export const timelineCases: PlayerCase[] = [
     swf: childErrors,
     script: "ChildErrors",
     frames: 10,
+    capture: [],
+    tolerance: 0,
+    maxOutliers: 0,
+    root: true,
+  },
+  {
+    name: "script-errors",
+    swf: scriptErrors,
+    script: "ScriptErrors",
+    // Flash's harness counts the EXIT_FRAMEs of the gotos' frames.
+    frames: 30,
     capture: [],
     tolerance: 0,
     maxOutliers: 0,

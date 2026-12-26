@@ -430,8 +430,13 @@ cycle runs inside it. Two scripts that send their clip to each other's
 frame nest cycles without end; Flash gives up some 1400 deep, and the
 player throws AS3's stack overflow, #1023, at 256, after which no goto
 cycle runs for the rest of the frame, so scripts that catch it cannot
-start it over. A frame script that asks for a goto and then throws still
-has its goto, and the scripts after it still run, as adl has it. What a
+start it over. A frame script that throws stops its clip there, as
+`stop()` does, before the error is told of; the scripts after it still
+run, and so does a goto it asked for first, which plays the clip on if it
+was to. Flash Player 32 and 11, its debugger, and adl have it alike; an
+error of a listener's stops nothing. A frame script is called of no
+object: a method has its own, and a plain function's `this` is its global
+object, not the clip (`script-errors`). What a
 goto's cycle runs throws no error into the goto's caller: an error a
 script, listener or constructor in the cycle throws is reported as
 uncaught, and the cycle and its caller go on, as in Flash and Ruffle.
