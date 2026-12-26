@@ -107,7 +107,8 @@ export class EncodedReader {
    * bytes a SWF 5's string, from SWF 6 read as its strings' UTF-8 is
    * (decodeLenient). A % takes the byte after it, and the next one too
    * where that is a hex digit, whatever they are, so a delimiter or a %
-   * among them is none; where they are not two digits all are dropped.
+   * among them is none; where they are not two digits all are dropped, but
+   * the text's last byte, which stays where it is no digit after a %.
    * %00 ends a string up to SWF 8, though not the reading of it, and
    * stays as written from SWF 9. Null where no byte came of it.
    */
@@ -131,7 +132,13 @@ export class EncodedReader {
         continue;
       }
 
+      const last = this.at === this.bytes.length - 1;
       const high = hexValue(this.next());
+      if (high < 0 && last) {
+        this.at--;
+        continue;
+      }
+
       const low = high < 0 ? -1 : hexValue(this.next());
       if (low < 0 || ended) {
         continue;

@@ -36,6 +36,13 @@ test("an escape cut short takes the = or & after it from decode, load and loadVa
     // What follows a %00 is passed over, not read as another variable.
     ["key%00a=1%00b&tail=1", "tail=[1] key=[1]"],
     ["key=1%00%&tail=1", "key=[1]"],
+    // But the form's last byte is not taken, and ends what it ends.
+    ["key=100%!", "key=[100!]"],
+    ["key=1%&", "key=[1]"],
+    ["key=1%=", "key=[1=]"],
+    ["key%=", "key=[]"],
+    ["key=1%+", "key=[1 ]"],
+    ["key=1%%", "key=[1]"],
   ];
   const played = await play(
     `function list(o) { var r = []; for (var k in o) { if (typeof o[k] == "string") { r.push(k + "=[" + o[k] + "]"); } } return r.join(" "); }
