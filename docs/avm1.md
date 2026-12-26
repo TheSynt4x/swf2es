@@ -892,9 +892,16 @@ movie's listeners under a SWF 5 or 6 one (`movieclip-loader.as`).
 
 `escape` writes each byte but a letter or digit as `%XX`, of a SWF 5's
 string its bytes, of a later one's its UTF-8; `unescape` reads them back,
-`+` a space, a `%` before what is no hex digit dropping that character,
-and a SWF 6's bytes as its strings' UTF-8 is read (leniently: `%e9%C3%A9`
-is U+A0E9; Ruffle replaces what is not UTF-8). `parseInt` is Ruffle's,
+`+` a space, and a SWF 6's bytes as its strings' UTF-8 is read
+(leniently: `%e9%C3%A9` is U+A0E9; Ruffle replaces what is not UTF-8). A
+`%` takes the character after it, and the next one too if that is a hex
+digit, and drops what it took where they are not two digits, another `%`
+among them (`A%4%42` is `A42`). `%00` ends the string up to SWF 8 and
+stays `%00` from SWF 9. Where they write nothing, both give a SWF 5
+undefined. A form's variables (`LoadVars.decode`, `loadVariables`) are
+read by the same rule before they are split, so a `%` cut short takes the
+`=` or `&` after it: `a=%&b=1` is `a` alone, `b=1` (Flash Player 32).
+`parseInt` is Ruffle's,
 which adl agrees with, `parseFloat` the conversions' own; `isNaN` and
 `isFinite` convert by version.
 
