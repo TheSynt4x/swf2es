@@ -15,7 +15,7 @@ import {
 import { resolve } from "../../../../packages/player/dist/scripting/loads.js";
 import { flashAssembler, script } from "../../../avm1-script.ts";
 import * as w from "../../../swf-writer.ts";
-import { files, movie, play, take } from "./network.ts";
+import { actions, files, frames, movie, play, playSwf, take } from "./network.ts";
 
 test("the main SWF's URL query and flashvars are its root's variables before its first frame, the flashvars' names winning", async () => {
   const played = await play(
@@ -1192,3 +1192,44 @@ this.onEnterFrame = function () {
     played.player.destroy();
   }
 });
+
+for (const [version, where, load] of [
+  [5, "a level", `loadMovieNum("child.swf", 1);`],
+  [8, "a level", `loadMovieNum("child.swf", 1);`],
+  [5, "a clip", `loadMovie("child.swf", "mine");`],
+  [8, "a clip of _lockroot", `mine._lockroot = true; loadMovie("child.swf", "mine");`],
+] as [number, string, string][]) {
+  test(`SWF ${version}: a SetTarget of nothing in a movie loaded into ${where} leaves its code on level 0`, async () => {
+    // As Flash Player 32's projector traced each.
+    const mine = (x: number) =>
+      w.place({ depth: 2, character: 1, name: "mine", matrix: { tx: x * 20 } });
+    const movieOf = (name: string, x: number, source: string) =>
+      frames(version, [
+        [w.sprite(1, 1, [w.showFrame(), w.end()]), mine(x), actions(`stop(); ${source}`, version)],
+        [actions(`trace("${name} on 2"); stop();`, version)],
+        [actions(`trace("${name} on 3"); stop();`, version)],
+      ]);
+    const child = movieOf(
+      "child",
+      10,
+      `x = "child";
+n = 3;
+tellTarget ("_root.absent") {
+  trace(x + " " + _root + " " + getProperty("mine", _x));
+  setProperty("mine", _x, 30);
+  gotoAndStop(3);
+  nextFrame();
+  gotoAndStop(n);
+}
+trace(x + " " + mine._x + " " + _level0.mine._x);`,
+    );
+    const main = movieOf("main", 5, `x = "main"; n = 2; ${load}`);
+    const played = await playSwf(main, { fetch: files({ "child.swf": child }) });
+    for (let i = 0; i < 4; i++) {
+      await played.deliver();
+      played.player.tick();
+    }
+
+    assert.deepEqual(take(played), ["main _level0 5", "child 10 30", "main on 2"]);
+  });
+}

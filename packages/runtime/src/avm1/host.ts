@@ -124,6 +124,8 @@ export interface Host {
    * them out.
    */
   root?(base: Target): Value;
+  /** Level 0's clip, or the movie's root where it has no levels: the target where SetTarget found none. */
+  main?(): Value;
   level?(level: number): Value;
   parent?(clip: object): Value;
   child?(clip: object, name: string, caseSensitive: boolean): Value;

@@ -1139,10 +1139,14 @@ the corpus, where it is not what Ruffle does:
   1, a later one's null on a clip.
 - SetTarget and SetTarget2 resolve their path from the code's own clip,
   not from the target, so a tellTarget inside another names from there;
-  one that finds nothing leaves no target, and names then resolve on the
-  root. SetTarget2 of undefined is the code's own clip up to SWF 6 and no
-  target from 7. GetProperty and SetProperty name from the target, or
-  from the code's own clip where there is none, the index truncated.
+  one that finds nothing leaves no target. Names, `_root` among them, then
+  resolve on level 0's clip, whatever level or `_lockroot` clip the code
+  is loaded into, and so do the paths of GetProperty, SetProperty,
+  CloneSprite and the like, while GotoFrame2 and CallFrame move or run it;
+  the other timeline actions do nothing (Flash Player 32, SWF 5 to 9). In
+  a movie an AS3 Loader holds that clip is the movie's root. SetTarget2 of
+  undefined is the code's own clip up to SWF 6 and no target from 7.
+  GetProperty and SetProperty truncate their index.
 - A path's empty step names nothing first or after a slash (`//a`, `.a`)
   or at the end after a colon (`a::`), and is no step at all after a dot
   or a colon (`a..`, `a:/`); `..` of a level is the level, but where a
