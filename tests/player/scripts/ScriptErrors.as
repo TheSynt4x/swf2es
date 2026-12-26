@@ -89,8 +89,9 @@ package
 	// What Flash makes of a frame script that throws, traced as Flash's: its
 	// clip stops there, as stop() stops it, before the error is told of, so a
 	// listener may play it on, as a goto the script asked for does. An error
-	// of a listener's stops nothing. And the `this` of a function registered
-	// as a frame script is its global object, a method's its own.
+	// of a listener's stops nothing. And the `this` of a plain function
+	// registered as a frame script, as a listener's, is builtin's global
+	// object, one for all of them and no script's; a method's its own.
 	public dynamic class Main extends MovieClip
 	{
 		private static const NAMES:Array = ["throws", "plays", "goes", "lands", "calls", "heard", "idle"];
@@ -103,20 +104,22 @@ package
 			loaderInfo.uncaughtErrorEvents.addEventListener("uncaughtError", uncaught);
 			addEventListener(Event.ENTER_FRAME, enter);
 
-			const me:MovieClip = this;
 			addFrameScript(0, function(... rest):void
 			{
-				trace("  a function's this " + this + " " + (this == me) + ", given " + rest.length);
+				trace("  a function's this " + this + ", given " + rest.length + "; parseFloat " + ("parseFloat" in this)
+						+ ", Main " + ("Main" in this) + ", heard " + this.heard);
 			}, 1, second);
+			addEventListener("heard", function(e:Event):void
+			{
+				this.heard = (this.heard || 0) + 1;
+				trace("  a listener's this " + this + "; Main " + ("Main" in this) + ", heard " + this.heard);
+			});
+			dispatchEvent(new Event("heard"));
+			dispatchEvent(new Event("heard"));
 		}
 
 		private function second():void
 		{
-			if (over)
-			{
-				return;
-			}
-
 			trace("  a method's this " + this);
 		}
 

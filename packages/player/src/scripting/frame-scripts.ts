@@ -201,8 +201,8 @@ function runClipScript(s: Scripting, o: MovieClip): boolean {
   const placed = s.scriptPlaced.length;
   s.inFrameScript = o;
   try {
-    // Of no object: a method closure has its own, and a function's `this` is its global.
-    s.rt.call(script, null);
+    // Not of the clip: a method closure has its own, and a function's `this` is no script's.
+    s.rt.call(script, s.rt.toplevelGlobal);
   } catch (error) {
     // Flash stops the clip as stop() would, before anyone hears of the error; a goto the script
     // asked for still happens, and may play it on (`script-errors`).

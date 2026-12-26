@@ -434,9 +434,10 @@ start it over. A frame script that throws stops its clip there, as
 `stop()` does, before the error is told of; the scripts after it still
 run, and so does a goto it asked for first, which plays the clip on if it
 was to. Flash Player 32 and 11, its debugger, and adl have it alike; an
-error of a listener's stops nothing. A frame script is called of no
-object: a method has its own, and a plain function's `this` is its global
-object, not the clip (`script-errors`). What a
+error of a listener's stops nothing. A frame script is not called of its
+clip: a method has its own, and a plain function's `this`, as a
+listener's, is builtin's global object (`Runtime.toplevelGlobal`), no
+script's own (`script-errors`). What a
 goto's cycle runs throws no error into the goto's caller: an error a
 script, listener or constructor in the cycle throws is reported as
 uncaught, and the cycle and its caller go on, as in Flash and Ruffle.

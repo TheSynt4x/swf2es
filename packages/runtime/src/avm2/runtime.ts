@@ -781,6 +781,15 @@ export class Runtime {
     return script.global;
   }
 
+  /**
+   * avmplus' Toplevel::global, builtin's own global object, which Flash
+   * calls listeners and frame scripts of, whatever script made them: the
+   * `this` of one that is a plain function. null before builtin has run.
+   */
+  get toplevelGlobal(): AsObject | null {
+    return this.toplevel?.global ?? null;
+  }
+
   /** Run a script's initializer, once. */
   initScript(script: Script, retry = false): AsObject {
     // As avmplus' Toplevel, which is made from the script defining Object
