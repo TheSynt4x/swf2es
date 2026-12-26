@@ -12,6 +12,7 @@
 import { avm1 } from "@swf2es/runtime";
 import { unscrolledOnStage, unscrolledToStage } from "../../display/bounds.js";
 import { type DisplayObject, TRANSFORM } from "../../display/display.js";
+import { integer } from "./fills.js";
 
 type Value = avm1.Value;
 type Obj = avm1.Avm1Object;
@@ -676,7 +677,13 @@ function colorArgs(d: DisplayObject): number[] {
     : [1, 1, 1, 1, 0, 0, 0, 0];
 }
 
-/** `matrix` set on `d` where it has all six fields of its own: whole twips, as Flash keeps the translation. */
+/** A place in pixels as a clip keeps it, in whole twips cut toward zero, as `_x` is set. */
+const inTwips = (n: number) => integer(n * 20) / 20;
+
+/**
+ * `matrix` set on `d` where it has all six fields of its own, as Flash
+ * keeps them: the translation in twips, the rest in single precision.
+ */
 function setDisplayMatrix(d: DisplayObject, matrix: Value, v: number): void {
   if (
     !(matrix instanceof avm1.Avm1Object) ||
@@ -686,7 +693,14 @@ function setDisplayMatrix(d: DisplayObject, matrix: Value, v: number): void {
   }
 
   const [a, b, c, dd, tx, ty] = matrixOf(matrix, v);
-  d.setMatrix({ a, b, c, d: dd, tx: Math.round(tx * 20) / 20, ty: Math.round(ty * 20) / 20 });
+  d.setMatrix({
+    a: Math.fround(a),
+    b: Math.fround(b),
+    c: Math.fround(c),
+    d: Math.fround(dd),
+    tx: inTwips(tx),
+    ty: inTwips(ty),
+  });
   d.touch();
   d.invalidate(TRANSFORM);
 }

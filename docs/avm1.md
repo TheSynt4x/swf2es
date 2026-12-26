@@ -1715,8 +1715,10 @@ above 0 as empty, so NaNs go into it; `equals` asks for a Rectangle.
 alpha first, as for..in lists them backwards; `rgb` gives and sets the
 offsets, zeroing the multipliers. `Transform` holds a clip's AVM1 object,
 read again as it is used, so it follows the clip: `matrix` a new Matrix
-in pixels, set where all six fields are its own, the translation to
-whole twips; `colorTransform` set as a clip keeps one, the multipliers in
+in pixels, set where all six fields are its own, the translation cut to
+whole twips as `_x` is, toward zero, one that does not fit, NaN among
+them, to -107374182.4, and the rest in single precision (`0.1` reads
+0.100000001490116); `colorTransform` set as a clip keeps one, the multipliers in
 8.8 fixed point and the offsets whole, 16 bits each and wrapped, which
 the concatenation up the parents keeps at each step too
 (`concatenatedColorTransform`: -523 × 127.5 is -1147);
