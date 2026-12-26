@@ -892,9 +892,18 @@ movie's listeners under a SWF 5 or 6 one (`movieclip-loader.as`).
 
 `escape` writes each byte but a letter or digit as `%XX`, of a SWF 5's
 string its bytes, of a later one's its UTF-8; `unescape` reads them back,
-`+` a space, a `%` before what is no hex digit dropping that character,
-and a SWF 6's bytes as its strings' UTF-8 is read (leniently: `%e9%C3%A9`
-is U+A0E9; Ruffle replaces what is not UTF-8). `parseInt` is Ruffle's,
+`+` a space, and a SWF 6's bytes as its strings' UTF-8 is read
+(leniently: `%e9%C3%A9` is U+A0E9; Ruffle replaces what is not UTF-8). A
+`%` takes the character after it, and the next one too if that is a hex
+digit, and drops what it took where they are not two digits, another `%`
+among them (`A%4%42` is `A42`). The text's last character goes too, as in
+the corpus's `unescape`, where the projectors of Flash Player 11 and 32
+and adl keep one that is no hex digit (`100%!` is `100!`). `%00` ends the
+string up to SWF 8 and stays `%00` from SWF 9. Where they write nothing, both give a SWF 5
+undefined. A form's variables (`LoadVars.decode`, `loadVariables`) are
+read by the same rule before they are split, so a `%` cut short takes the
+`=` or `&` after it: `a=%&b=1` is `a` alone, `b=1` (Flash Player 32).
+`parseInt` is Ruffle's,
 which adl agrees with, `parseFloat` the conversions' own; `isNaN` and
 `isFinite` convert by version.
 
@@ -1240,8 +1249,12 @@ the corpus, where it is not what Ruffle does:
   defines is of the clip that is gone too. In a movie an AS3 Loader
   holds, whose level 0 is the AS3 movie's, the AVM1 root is taken for
   it.
-- `hitTest(x, y)` is in the root's space against the clip's bounds on the
-  stage, `hitTest(x, y, true)` against a sample of what it draws, as AS3's
+- `hitTest(x, y)` is in the root's space against the box on the stage
+  around all the clip holds, each thing's corners through its whole
+  matrix, and `hitTest(clip)` against the other's, to the twip up to SWF
+  10 and in whole pixels for a clip of a SWF from 11 on
+  ([rendering](architecture/rendering.md#bounds-and-hit-tests)),
+  `hitTest(x, y, true)` against a sample of what it draws, as AS3's
   `hitTestPoint`, by the picture last drawn
   ([rendering](architecture/rendering.md#the-picture-a-script-tests)),
   `localToGlobal` and `globalToLocal` work in twips, rounding as
@@ -1250,7 +1263,8 @@ the corpus, where it is not what Ruffle does:
   code under a root of SWF 8, has called `getBounds` or `getRect`. What
   either gives has no prototype, so no `valueOf`, and is `==` to null.
 - Not reproduced: `_width` of a turned clip scaled past 32768 times is
-  off by a few twips.
+  off by a few twips, and so are the bounds of a clip turned by a script
+  of a SWF 6 or 7.
 
 adl's harness loads a SWF as an `AVM1Movie`, whose root traces as
 `_root`, with a name and a parent of the harness's, where a main
@@ -1769,7 +1783,9 @@ keeps its arguments as given, NaN and `{}` among them, and what a method
 makes is made by the class `flash.geom` has then, -1 where it has none.
 In doubles where Ruffle works in floats: `rotate`,
 `scale` and `translate` apply after the matrix, `concat` applies its
-argument after; `invert` of a singular matrix is the identity;
+argument after; `invert` takes each axis alone where neither `b` nor `c`
+is set, so that one scaled to 0 comes out infinite and the other as it
+is, while a singular matrix with either set is the identity;
 `createBox` without a rotation is NaN; `createGradientBox` scales by
 1/1638.4. A rectangle's `topLeft` and `size` are points of its values as
 they are; `contains*` of a NaN is undefined; `union` treats a size not
@@ -1777,18 +1793,25 @@ above 0 as empty, so NaNs go into it; `equals` asks for a Rectangle.
 `normalize` leaves a point of no length as it is.
 
 `ColorTransform` keeps its eight values as given, its accessors defined
-alpha first, as for..in lists them backwards; `rgb` gives and sets the
-offsets, zeroing the multipliers. `Transform` holds a clip's AVM1 object,
-read again as it is used, so it follows the clip, and the one at its path
-once it is gone: `matrix` a new Matrix
-in pixels, set where all six fields are its own, the translation to
-whole twips; `colorTransform` set as a clip keeps one, the multipliers in
-8.8 fixed point and the offsets whole, 16 bits each and wrapped, which
-the concatenation up the parents keeps at each step too
-(`concatenatedColorTransform`: -523 × 127.5 is -1147);
-`concatenatedMatrix` to the stage; `pixelBounds` the box on the stage. A
-clip's `transform` is a new Transform of it each read, and one assigned
-gives it the matrix and colour transform of the Transform's clip.
+alpha first, as for..in lists them backwards; `rgb` gives the offsets as
+Color's `getRGB` does, signed, each cast to an int and one over 255 or
+below 0 reaching into the bits above it (offsets of 0, -1, 0 are -256),
+and sets them, zeroing the multipliers. `Transform` holds a clip's AVM1
+object, read again as it is used, so it follows the clip, and the one at
+its path once it is gone: `matrix` a new Matrix in pixels, set where all
+six fields are its own, the translation cut to whole twips as `_x` is,
+toward zero, one that does not fit, NaN among them, to -107374182.4, and
+the rest in single precision (`0.1` reads 0.100000001490116);
+`colorTransform` set as a clip keeps one, the multipliers in 8.8 fixed
+point and the offsets whole, each cut toward zero to an int of which 16
+bits are kept (32768 is -32768, what fits no int 0), as Color's
+`setTransform` cuts its multipliers. The concatenation of the parents'
+rounds each product down instead, in 16 bits at each step
+(`concatenatedColorTransform`: -523 × 127.5 is -1147), from the root
+down, which tells from three in a row on; `concatenatedMatrix` to the
+stage; `pixelBounds` the box on the stage. A clip's `transform` is a new
+Transform of it each read, and one assigned gives it the matrix and
+colour transform of the Transform's clip.
 
 ### BitmapData
 
@@ -2088,7 +2111,13 @@ keep a name's first value; `&nbsp;` decodes, and `&#0;` ends its text;
 declaration and DOCTYPE are found in any case and toString writes them
 first; `new XML(undefined)` parses nothing; an `XMLNode` without a type
 and a value is no node; and the prototypes' properties are in Flash's
-for..in order, XMLSocket's hidden.
+for..in order, XMLSocket's hidden. An attribute declares a prefix as
+`xmlns:` and the prefix, and the default namespace where its name and
+`xmlns` are the same as far as the shorter goes (`xml` and `xmlnsx` do),
+the first written of them; an empty URI hides an outer one and is null to
+`getNamespaceForPrefix`, as no declaration is; `namespaceURI` is worked
+out as it is first read and kept until the node is renamed (Flash
+Player 32).
 
 The text `XML`, `LoadVars`, `StyleSheet` and `loadVariables` load is read
 by one rule (`loadedText`, `avm1/net.ts`; the `avm1-loaded-text-swf*`
@@ -2394,7 +2423,14 @@ Loader.
 and AVM2 within a player. Names are case-insensitive; a leading
 underscore opts out of the domain prefix. `send` copies its arguments
 into AMF0, keeping references and cycles, and queues the delivery;
-arguments over 40 KiB give false. Under an AS3 host, AS3's and its
+arguments over 40 KiB give false. An array goes by what for..in lists of
+it and its length, as Flash writes every one (a full one is written as a
+strict array here, which reads back the same), so its holes, hidden
+elements and functions are missing on the other side, which `NetConnection`
+writes undefined, and one filled out of order keeps its order; a property
+with a getter goes as the value it was put over, the getter never called
+(Flash Player 32). An AS3 `new Array(5)` arrives at an AVM1 movie without
+its length, which AMF3 does not carry. Under an AS3 host, AS3's and its
 movies' deliveries share one queue, which delivers up to 16 a frame, so
 that a message a handler sends arrives in the same frame unless a chain
 keeps sending (`Loads.deferLocal`): Flash delivers as it polls, in real

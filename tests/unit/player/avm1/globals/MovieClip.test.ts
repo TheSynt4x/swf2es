@@ -1366,3 +1366,176 @@ trace(run(true, true)); trace(run(false, true)); trace(run(true, false)); trace(
 
   assert.deepEqual(await traces(source, 8), even, "SWF 8");
 });
+
+/** Boxes, and the first and last twentieths of a pixel that hit `b` across its middle. */
+const boxes = `function box(on, depth, x0, y0, x1, y1) {
+  var b = on.createEmptyMovieClip("b" + depth, depth); b.beginFill(0); b.moveTo(x0, y0);
+  b.lineTo(x1, y0); b.lineTo(x1, y1); b.lineTo(x0, y1); b.lineTo(x0, y0); b.endFill(); return b;
+}
+function place(d, x, y, scale, turn) { d._x = x; d._y = y; d._xscale = scale; d._rotation = turn; return d; }
+function range(b, x, y, down) {
+  var first = null; var last = null;
+  for (var i = -400; i < 400; i++) {
+    if (down ? b.hitTest(x, y + i / 20) : b.hitTest(x + i / 20, y)) { if (first == null) { first = i; } last = i; }
+  }
+  return first == null ? "none" : (down ? y : x) + first / 20 + " to " + ((down ? y : x) + last / 20);
+}
+function hits(b, x, y) { return range(b, x, y, false) + ", " + range(b, x, y, true); }`;
+
+test("a test by bounds takes the box in whole pixels from SWF 11 on", async () => {
+  // Flash Player 32's projector: a box is placed in quarters of a pixel, the parents' place and
+  // its own each rounded to one, and its edges are then cut to pixels toward 0.
+  const source = `${boxes}
+trace(hits(box(_root, 1, 100.85, 50.9, 110.15, 60.95), 105, 55));
+trace(hits(box(_root, 1, -110.85, -60.9, -100.15, -50.95), -105, -55));
+trace(hits(place(box(_root, 1, 0.15, 0.4, 10.4, 10.85), 100.65, 50.1, 100, 0), 105, 55));
+trace(hits(place(box(_root, 1, 0, 0, 10, 10), 100.35, 50.95, 130, 31), 104, 58));
+var h = place(createEmptyMovieClip("h", 2), 60.6, 40.35, 110, 0);
+trace(hits(place(box(h, 1, 0.55, 0.55, 10.4, 10.85), 30.6, 10.35, 90, 0), 99, 56));
+trace(hits(h, 99, 56));
+place(h, 60, 40, 100, 40);
+trace(hits(place(box(h, 1, 0, 0, 10, 10), 30.45, 10.9, 100, -40), 82, 72));
+place(_root, 3.35, 1.9, 100, 0);
+trace(hits(box(_root, 1, 100.15, 50.15, 110.15, 60.15), 105, 55));
+place(_root, 40, -20, 150, 20);
+trace(hits(box(_root, 1, 100, 50, 120, 70), 110, 60));`;
+  const exact = [
+    "100.85 to 110.15, 50.9 to 60.95",
+    "-110.85 to -100.15, -60.9 to -50.95",
+    "100.8 to 111.05, 50.5 to 60.95",
+    "95.2 to 111.5, 50.95 to 66.2",
+    "94.8 to 104.55, 51.25 to 61.55",
+    "94.8 to 104.55, 51.25 to 61.55",
+    "76.3 to 86.3, 67.9 to 77.9",
+    "100.15 to 110.15, 50.15 to 60.15",
+    "97.55 to 122.4, 44.55 to 75.45",
+  ];
+  const whole = [
+    "100 to 110, 51 to 61",
+    "-110 to -100, -61 to -51",
+    "101 to 111, 50 to 60",
+    "95 to 111, 51 to 66",
+    "94 to 104, 51 to 61",
+    "94 to 104, 51 to 61",
+    "76 to 86, 68 to 78",
+    "99.65 to 109.65, 50.1 to 60.1",
+    "97.55 to 122.4, 44.25 to 75.1",
+  ];
+  assert.deepEqual(await traces(source, 10), exact, "SWF 10");
+  assert.deepEqual(await traces(source, 11), whole, "SWF 11");
+  assert.deepEqual(await traces(source, 15), whole, "SWF 15");
+});
+
+test("a test by bounds joins the corners of all a clip holds, each through its whole matrix", async () => {
+  // Flash Player 32's projector: not the box of a turned clip turned again with the one it is in.
+  const source = `${boxes}
+function clip(on, n, x, y, turn) { return place(on.createEmptyMovieClip("c" + n, n), x, y, 100, turn); }
+var a = clip(_root, 3, 100, 100, 45); var inner = clip(a, 1, 0, 0, 45); box(inner, 1, 0, 0, 20, 10);
+trace(hits(a, 95, 110));
+var body = clip(_root, 4, 100.35, 100.6, 37); box(clip(body, 1, -5.05, 1.7, 160), 1, -3, -4, 3, 6);
+var limb = clip(body, 2, 4.3, -2.15, 71); box(limb, 1, -2, 0, 2, 10);
+var hand = clip(limb, 2, 0, 10, -48); var palm = box(hand, 1, -1, 0, 1, 7);
+trace(hits(body, 100, 100));
+hand._rotation = 20; trace(hits(body, 100, 100));
+body._x += 3; trace(hits(body, 100, 100));
+palm.clear(); trace(hits(body, 100, 100));
+trace(a.hitTest(body) + " " + body.hitTest(a)); body._x += 20; trace(a.hitTest(body) + " " + body.hitTest(a));`;
+  const exact = [
+    "90 to 100, 100 to 120",
+    "89.05 to 105.7, 92.3 to 103.6",
+    "89.45 to 105.7, 92.3 to 103.6",
+    "92.45 to 108.7, 92.3 to 103.6",
+    "94.25 to 108.7, 92.3 to 103.6",
+    "true true",
+    "false false",
+  ];
+  const whole = [
+    "90 to 100, 100 to 120",
+    "89 to 105, 92 to 103",
+    "89 to 105, 92 to 103",
+    "92 to 108, 92 to 103",
+    "94 to 108, 92 to 103",
+    "true true",
+    "false false",
+  ];
+  assert.deepEqual(await traces(source, 8), exact, "SWF 8");
+  assert.deepEqual(await traces(source, 10), exact, "SWF 10");
+  assert.deepEqual(await traces(source, 15), whole, "SWF 15");
+});
+
+test("clips touch by their boxes in whole pixels from SWF 11 on", async () => {
+  const source = `${boxes}
+function touch(right, left) {
+  var a = box(_root, 1, 100, 100, right, 110); var b = box(_root, 2, left, 100, 125, 110);
+  return right + " " + left + " " + a.hitTest(b) + " " + b.hitTest(a);
+}
+trace(touch(110, 110)); trace(touch(110, 110.05)); trace(touch(110.85, 110.9)); trace(touch(110.9, 110.95));
+trace(touch(110.85, 111)); trace(touch(110.9, 111)); trace(touch(110.9, 111.85)); trace(touch(110.9, 111.9));`;
+  const apart = (touching: number) =>
+    ["110 110", "110 110.05", "110.85 110.9", "110.9 110.95"]
+      .concat(["110.85 111", "110.9 111", "110.9 111.85", "110.9 111.9"])
+      .map((edges, i) => `${edges} ${`${((touching >> i) & 1) === 1} `.repeat(2).trim()}`);
+  assert.deepEqual(await traces(source, 10), apart(0b00000001), "SWF 10");
+  assert.deepEqual(await traces(source, 11), apart(0b01101011), "SWF 11");
+});
+
+test("a field given another size is hit by it at once, though its clip was tested before", async () => {
+  // Flash Player 32's projector: a clip keeps its box here, and the field's own size is in it.
+  const source = `${boxes}
+var c = createEmptyMovieClip("holder", 1); c.createTextField("t", 1, 10, 10, 40, 20); var other = box(_root, 2, 140, 0, 170, 40);
+function hits() { return [c.hitTest(30, 20), c.hitTest(150, 20), c.hitTest(30, 120), c.hitTest(other)].join(" "); }
+trace(hits()); c.t._width = 180; trace(hits()); c.t._height = 160; trace(hits());
+c.t._width = 5; trace(hits()); c.t._height = 5; trace(hits());`;
+  const expected = [
+    "true false false false",
+    "true true false true",
+    "true true true true",
+    "false false false false",
+    "false false false false",
+  ];
+  for (const version of [6, 8, 15]) {
+    assert.deepEqual(await traces(source, version), expected, `SWF ${version}`);
+  }
+});
+
+test("each clip's box is by the version of the SWF it is of, whose code asks aside", async () => {
+  // Flash Player 32's projector: a clip a script makes is of its parent's SWF.
+  for (const [main, child] of [
+    [10, 11],
+    [11, 10],
+  ]) {
+    const played = await play(
+      `${boxes}
+createEmptyMovieClip("holder", 2).loadMovie("child.swf");
+onEnterFrame = function() {
+  if (holder.ready) {
+    delete onEnterFrame;
+    var own = box(_root, 1, 100.5, 50, 110.95, 60); var other = box(holder, 1, 100.5, 50, 110.95, 60);
+    trace(own.hitTest(100, 55) + " " + holder.asks(own) + " " + other.hitTest(100, 55) + " " + holder.asks(other));
+    own = box(_root, 1, 111, 50, 125, 60); other = box(holder, 1, 100, 50, 110.95, 60);
+    trace(own.hitTest(other) + " " + other.hitTest(own));
+    own = box(_root, 1, 100, 50, 110.95, 60); other = box(holder, 1, 111, 50, 125, 60);
+    trace(own.hitTest(other) + " " + other.hitTest(own));
+  }
+};`,
+      {
+        fetch: files({
+          "child.swf": movie(
+            "function asks(b) { return b.hitTest(100, 55); } ready = true; stop();",
+            child,
+          ),
+        }),
+      },
+      main,
+    );
+    await played.deliver();
+    played.player.tick();
+    assert.deepEqual(
+      take(played),
+      main === 10
+        ? ["false false true true", "true true", "false false"]
+        : ["true true false false", "false false", "true true"],
+      `SWF ${main} with ${child} in it`,
+    );
+  }
+});

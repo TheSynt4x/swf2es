@@ -1488,7 +1488,7 @@
   "avm2/movieclip_gotoandstop_framescripts2": {"matched":4,"lines":4,"traced":4,"error":null},
   "avm2/movieclip_gotoandstop_framescripts_self": {"matched":7,"lines":7,"traced":7,"error":null},
   "avm2/movieclip_gotoandstop_queueing": {"matched":12,"lines":12,"traced":12,"error":null},
-  "avm2/movieclip_hittest": {"matched":58,"lines":68,"traced":68,"error":null},
+  "avm2/movieclip_hittest": {"matched":68,"lines":68,"traced":68,"error":null},
   "avm2/movieclip_next_frame": {"matched":2,"lines":2,"traced":2,"error":null},
   "avm2/movieclip_next_scene": {"matched":6,"lines":6,"traced":6,"error":null},
   "avm2/movieclip_play": {"matched":3,"lines":3,"traced":3,"error":null},
