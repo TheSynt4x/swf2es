@@ -957,11 +957,11 @@ as a value reaches what is at that path now, or nothing, as Ruffle's
 `MovieClipReference` does. Its `typeof` is of what it reaches, and
 `movieclip` where that is nothing.
 
-Where another clip answers to the path of one still there, a sibling of
-the same name below it, or one below a clip around it, the natives that
-take a clip by its path act on that other, found again at each call, and
-the rest on the clip itself (Flash Player 32, SWF 6 to 8;
-`DisplayNative.found` against `live`):
+Where another object answers to the path of a clip still there, a sibling
+of the same name below it, or one below a clip around it, the natives that
+take a clip by its path act on that other, a button or a text field too,
+found again at each call, and the rest on the clip itself (Flash Player
+32, SWF 6 to 8; `DisplayNative.found` against `live`):
 
 - By the path: `localToGlobal`, `globalToLocal`, `getBounds`, `getRect`,
   `hitTest` and `swapDepths`, of the clip they are called on and of one
@@ -975,6 +975,10 @@ the rest on the clip itself (Flash Player 32, SWF 6 to 8;
   its `transform` and a `Transform` of it, `BitmapData.draw` and
   `MovieClipLoader.getProgress`. `startDrag` as a method is taken for one
   of these, not measured.
+
+A field so copied by CloneSprite is as its tag has it, and a script's an
+empty input field of no size, each with the matrix and colour of the one
+copied (Flash Player 32).
 
 A path that finds nothing, a clip's inside a hidden one whose namesake has
 none of its name, makes the first do nothing: undefined, false from

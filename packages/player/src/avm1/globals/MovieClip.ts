@@ -1048,10 +1048,13 @@ function clipOf(self: Value): MovieClip | null {
   return d instanceof MovieClip ? d : null;
 }
 
-/** The clip at the path of `self`, which the methods that take a clip by its path act on (Flash Player 32). */
-function foundClipOf(self: Value): MovieClip | null {
+/**
+ * What is at the path of `self`, a clip, a button or a field, which the
+ * methods that take a clip by its path act on (Flash Player 32).
+ */
+function foundOf(self: Value): DisplayObject | null {
   const d = self instanceof avm1.Avm1Object ? self.display?.found()?.display?.target : null;
-  return d instanceof MovieClip ? d : null;
+  return (d as DisplayObject | undefined) ?? null;
 }
 
 /**
@@ -1258,29 +1261,28 @@ export function movieClipClass(movie: Movie): {
     () => undefined,
   );
 
-  type Method = (clip: MovieClip, args: Value[], version: number) => Value;
-  const define = (
+  type Method<T> = (clip: T, args: Value[], version: number) => Value;
+  const define = <T>(
     name: string,
     flags: number,
-    of: (self: Value) => MovieClip | null,
-    fn: Method,
-    missing: (self: Value) => Value = () => undefined,
+    of: (self: Value) => T | null,
+    none: Value,
+    fn: Method<T>,
   ) =>
     proto.define(
       name,
       realm.method((self, args, version) => {
         const clip = of(self);
-        return clip === null ? missing(self) : fn(clip, args, version);
+        return clip === null ? none : fn(clip, args, version);
       }),
       avm1.DONT_ENUM | avm1.DONT_DELETE | flags,
     );
-  const method = (name: string, flags: number, fn: Method) => define(name, flags, clipOf, fn);
-  // One that acts on the clip at the path of the one it is called on (ClipNative.found), and
-  // gives `none` where that is there but its path finds nothing.
-  const pathMethod = (name: string, flags: number, none: Value, fn: Method) => {
-    const missing = (self: Value) => (clipOf(self) === null ? undefined : none);
-    define(name, flags, foundClipOf, fn, missing);
-  };
+  const method = (name: string, flags: number, fn: Method<MovieClip>) =>
+    define(name, flags, clipOf, undefined, fn);
+  // One that acts on what is at the path of the clip it is called on (ClipNative.found), and
+  // gives `none` where there is nothing.
+  const pathMethod = (name: string, flags: number, none: Value, fn: Method<DisplayObject>) =>
+    define(name, flags, foundOf, none, fn);
 
   proto.define("useHandCursor", true, avm1.DONT_ENUM);
   proto.define("enabled", true, avm1.DONT_ENUM);
@@ -1628,7 +1630,7 @@ export function movieClipClass(movie: Movie): {
 }
 
 /** swapDepths: to a depth, or to where a sibling is, swapping with what is there. */
-function swapDepths(movie: Movie, clip: MovieClip, arg: Value, version: number): void {
+function swapDepths(movie: Movie, clip: DisplayObject, arg: Value, version: number): void {
   const parent = clip === movie.root ? null : clip.parent;
   if (movie.removed(clip) || !(parent instanceof MovieClip)) {
     return;

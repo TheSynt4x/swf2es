@@ -1020,6 +1020,86 @@ c.swapDepths(b); trace(a.getDepth() + " " + b.getDepth() + " " + c.getDepth());`
   ]);
 });
 
+test("a button or a field that is the first of a clip's name is what its path methods act on", async () => {
+  // Flash Player 32, SWF 6 and 8, as the next two tests.
+  const source = `${BOX}
+function all(h, c, n) {
+  trace(n + " " + at(c) + " " + from(c) + " " + c.getBounds(_root).xMin + " " + c.getBounds(_root).xMax + " " + c.hitTest(_root) + " " + _root.hitTest(c));
+  trace(c.hitTest(115, 5) + " " + c.hitTest(165, 5) + " " + (c.getRect == undefined ? 160 : c.getRect(_root).xMin) + " " + c._x);
+  var o = box("other", 9, 0, h); c.swapDepths(o); trace(c.getDepth() + " " + o.getDepth());
+  c.swapDepths(12); trace(c.getDepth() + " " + o.getDepth());
+}
+var h = _root.createEmptyMovieClip("h", 1); h._x = 100;
+var c = box("a", 5, 10, h); h.attachMovie("button", "a", 3); h.a._x = 60; all(h, c, "button");
+var k = _root.createEmptyMovieClip("k", 2); k._x = 100;
+var d = box("a", 5, 10, k); k.createTextField("a", 3, 60, 0, 40, 20); all(k, d, "field");`;
+  const button = [square, w.button2(4, 1), w.exportAssets([[4, "button"]])];
+  const rest = ["false true 160 10", "5 3", "12 3"];
+
+  for (const version of [6, 8]) {
+    const p = await play(source, {}, version, button);
+    assert.deepEqual(p.errors, []);
+    assert.deepEqual(
+      take(p),
+      ["button 160 -160 160 180 true true", ...rest, "field 160 -160 160 200 true true", ...rest],
+      `SWF ${version}`,
+    );
+  }
+});
+
+test("path methods called on a field, a button or anything else", async () => {
+  const source = `var M = MovieClip.prototype;
+createTextField("t", 1, 110, 20, 30, 40);
+attachMovie("button", "b", 2); b._x = 33;
+var p = {x: 1, y: 1}; M.localToGlobal.call(t, p); trace(p.x + " " + p.y);
+M.globalToLocal.call(t, p); trace(p.x + " " + p.y);
+trace(M.getBounds.call(t, _root).xMax + " " + M.getBounds.call(b, _root).xMin);
+trace(M.hitTest.call(t, 115, 30) + " " + M.hitTest.call(t, 300, 30) + " " + M.hitTest.call(t));
+M.swapDepths.call(t, 9); trace(t.getDepth());
+trace(M.hitTest.call(new Object(), 1, 1) + " " + (M.getBounds.call(new Object()) == undefined));
+var gone = t; t.removeTextField(); trace(M.hitTest.call(gone, 115, 30));`;
+  const button = [square, w.button2(4, 1), w.exportAssets([[4, "button"]])];
+
+  for (const version of [6, 8]) {
+    const p = await play(source, {}, version, button);
+    assert.deepEqual(p.errors, []);
+    assert.deepEqual(
+      take(p),
+      ["111 21", "1 1", "140 33", "true false false", "9", "false true", "false"],
+      `SWF ${version}`,
+    );
+  }
+});
+
+test("CloneSprite copies a field that is the first of the name: a tag's as its tag has it, a script's empty", async () => {
+  const source = `function show(f) {
+  trace(typeof(f) + " " + f._x + " " + f._width + " " + f._height + " " + f._alpha + " " + f.text + " " + f.type + " " + f.textColor + " " + f.border);
+}
+var c = createEmptyMovieClip("a", 5); a.text = "changed"; a._alpha = 50;
+duplicateMovieClip(c, "tag", 20); show(_root.tag);
+var d = createEmptyMovieClip("b", 9); createTextField("b", 7, 30, 40, 101, 22);
+b.text = "hello"; b.border = true; b.textColor = 5; b._alpha = 50;
+duplicateMovieClip(d, "made", 21); show(_root.made);
+_root.made.text = "own"; trace(b.text + " " + _root.made.text + " " + _root.made.getDepth());
+d.duplicateMovieClip("clip", 22); trace(typeof(_root.clip));`;
+  const field = [w.editText(3, "tag", 1600, 400), w.place({ depth: 1, character: 3, name: "a" })];
+
+  for (const version of [6, 8]) {
+    const p = await play(source, {}, version, field);
+    assert.deepEqual(p.errors, []);
+    assert.deepEqual(
+      take(p),
+      [
+        "object 0 80 20 50 tag input 0 false",
+        "object 30 0 0 50  input 0 false",
+        "hello own 21",
+        "movieclip",
+      ],
+      `SWF ${version}`,
+    );
+  }
+});
+
 test("a clip inside one that another of its name hides is at no path until that other has a clip of its name", async () => {
   const source = `${BOX}
 var a = box("slot", 10, 100, _root); var b = box("slot", 20, 200, _root); var k = box("in", 1, 7, b);
