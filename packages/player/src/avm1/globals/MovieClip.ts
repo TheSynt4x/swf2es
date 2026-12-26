@@ -8,7 +8,6 @@
 // contributors. Where adl parts from Ruffle, adl decides (docs/avm1.md,
 // "Clips and paths").
 
-import type { Matrix } from "@swf2es/format";
 import { avm1 } from "@swf2es/runtime";
 import type { BitmapStore } from "../../bitmap/bitmap.js";
 import {
@@ -30,9 +29,25 @@ import {
   TextObject,
   TRANSFORM,
 } from "../../display/display.js";
-import { apply, contains, invert, type Rect, transformRect } from "../../display/geometry.js";
+import {
+  apply,
+  contains,
+  halfEven,
+  invert,
+  type Rect,
+  transformRect,
+} from "../../display/geometry.js";
 import { qualitySet } from "../../display/picture.js";
 import { cached } from "../../display/shapeobject.js";
+import {
+  concatTwips,
+  invertTwips,
+  rectTwips,
+  type TwipsMatrix,
+  toStageTwips,
+  transformTwips,
+  twipsMatrix,
+} from "../../display/twips.js";
 import { asciiLower, childByName, slashPathOf } from "../paths.js";
 import type { Avm1Swf, Handler } from "../swf.js";
 import { blendModeOf, storeOf } from "./BitmapData.js";
@@ -535,17 +550,17 @@ function mouse(d: DisplayObject, movie: Movie): [number, number] {
     b: (m.b * ratio) / 20,
     c: (m.c * ratio) / 20,
     d: (m.d * ratio) / 20,
-    tx: roundEven(m.tx * ratio),
-    ty: roundEven(m.ty * ratio),
+    tx: halfEven(m.tx * ratio),
+    ty: halfEven(m.ty * ratio),
   };
   const back = invert(device);
   if (back === null) {
-    return [roundEven(px) / 20, roundEven(py) / 20];
+    return [halfEven(px) / 20, halfEven(py) / 20];
   }
 
-  const x = back.a * px + back.c * py + roundEven(back.tx);
-  const y = back.b * px + back.d * py + roundEven(back.ty);
-  return [roundEven(x) / 20, roundEven(y) / 20];
+  const x = back.a * px + back.c * py + halfEven(back.tx);
+  const y = back.b * px + back.d * py + halfEven(back.ty);
+  return [halfEven(x) / 20, halfEven(y) / 20];
 }
 
 /** Preserve explicit percentages without a divide/multiply round trip; size setters supply factors. */
@@ -599,125 +614,10 @@ function setSize(f: ClipNative, value: number, horizontal: boolean): void {
   setScaleY(f, sy);
 }
 
-/** A number rounded to the nearest whole one, a half to the even one, as Rust's round_ties_even. */
-function roundEven(n: number): number {
-  const r = Math.round(n);
-  return Math.abs(n % 1) === 0.5 && r % 2 !== 0 ? r - 1 : r;
-}
-
-/**
- * A matrix as Flash keeps one: a, b, c and d single floats, the
- * translation in whole twips; Ruffle's render/src/matrix.rs.
- */
-interface TwipsMatrix {
-  a: number;
-  b: number;
-  c: number;
-  d: number;
-  tx: number;
-  ty: number;
-}
-
-const f32 = Math.fround;
-
-/** `m`, in pixels, as Flash keeps it. */
-const twipsMatrix = (m: Matrix): TwipsMatrix => ({
-  a: f32(m.a),
-  b: f32(m.b),
-  c: f32(m.c),
-  d: f32(m.d),
-  tx: Math.round(m.tx * 20),
-  ty: Math.round(m.ty * 20),
-});
-
-/** A single float rounded to an int, a half to the even one, out of range -2^31, NaN 0 (Ruffle's round_to_i32). */
-function roundInt(n: number): number {
-  if (!Number.isFinite(n)) {
-    return 0;
-  }
-
-  return n < 2147483648 ? roundEven(n) | 0 : -2147483648;
-}
-
-/** `m` then `n`, a child's matrix then its parent's, as Flash concatenates them. */
-function concatTwips(n: TwipsMatrix, m: TwipsMatrix): TwipsMatrix {
-  return {
-    a: f32(f32(n.a * m.a) + f32(n.c * m.b)),
-    b: f32(f32(n.b * m.a) + f32(n.d * m.b)),
-    c: f32(f32(n.a * m.c) + f32(n.c * m.d)),
-    d: f32(f32(n.b * m.c) + f32(n.d * m.d)),
-    tx: roundInt(f32(f32(n.a * m.tx) + f32(n.c * m.ty))) + n.tx,
-    ty: roundInt(f32(f32(n.b * m.tx) + f32(n.d * m.ty))) + n.ty,
-  };
-}
-
-/** `d`'s matrix to the stage's space, as Flash's local_to_global_matrix. */
-function toStageTwips(d: DisplayObject, stage: DisplayObject | null): TwipsMatrix {
-  let m = twipsMatrix(d.placed);
-  for (let p = d.parent; p !== null && p !== stage; p = p.parent) {
-    m = concatTwips(twipsMatrix(p.placed), m);
-  }
-
-  return m;
-}
-
-/** The inverse of `m`, null for a singular one (Ruffle's Matrix::inverse). */
-function invertTwips(m: TwipsMatrix): TwipsMatrix | null {
-  const det = f32(f32(m.a * m.d) - f32(m.b * m.c));
-  if (!(Math.abs(det) > 1.1920929e-7)) {
-    return null;
-  }
-
-  return {
-    a: f32(m.d / det),
-    b: f32(m.b / -det),
-    c: f32(m.c / -det),
-    d: f32(m.a / det),
-    tx: roundInt(f32(f32(f32(m.d * m.tx) - f32(m.c * m.ty)) / -det)),
-    ty: roundInt(f32(f32(f32(m.b * m.tx) - f32(m.a * m.ty)) / det)),
-  };
-}
-
-/** A point in twips through `m`, rounded to twips as Flash's matrices do. */
-function transformTwips(m: TwipsMatrix, x: number, y: number): [number, number] {
-  return [
-    roundInt(f32(f32(m.a * x) + f32(m.c * y))) + m.tx,
-    roundInt(f32(f32(m.b * x) + f32(m.d * y))) + m.ty,
-  ];
-}
-
-/**
- * `d`'s bounds in twips, its own (`m` null) or through matrix `m`, each
- * corner rounded to twips; null for an object with nothing in it.
- */
+/** `d`'s bounds in twips, its own (`m` null) or through matrix `m`; null for an object with nothing in it. */
 function twipsBounds(d: DisplayObject, m: TwipsMatrix | null, lines = true): Rect | null {
   const r = reportedBounds(d, lines);
-  if (r === null) {
-    return null;
-  }
-
-  const xMin = Math.round(r.xMin * 20);
-  const yMin = Math.round(r.yMin * 20);
-  const xMax = Math.round(r.xMax * 20);
-  const yMax = Math.round(r.yMax * 20);
-  if (m === null) {
-    return { xMin, yMin, xMax, yMax };
-  }
-
-  const corners = [
-    transformTwips(m, xMin, yMin),
-    transformTwips(m, xMin, yMax),
-    transformTwips(m, xMax, yMin),
-    transformTwips(m, xMax, yMax),
-  ];
-  const xs = corners.map((c) => c[0]);
-  const ys = corners.map((c) => c[1]);
-  return {
-    xMin: Math.min(...xs),
-    yMin: Math.min(...ys),
-    xMax: Math.max(...xs),
-    yMax: Math.max(...ys),
-  };
+  return r === null ? null : rectTwips(r, m);
 }
 
 /** `name` among the path properties: `_root`, `_parent`, `_global` from SWF 6, `_levelN` and `_flashN`. */
