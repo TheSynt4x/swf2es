@@ -746,9 +746,9 @@ it is 0 × 0 when decoded up front.
 Wuffs' limit is 2^25 pixels, twice what a `BitmapData` a script makes may
 have; a larger image, which a browser may decode, is 0 × 0, as in node.
 
-The use waits for all of the decoding: in Chrome on a desktop CPU some
-65 ms for a photograph of 2048 by 2048 as a JPEG and 75 ms as a PNG,
-and in node 70 and 85 ms. Four of them, two of each, that an import exports
+The use waits for all of the decoding: 60 to 80 ms on a desktop CPU, in
+Chrome and in node, for a photograph of 2048 by 2048 as a JPEG or a PNG.
+Four of them, two of each, that an import exports
 and nothing shows took 170 ms of its start and 64 MB, and take 7 ms and
 no pixels held. Decoded images are not let go of.
 
@@ -756,8 +756,8 @@ no pixels held. Decoded images are not let go of.
 
 What Flash cannot decode is a bitmap of
 0 × 0, not transparent, whose size and `rect` read and which `dispose`
-takes, while every other method throws ArgumentError 2015: a corrupt
-image, a `DefineBits` without `JPEGTables`, and a lossless tag written
+takes, while every other method throws ArgumentError 2015: an image
+corrupt before its pixels begin, a `DefineBits` without `JPEGTables`, and a lossless tag written
 with the short tag header, which Flash refuses whatever its data (the
 long header, as Flash Pro writes, takes the same bytes). A class
 SymbolClass binds to a bitmap and that extends `BitmapData` is

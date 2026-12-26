@@ -436,13 +436,15 @@ drawn or when a script reads or changes its pixels; making a
 it stays decoded.
 
 The price is a pause in the frame that first needs an image, as the
-player decodes it at once: for a 2048 by 2048 image, about 75 ms for a
-PNG and 65 ms for a JPEG in Chrome on a desktop computer, two frames at
-30 fps. Several first shown together add up, and a slower device waits
+player decodes it at once: for a 2048 by 2048 image, a PNG or a JPEG, 65
+to 80 ms in Chrome on a desktop computer, two frames at 30 fps. Several first shown together add up, and a slower device waits
 longer. The default, `"load"`, has the browser decode them all before
 the first frame instead. A page that sets `"first-use"` also fetches the
 player's own image decoders (250 KB, 100 KB compressed) the first time a
-SWF has an image in its tags.
+SWF has an image in its tags. They are a module that the player imports
+only then, so a bundler makes them a file of their own. A bundle made as
+one file, without code splitting, has all such modules in it, these too
+whether the page sets the option or not.
 
 It covers the images in the tags of every SWF a player started
 afterwards runs, in ActionScript 1 to 3, those it imports or loads
