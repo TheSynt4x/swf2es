@@ -8,14 +8,14 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { deflateSync, inflateSync } from "node:zlib";
+import { constants, inflateSync } from "node:zlib";
 import {
   decodeImage,
   imageSize,
   imageTraps,
   MAX_IMAGE_PIXELS,
 } from "../../packages/native/dist/image/index.js";
-import { crc32, pngCases, writePng } from "./native-image/png.ts";
+import { crc32, dataRows, type PngCase, pngCases, withRows, writePng } from "./native-image/png.ts";
 
 const fixtures = new URL("./native-image/", import.meta.url);
 const fixture = (name: string) => new Uint8Array(readFileSync(new URL(name, fixtures)));
@@ -243,6 +243,8 @@ test("a JPEG is drawn as far as its scans go, the rest grey, as Flash draws it",
     assert.ok(first, name);
     decodeImage(jpeg, "jpeg");
     assert.deepEqual(decodeImage(cut, "jpeg")?.rgba, first, name);
+    const another = join(cut, fixture("gray.jpg"));
+    assert.deepEqual(decodeImage(another, "jpeg")?.rgba, first, `${name}: another image within it`);
   }
 
   // A baseline one's scan goes down it, and holds nothing of what it does not reach.
@@ -321,28 +323,75 @@ test("a PNG of too many rows, too few or of an unknown filter is drawn, as Flash
   assert.equal(imageTraps(), 0);
 });
 
-/** `png` with its scanlines as `change` makes them. */
-function withRows(png: Uint8Array, change: (rows: Buffer) => Uint8Array): Uint8Array {
-  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
-  let start = 8;
-  const parts: Uint8Array[] = [];
-  let at = 8;
-  for (; at < png.length; at += 12 + view.getUint32(at)) {
-    if (String.fromCharCode(...png.subarray(at + 4, at + 8)) === "IDAT") {
-      start = parts.length > 0 ? start : at;
-      parts.push(png.subarray(at + 8, at + 8 + view.getUint32(at)));
-    } else if (parts.length > 0) {
-      break;
+/** What a pixel is where a PNG's data does not reach: black, transparent where it may be. */
+const unwritten = (c: PngCase) => [
+  0,
+  0,
+  0,
+  c.transparency || c.colorType === 4 || c.colorType === 6 ? 0 : 255,
+];
+
+test("a damaged PNG's rows that come are the whole image's, whatever filter each pass starts with", () => {
+  for (const c of pngCases()) {
+    const rows = dataRows(c);
+    const rest = unwritten(c);
+    for (let filter = 0; filter < 5; filter++) {
+      const { png, rgba } = writePng(c, 1, filter);
+      const check = (what: string, damaged: Uint8Array, came: number) => {
+        const expected = new Uint8Array(rgba.length);
+        for (let i = 0; i < expected.length; i += 4) {
+          expected.set(rest, i);
+        }
+
+        for (const { pixels } of rows.filter(({ end }) => end <= came)) {
+          for (const at of pixels) {
+            expected.set(rgba.subarray(at * 4, at * 4 + 4), at * 4);
+          }
+        }
+
+        const name = `${c.name}, filter ${filter}, ${what}`;
+        assert.deepEqual(decodeImage(damaged, "png")?.rgba, expected, name);
+        assert.deepEqual(imageSize(damaged, "png"), { width: c.width, height: c.height }, name);
+      };
+
+      const all = rows[rows.length - 1].end;
+      const same = (data: Buffer) => data;
+      check(
+        "twice its rows",
+        withRows(png, (data) => join(data, data)),
+        all,
+      );
+      check(
+        "no Adler-32",
+        withRows(png, same, (codes) => codes.subarray(0, -4)),
+        all,
+      );
+
+      // Ending with each row, each pass's last among them, and a byte before.
+      for (const { end } of rows) {
+        for (const length of [end - 1, end]) {
+          check(
+            `${length} bytes`,
+            withRows(png, (data) => data.subarray(0, length)),
+            length,
+          );
+        }
+      }
+
+      for (const part of [0.3, 0.6, 0.9]) {
+        let came = 0;
+        const cut = withRows(png, same, (codes) => {
+          const some = codes.subarray(0, Math.floor(codes.length * part));
+          came = inflateSync(some, { finishFlush: constants.Z_SYNC_FLUSH }).length;
+          return some;
+        });
+        check(`${part} of its codes`, cut, came);
+      }
     }
   }
 
-  const codes = deflateSync(change(inflateSync(Buffer.concat(parts))));
-  const idat = join(new Uint8Array(4), Buffer.from("IDAT"), codes, new Uint8Array(4));
-  const chunk = new DataView(idat.buffer);
-  chunk.setUint32(0, codes.length);
-  chunk.setUint32(8 + codes.length, crc32(idat.subarray(4, 8 + codes.length)));
-  return join(png.subarray(0, start), idat, png.subarray(at));
-}
+  assert.equal(imageTraps(), 0);
+});
 
 test("an image's size is told as decoding gives it, wherever the file is cut short", () => {
   const files: [string, Uint8Array, "png" | "jpeg" | "gif"][] = [

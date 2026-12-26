@@ -111,6 +111,19 @@ static bool png_chunks(const uint8_t *data, size_t size) {
   return idat && at < size;
 }
 
+// Wuffs' filter for a PNG's Paeth rows, chosen by their pixels' size.
+static wuffs_base__empty_struct (*paeth)(wuffs_png__decoder *, wuffs_base__slice_u8,
+                                         wuffs_base__slice_u8);
+
+// The same for a pass's first row too, which has none above it: Paeth comes
+// to the Sub filter there, where Wuffs' does nothing. Wuffs makes that row a
+// Sub one as a pass ends well, but not as it filters what came of one that
+// an error stopped.
+static wuffs_base__empty_struct png_paeth(wuffs_png__decoder *self, wuffs_base__slice_u8 row,
+                                          wuffs_base__slice_u8 above) {
+  return above.len ? paeth(self, row, above) : wuffs_png__decoder__filter_1(self, row);
+}
+
 // Zeros put after a JPEG's last scan, over what follows it, or in the bytes
 // index.ts leaves after a file for a scan that ends with it. Wuffs reads up
 // to 7 bytes ahead of the bits it wants: with these a scan that is whole
@@ -122,7 +135,8 @@ enum { JPEG_PAD = 8 };
 // markers as Wuffs walks them, and in *end where its last scan's stops: at
 // a marker, of whatever kind, or with the file. 0 for a JPEG without a scan
 // before its EOI: Wuffs decodes one without an error and without writing a
-// pixel, which Flash refuses (IOError 2124). A DNL, which gives the height
+// pixel, which Flash refuses (IOError 2124). An image begun within a scan
+// ends the first, whose rest is grey. A DNL, which gives the height
 // again after the first scan and which Wuffs stops at, is made a comment.
 static size_t jpeg_scans(uint8_t *data, size_t size, size_t *end) {
   size_t first = 0;
@@ -139,7 +153,7 @@ static size_t jpeg_scans(uint8_t *data, size_t size, size_t *end) {
     }
 
     uint8_t marker = at < size ? data[at++] : 0xd9;
-    if (marker == 0 || (marker >= 0xd0 && marker <= 0xd8)) {
+    if (marker == 0 || (marker >= 0xd0 && marker <= 0xd7) || (marker == 0xd8 && !scanning)) {
       continue;
     }
 
@@ -148,7 +162,7 @@ static size_t jpeg_scans(uint8_t *data, size_t size, size_t *end) {
       scanning = false;
     }
 
-    if (marker == 0xd9 || size - at < 2) {
+    if (marker == 0xd8 || marker == 0xd9 || size - at < 2) {
       break;
     } else if (marker == 0xdc) {
       data[at - 1] = 0xfe;
@@ -249,6 +263,12 @@ static int image_size(image *self, uint8_t *data, size_t size, int format, uint6
     return CORRUPT;
   }
 
+  if (format == FORMAT_PNG) {
+    wuffs_png__decoder *png = (wuffs_png__decoder *)self->decoder;
+    paeth = png->private_impl.choosy_filter_4;
+    png->private_impl.choosy_filter_4 = png_paeth;
+  }
+
   self->width = wuffs_base__pixel_config__width(&self->config.pixcfg);
   self->height = wuffs_base__pixel_config__height(&self->config.pixcfg);
   if (self->width == 0 || self->height == 0 || (uint64_t)self->width * self->height > limit) {
@@ -320,11 +340,14 @@ int swf2es_image_size(uint8_t *data, size_t size, int format, uint64_t limit, ui
 
 // Whether a PNG that decoding stopped at is shown as far as it goes, as
 // Flash shows one with more or less data than its rows want or an unknown
-// filter. One with a wrong Adler-32 or bad codes it refuses.
+// filter. One with a wrong Adler-32 or bad codes it refuses. A bad checksum
+// is no chunk's, as png_chunks checked those: an interlaced PNG whose data
+// ends with a pass has Wuffs look past its last IDAT for the next.
 static bool png_shown(const char *error) {
   return error == wuffs_base__error__too_much_data ||
          error == wuffs_base__error__not_enough_data || error == wuffs_png__error__bad_filter ||
-         error == wuffs_png__error__bad_chunk || error == wuffs_png__error__truncated_input;
+         error == wuffs_png__error__bad_chunk || error == wuffs_png__error__bad_checksum ||
+         error == wuffs_png__error__truncated_input;
 }
 
 int swf2es_image_decode(uint8_t *data, size_t size, int format, uint64_t limit, uint8_t **out,
