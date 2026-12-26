@@ -1482,8 +1482,16 @@ the code's target focuses it where it may be and gives true, else false;
 `getFocus` gives the target path, or null. As the focus changes, at once
 and not queued, the object that had it hears `onKillFocus(new)`, the one
 that has it `onSetFocus(old)`, then Selection's listeners
-`onSetFocus(old, new)`; focusing it again tells none. A focused object
-removed, or hidden by its own `_visible`, loses the focus. The highlight
+`onSetFocus(old, new)`; focusing it again tells none. What had the focus
+has it still in its `onKillFocus`, by `getFocus` too, a field without its
+selection. A move made there is made whole, that `onKillFocus` again
+included, and then the first goes on, from what had the focus to where it
+was going: to nothing where the handler took the focus away last
+(`setFocus(null)`) or removed what it was going to. A focused object
+removed, or hidden by its own `_visible`, loses the focus, and so does one
+hidden while the focus is on its way to it (all as Flash Player 32).
+`setSelection` takes two arguments and does nothing with any other number
+of them. The highlight
 shows as the focus moves where the object draws something and its
 `_focusrect` (from SWF 6 its own where set, else the stage's; in SWF 5
 any clip's sets the stage's) is true, a later change leaving it as it is;

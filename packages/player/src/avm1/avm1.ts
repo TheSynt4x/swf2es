@@ -2397,9 +2397,7 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
   }
 
   hidden(d: DisplayObject): void {
-    if (this.focusTracker.focusedObject === d) {
-      this.focus(null);
-    }
+    this.focusTracker.hidden(d);
   }
 
   get focused(): DisplayObject | null {
@@ -2439,7 +2437,7 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
       return;
     }
 
-    this.focus(null);
+    this.focusTracker.clear();
   }
 
   resolve(value: avm1.Value, version: number): DisplayObject | null {

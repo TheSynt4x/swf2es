@@ -87,14 +87,14 @@ export function selectionObject(
     );
   }
 
-  // From begin to end, each at least 0; no end is the text's.
+  // From begin to end, each at least 0; nothing without both, nor with more (Flash Player 32).
   selection.define(
     "setSelection",
     realm.method((_, args, v) => {
       const f = field();
-      if (f !== null && args.length > 0) {
+      if (f !== null && args.length === 2) {
         const begin = Math.max(0, avm1.toNumber(args[0], v) | 0);
-        const end = args.length > 1 ? Math.max(0, avm1.toNumber(args[1], v) | 0) : 0x7fffffff;
+        const end = Math.max(0, avm1.toNumber(args[1], v) | 0);
         if (f.avm1 !== null) {
           stateOf(f).selected = true;
         }
