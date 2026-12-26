@@ -896,13 +896,13 @@ string its bytes, of a later one's its UTF-8; `unescape` reads them back,
 (leniently: `%e9%C3%A9` is U+A0E9; Ruffle replaces what is not UTF-8). A
 `%` takes the character after it, and the next one too if that is a hex
 digit, and drops what it took where they are not two digits, another `%`
-among them (`A%4%42` is `A42`). Only the text's last byte is not taken
-where it is no hex digit: `100%!` is `100!` (Flash Player 11 and 32 and
-adl; the corpus's `unescape` has `aaa%z` as `aaa`, where all three give
-`aaaz` for the same SWF). `%00` ends the string up to SWF 8 and stays
-`%00` from SWF 9. Where they write nothing, both give a SWF 5 undefined. A form's variables (`LoadVars.decode`, `loadVariables`)
-are read by the same rule before they are split, so a `%` cut short takes
-the `=` or `&` after it: `a=%&b=1` is `a` alone, `b=1` (Flash Player 32).
+among them (`A%4%42` is `A42`). The text's last character goes too, as in
+the corpus's `unescape`, where the projectors of Flash Player 11 and 32
+and adl keep one that is no hex digit (`100%!` is `100!`). `%00` ends the
+string up to SWF 8 and stays `%00` from SWF 9. Where they write nothing, both give a SWF 5
+undefined. A form's variables (`LoadVars.decode`, `loadVariables`) are
+read by the same rule before they are split, so a `%` cut short takes the
+`=` or `&` after it: `a=%&b=1` is `a` alone, `b=1` (Flash Player 32).
 `parseInt` is Ruffle's,
 which adl agrees with, `parseFloat` the conversions' own; `isNaN` and
 `isFinite` convert by version.

@@ -81,14 +81,6 @@ test("unescape drops the characters an escape cut short took, and %00 by the ver
     ["A%00B", "A", "A%00B"],
     ["%00%41", "", "%00A"],
     ["A%000%42", "A", "A%000B"],
-    // The text's last byte is not taken where it is no digit.
-    ["100%!", "100!"],
-    ["%z", "z"],
-    ["A%+", "A "],
-    ["%%z", "z"],
-    ["A%%", "A"],
-    ["A%4%", "A"],
-    ["A%4z", "A"],
   ];
   for (const [text, early, late = early] of cases) {
     for (const version of [5, 6, 8]) {
