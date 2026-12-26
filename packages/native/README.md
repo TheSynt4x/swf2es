@@ -18,7 +18,8 @@ swf2es's WebAssembly modules, built with the repository's pinned Zig:
   written as Flash's `BitmapData.encode` writes them, by jxrlib's encoder.
 - `@swf2es/native/image`: synchronous PNG, JPEG and GIF decoding with
   Wuffs, to straight RGBA, for hosts without decoders of their own (node,
-  Deno, Bun); the player loads it only there. Its pixels are Chrome's,
+  Deno, Bun) and for a browser's page that has images decoded at their
+  first use; the player loads it only there. Its pixels are Chrome's,
   byte for byte, JPEG's included, as Wuffs upsamples and transforms as
   libjpeg-turbo does.
 - `@swf2es/native/memory`: `nativeMemory()`, the bytes the other modules'
@@ -944,8 +945,10 @@ memory; Flash's Loader is not as bounded, and decodes a PNG of 16384 by
 16384, though a BitmapData it constructs holds at most 2^24 - 1 pixels).
 It is for hosts with no decoder of their own: the player's default
 decoder takes the browser's where there is a canvas, and this only
-elsewhere (node, Deno, Bun), loading it on first use, so that no browser
-build carries it.
+elsewhere (node, Deno, Bun). A browser's decoders answer later, so a
+player whose images are decoded at their first use (`imageDecoding:
+"first-use"`) takes this one there too. It is loaded only when asked for,
+in the browser build as a chunk of its own.
 
 `imageSize(data, format, limit?)` tells the size `decodeImage` would give
 a file without decoding it, some 5 ms for a PNG of 5 MB, whose CRCs it

@@ -29,7 +29,12 @@ import type { Codegen } from "@swf2es/codegen";
 import { type ActionList, ClipEvent, isAs3, type Swf } from "@swf2es/format";
 import { avm1 } from "@swf2es/runtime";
 import { type BitmapStore, symbolStore } from "../bitmap/bitmap.js";
-import { decodeImage, type ImageDecode } from "../bitmap/images.js";
+import {
+  decodeAtUse,
+  type ImageDecode,
+  type ImageDecoding,
+  imageDecoder,
+} from "../bitmap/images.js";
 import type { HostClock } from "../clock.js";
 import {
   BitmapObject,
@@ -319,6 +324,8 @@ export interface Avm1Options {
    * (images.ts' decodeImage).
    */
   decodeImage?: ImageDecode | null;
+  /** When its SWFs' images are decoded, as Scripting's `imageDecoding`: "load" by default. */
+  imageDecoding?: ImageDecoding;
   /**
    * The page's ExternalInterface, as AS3's Scripting takes it; without
    * one, ExternalInterface is unavailable. AVM1's callbacks answer the
@@ -454,6 +461,8 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
   readonly contents = new WeakMap<MovieClip, Avm1Swf>();
   /** loadMovie's and MovieClipLoader's loads, until they are done with. */
   private readonly loads: MovieLoads;
+  /** Whether its SWFs' images are decoded at their first use (images.ts' decodeAtUse). */
+  readonly imagesAtUse: boolean;
   /** The page's ExternalInterface, and which SWFs call it and fscommand. */
   readonly external: ExternalCalls;
   /** The operand stack, which every activation of a frame's actions shares. */
@@ -608,7 +617,8 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     );
     this.deviceFonts = options.deviceFonts;
     this.audio = options.audio === undefined ? browserAudioHost() : options.audio;
-    const decode = options.decodeImage === undefined ? decodeImage : options.decodeImage;
+    const decode = imageDecoder(options);
+    this.imagesAtUse = decode === decodeAtUse;
     this.loads = new MovieLoads(this, decode);
     this.capture = new Avm1Capture(this, options.capture ?? null, options.captureSession);
     this.imports = new Avm1Imports(
@@ -2379,8 +2389,7 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
       return null;
     }
 
-    const pixels = character.pixels;
-    return pixels === null ? null : symbolStore(character, pixels, true);
+    return character.late || character.pixels ? symbolStore(character, true) : null;
   }
 
   /** attachBitmap: `store` shown in `parent` at AVM1 depth `depth`, as a bitmap with no AVM1 object of its own. */

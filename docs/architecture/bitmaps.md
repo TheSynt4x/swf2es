@@ -617,11 +617,11 @@ or a new store wants again after a collection took its pixels is kept
 from then on, being wanted again and again; a texture made again does not
 keep it, as one lost context would keep every bitmap shown. A store a
 script wrote is its own and never let go of. An image is decoded once, as
-the SWF is linked (below), and kept: the browser decodes only
-asynchronously, and a script may read a bitmap's pixels at any time.
-Until then its tag's bytes alone are held: a JPEG is put in order, and
-`DefineBitsJPEG3`'s alpha inflated, as the decoder asks for them, and
-neither is kept.
+the SWF is linked (below) or, where the host asks for it, at its first
+use, and kept: the browser decodes only asynchronously, and a script may
+read a bitmap's pixels at any time. Until then its tag's bytes alone are
+held: a JPEG is put in order, and `DefineBitsJPEG3`'s alpha inflated, as
+the decoder asks for them, and neither is kept.
 Format 3 holds a
 palette of RGB, or RGBA with the 2 tag, and rows of indices padded to 4
 bytes; format 4 15-bit RGB, each 5-bit channel v widened
@@ -673,6 +673,64 @@ decoder that gives only pixels or planes cannot reproduce; such a JPEG
 differs by some 6 a channel on average and up to 40 at sharp colour
 edges, and `DefineBitsJPEG4`'s deblocking is not applied. A decoder of
 swf2es's own would close both.
+
+### Images decoded at their first use
+
+A host may leave the images to their first use, with `imageDecoding:
+"first-use"` in `Scripting`'s and `Avm1`'s options, `playInNode`'s or the
+page's `configure()` (`"load"` is the default, and changes nothing). It
+covers every SWF's images in both VMs, a main SWF's, an import's, a
+loaded one's and a worker's: each of them brings its library through
+`decodeImages`, which then gives each image character a `LateImage`
+(`images.ts`) in place of its pixels. Nothing there is AVM1's own, so an
+option for AVM1's imports alone would have been the same code and a
+condition more. An image file a `Loader` or `loadMovie` brings by itself
+is decoded as it comes all the same, on its way to be shown and with
+nothing waiting for it.
+
+A first use cannot wait for the browser's decoder, so the decoder is
+Wuffs' in every host. `decodeImages` waits for its module, before the
+SWF's scripts run; in a browser it is loaded for this alone, by the only
+`import()` of `@swf2es/native/image`, a chunk of its own in a bundle, and
+only once a SWF has an image. A host that gives a `decodeImage` of its
+own, or null, keeps it, and the option means nothing: its answer comes
+in a promise. So where Wuffs and the browser differ (above), the option
+gives Wuffs' answer, which is Flash's for a turned JPEG and a PNG's
+checksums.
+
+A store made of such an image (`symbolStore`) starts as a lossless
+bitmap's that let go of its pixels does, released, with a `source` that
+makes them, so whatever reads or draws it decodes it, and a fill over
+the whole of it does not. Unlike a lossless one's it asks `source` once:
+the `LateImage` keeps the pixels, which every store of the image shares
+till written, and drops its hold on the tag. A bitmap fill's store
+(`characterStore`) is asked for only as it is drawn, and decodes then.
+SWFs that define an image alike share one `LateImage`, as they share its
+pixels up front.
+
+Its size, and whether it is transparent, come from the file
+(`imageSize` in `@swf2es/native/image`, `hasAlpha`, the JPEG tag's
+alpha, inflated to see that it is whole) with the checks decoding begins
+with: a PNG's CRCs, a JPEG's markers to its EOI with a baseline one's
+tables and scan header, and a GIF's blocks to the first frame's end. A
+file that fails them is decoded to tell, so one that is cut short is
+0 × 0 before its use as after it. What they cannot see is data that is
+all there and wrong, in a progressive JPEG's scans or a GIF's LZW codes.
+Such an image is transparent black at its full size, which is the size
+Flash Player 32 gives it, drawing what it can of it, where it is 0 × 0
+when decoded up front.
+
+Wuffs' limit is 2^25 pixels, twice what a `BitmapData` a script makes may
+have; a larger image, which a browser may decode, is 0 × 0, as in node.
+
+The use waits for all of the decoding: in Chrome on a desktop CPU some
+65 ms for a photograph of 2048 by 2048 as a JPEG and 75 ms as a PNG,
+and in node 70 and 85 ms. Four of them, two of each, that an import exports
+and nothing shows took 170 ms of its start and 64 MB, and take 7 ms and
+no pixels held. Decoded images are not let go of.
+
+### What Flash makes of them
+
 What Flash cannot decode is a bitmap of
 0 × 0, not transparent, whose size and `rect` read and which `dispose`
 takes, while every other method throws ArgumentError 2015: a corrupt

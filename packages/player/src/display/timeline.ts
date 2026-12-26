@@ -256,12 +256,26 @@ export interface CffFontCharacter extends FontName {
 
 export type AnyFontCharacter = FontCharacter | CffFontCharacter;
 
-/** A bitmap's pixels as every copy of it starts: premultiplied ARGB; 0 by 0 for what Flash cannot read. */
-export interface BitmapPixels {
+/** A bitmap's size, 0 by 0 for what Flash cannot read, and whether it is transparent. */
+export interface BitmapShape {
   width: number;
   height: number;
   transparent: boolean;
+}
+
+/** A bitmap's pixels as every copy of it starts: premultiplied ARGB. */
+export interface BitmapPixels extends BitmapShape {
   pixels: Uint32Array;
+}
+
+/** An image its player decodes at its first use (images.ts' LateImage). */
+export interface DeferredImage {
+  /** Its shape as its pixels have it, which its file tells without decoding them. */
+  readonly shape: BitmapShape;
+  /** Its pixels, decoded the first time they are asked for and kept from then on. */
+  readonly pixels: BitmapPixels;
+  /** Its pixels where they are decoded, else null. */
+  readonly made: BitmapPixels | null;
 }
 
 export interface BitmapCharacter {
@@ -271,9 +285,12 @@ export interface BitmapCharacter {
   /**
    * A lossless bitmap's, inflated from its tag whenever asked for and held
    * only while something else holds them (losslessPixels), so a new object
-   * each time though the same pixels; an image's once decoded, null until then.
+   * each time though the same pixels; an image's once decoded, null until
+   * then, and where `late` has them.
    */
   pixels: BitmapPixels | null;
+  /** What decodes an image at its first use, where its player waits for that. */
+  late?: DeferredImage;
   /** The store bitmap fills draw it from, one for every shape; made when one is first drawn. */
   store?: BitmapStore;
 }

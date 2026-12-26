@@ -81,7 +81,9 @@ whatever version the range names by then.
 (`codegen.wasm`), rendering modules and the worker host. A SWF that
 starts a worker loads `worker.js`. With `configure({ stage3D: true })`,
 Stage3D's WebGL 2 backend is a chunk of this build, loaded only once a
-SWF first calls `requestContext3D`.
+SWF first calls `requestContext3D`. With
+`configure({ imageDecoding: "first-use" })`, so are the image decoders,
+250 KB, loaded with the first SWF that has an image.
 
 ## Content-Security-Policy
 

@@ -20,7 +20,7 @@ import {
 } from "@swf2es/native/render";
 import {
   type BitmapCharacter,
-  type BitmapPixels,
+  type BitmapShape,
   INVALID_PIXELS,
   losslessPixels,
 } from "../display/timeline.js";
@@ -442,11 +442,14 @@ export class BitmapStore {
    * them at once and the same each time (a lossless one, inflated from its
    * tag): the store lets go of them once a texture holds them (`uploaded`),
    * so a bitmap shown is held by the GPU alone, and takes them again when
-   * they are read. Null for any other.
+   * they are read. For an image decoded at its first use, where they come
+   * from once, and are kept from then on (`once`). Null for any other.
    */
   private source: ((keep: boolean) => Uint32Array) | null = null;
-  /** Whether the shared pixels were let go of, to be taken from `source` when next read. */
+  /** Whether the shared pixels are let go of or not made yet, `source` giving them as next read. */
   private released = false;
+  /** Whether `source` is asked once alone, as it holds what it makes. */
+  private once = false;
   /** The renderers' copies of the store, one each, for `dispose` to free. */
   readonly copies = new Set<GpuCopy>();
   /** The copy a draw wrote last, which reading `pixels` brings back while it is newer; null for none. */
@@ -532,21 +535,23 @@ export class BitmapStore {
 
   /**
    * `shared`, where given, is the pixels it holds, its own until written,
-   * and `source` what makes them again: see `of`.
+   * and `source` what makes them again, or for the first time where they
+   * are null: see `of`.
    */
   constructor(
     readonly width: number,
     readonly height: number,
     readonly transparent: boolean,
     fill: number,
-    shared?: Uint32Array,
+    shared?: Uint32Array | null,
     source?: (keep: boolean) => Uint32Array,
   ) {
-    if (shared) {
+    if (shared !== undefined) {
       this.exposed = true;
-      this.cpu = shared;
+      this.cpu = shared ?? NO_PIXELS;
       this.shared = true;
       this.source = source ?? null;
+      this.once = this.released = shared === null;
       return;
     }
 
@@ -784,6 +789,9 @@ export class BitmapStore {
     } else if (this.released && this.source !== null) {
       this.cpu = this.source(keep);
       this.released = false;
+      if (this.once) {
+        this.source = null;
+      }
     }
 
     this.gpuNewer = false;
@@ -831,7 +839,7 @@ export class BitmapStore {
     }
   }
 
-  /** Whether the store holds no pixels now, having let go of shared ones `source` makes again. */
+  /** Whether the store holds no pixels now, but `source`, which makes them as they are read. */
   get releasedPixels(): boolean {
     return this.released;
   }
@@ -902,15 +910,11 @@ export class BitmapStore {
    * A store of its own holding `pixels`, premultiplied already, which are
    * never written: the store shares them until it is. `source`, where
    * given, makes the same pixels again at once, so the store may let go of
-   * them while a texture holds them.
+   * them while a texture holds them; where they are null, it makes them the
+   * first time they are read.
    */
   static of(
-    pixels: {
-      width: number;
-      height: number;
-      transparent: boolean;
-      pixels: Uint32Array;
-    },
+    pixels: BitmapShape & { pixels: Uint32Array | null },
     source?: (keep: boolean) => Uint32Array,
   ): BitmapStore {
     return new BitmapStore(
@@ -2041,7 +2045,8 @@ const fillStores = new WeakMap<object, BitmapStore>();
 /**
  * The store a SWF bitmap's fills draw from, one for all its shapes and for
  * every SWF that defines it alike, so one texture; null until its image is
- * decoded. Nothing writes it.
+ * decoded, which it is now where its player left it to its first use, as a
+ * draw asks. Nothing writes it.
  */
 export function characterStore(character: BitmapCharacter): BitmapStore | null {
   if (character.store) {
@@ -2050,7 +2055,8 @@ export function characterStore(character: BitmapCharacter): BitmapStore | null {
 
   // A lossless bitmap's store is found by its definition, so another SWF's inflates nothing.
   const definition = character.definition;
-  const key = definition.type === "lossless" ? definition : character.pixels;
+  const key =
+    definition.type === "lossless" ? definition : (character.late?.pixels ?? character.pixels);
   if (!key) {
     return null;
   }
@@ -2066,17 +2072,24 @@ export function characterStore(character: BitmapCharacter): BitmapStore | null {
 }
 
 /**
- * A store of a SWF bitmap's pixels, `pixels` where they are at hand: one
- * that lets go of them while a texture holds them where the bitmap is
- * lossless, to inflate them again when they are read; `transparent` as the
+ * A store of a SWF bitmap's pixels: one that lets go of them while a
+ * texture holds them where the bitmap is lossless, to inflate them again
+ * when they are read, and one that decodes them as they are first read
+ * where the bitmap is an image left to its first use; `transparent` as the
  * store reports itself, where that is not as the bitmap is.
  */
-export function symbolStore(
-  character: BitmapCharacter,
-  pixels: BitmapPixels | null = character.pixels,
-  transparent?: boolean,
-): BitmapStore {
-  const made = pixels ?? INVALID_PIXELS;
+export function symbolStore(character: BitmapCharacter, transparent?: boolean): BitmapStore {
+  const late = character.late;
+  // Asked first, as it decodes an image whose file does not tell.
+  const waiting = late?.shape;
+  if (late && waiting && !late.made) {
+    return BitmapStore.of(
+      { ...waiting, transparent: transparent ?? waiting.transparent, pixels: null },
+      () => late.pixels.pixels,
+    );
+  }
+
+  const made = late?.made ?? character.pixels ?? INVALID_PIXELS;
   const definition = character.definition;
   const shape = transparent === undefined ? made : { ...made, transparent };
   // What Flash cannot read is 0 by 0, nothing to let go of.
