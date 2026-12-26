@@ -47,26 +47,26 @@ export function bindLibrary(s: Scripting, swf: Swf, library: Library): void {
   };
   library.constructPlaced = (placed) => {
     const goto = { placed, library };
-    // Before version 10, what another frame script's goto places is made
-    // once that script returns, as adl has it (`late-scripts-9`).
-    if (s.inFrameScript !== null && (library.version ?? 10) <= 9) {
-      s.scriptPlaced.push(goto);
-      return;
-    }
+    // Before version 10 a goto makes nothing itself: what it places waits as a played frame's
+    // does, or for the next frame script to return (`goto-later-9`, `late-scripts-9`).
+    const later = (library.version ?? 10) < 10;
 
     // With what other clips' frames placed and is not made yet, and what a goto under way has
     // yet to make: Flash walks the display list once for all of it, not the goto's own first
     // (`child-errors`, `goto-while-made`).
-    if (placed.length > 0 && (library.version ?? 10) >= 10) {
+    if (placed.length > 0 && !later) {
       takePlacing(s);
     }
 
-    if (placed.length > 0 && s.toConstruct.length > 0) {
+    if (later || (placed.length > 0 && s.toConstruct.length > 0)) {
       for (const { display, character } of placed.splice(0)) {
         s.toConstruct.push({ display, character, library });
       }
 
-      constructPending(s);
+      if (!later) {
+        constructPending(s);
+      }
+
       return;
     }
 
@@ -296,19 +296,6 @@ function constructBitmap(s: Scripting, display: BitmapObject, cls: AsObject): As
   return s.constructAs(display, s.rt.classNamed("flash.display::Bitmap"), data);
 }
 
-/** What gotos placed as a frame script ran, from `from` on, made alive now that it returned. */
-export function constructScriptPlaced(s: Scripting, from: number): void {
-  while (s.scriptPlaced.length > from) {
-    const goto = s.scriptPlaced.splice(from, 1)[0];
-    s.placing.push(goto);
-    try {
-      constructGoto(s, goto);
-    } finally {
-      s.placing.splice(s.placing.indexOf(goto), 1);
-    }
-  }
-}
-
 type Pending = Scripting["toConstruct"][number];
 
 /** One of a container's children that is pending or, without a character, holds one that is. */
@@ -425,6 +412,15 @@ export function constructPending(s: Scripting): void {
     inListOrder(s, s.toConstruct);
   }
 
+  constructWaiting(s);
+}
+
+/**
+ * What waits to be made alive made in the order it was placed: once a
+ * frame script returned, what gotos before version 10 placed since the
+ * construct phase (`goto-later-9`).
+ */
+export function constructWaiting(s: Scripting): void {
   for (let next = s.toConstruct.shift(); next; next = s.toConstruct.shift()) {
     if (awaited(next.display)) {
       try {

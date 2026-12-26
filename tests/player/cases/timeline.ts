@@ -353,6 +353,22 @@ function gotoWhileMade(abc: Uint8Array): Uint8Array {
   );
 }
 
+/** Three clips whose later frames place others, in a SWF of version 9 (GotoLater.as). */
+function gotoLater(abc: Uint8Array): Uint8Array {
+  const two = [named(1, 1, "one"), named(2, 1, "two")];
+  return clipsOf(
+    abc,
+    [
+      [1, "Kid", [[]]],
+      [2, null, [[], two, [named(3, 1, "three")]]],
+      [3, null, [[], [named(1, 1, "other")], []]],
+      [4, null, [[], [named(1, 1, "under")]]],
+    ],
+    [[named(1, 4, "low"), named(2, 2, "a"), named(3, 3, "b")]],
+    9,
+  );
+}
+
 /** Clips that leave the display list as they are put there, on the first frame and later ones (SelfRemoved.as). */
 function selfRemoved(abc: Uint8Array): Uint8Array {
   return clipsOf(
@@ -2706,6 +2722,16 @@ export const timelineCases: PlayerCase[] = [
     swf: gotoWhileMade,
     script: "GotoWhileMade",
     frames: 40,
+    capture: [],
+    tolerance: 0,
+    maxOutliers: 0,
+    root: true,
+  },
+  {
+    name: "goto-later-9",
+    swf: gotoLater,
+    script: "GotoLater",
+    frames: 32,
     capture: [],
     tolerance: 0,
     maxOutliers: 0,

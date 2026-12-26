@@ -185,8 +185,11 @@ places its new children at once, but makes their AS3 objects only after
 a script counts them in `numChildren` and `getChildAt` gives null. Their
 classes are ready as the frame plays, their scripts run, and one taken off
 before the phase is never made (`delayed_symbolclass`). A goto makes what
-it places at once, but before version 10 one a frame script asks for of
-another clip, which makes it once that script returns (`late-scripts-9`).
+it places at once from version 10. Before it, a goto makes nothing itself,
+whoever asks for it: what it places waits with what frames placed, for the
+construct phase, this frame's or the next's, or for the next frame script
+to return, which makes it in the order of the gotos (`goto-later-9`,
+`late-scripts-9`).
 `EventDispatcher()` calls its private native
 `ctor`, and `InteractiveObject()` calls `addEventListener`, so event
 dispatch is part of the first slice: listeners by type and phase on the

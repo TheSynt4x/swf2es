@@ -19,7 +19,7 @@ import {
   walkList,
 } from "../display/display.js";
 import type { Scripting } from "../scripting.js";
-import { constructScriptPlaced } from "./construct.js";
+import { constructWaiting } from "./construct.js";
 import { landGoto } from "./frame.js";
 
 /**
@@ -154,9 +154,10 @@ function frameScriptRound(
       }
 
       ran = true;
-      // Before version 10, the frame a goto of its own lands it on has
-      // its script run after the walk, as one registered then would.
-      if (runClipScript(s, o) && (o.library.version ?? 10) < 10) {
+      runClipScript(s, o);
+      // Before version 10, the frame a goto lands it on has its script run
+      // after the walk, as one registered then would (lateGoto).
+      if ((o.library.version ?? 10) < 10) {
         return;
       }
     }
@@ -191,14 +192,13 @@ function frameScriptRound(
 /**
  * Run `o`'s script for its frame, which it has, and then the goto the
  * script asked for, now that it has returned, or thrown: from version 10
- * the goto's own cycle runs the frame it lands on. Whether it went.
+ * the goto's own cycle runs the frame it lands on.
  */
-function runClipScript(s: Scripting, o: MovieClip): boolean {
+function runClipScript(s: Scripting, o: MovieClip): void {
   const script = o.frameScripts.get(o.currentFrame);
   // The clip whose script runs, the one before it again after: a goto's
   // cycle runs scripts inside another's (`goto-cycle-nested`).
   const outer = s.inFrameScript;
-  const placed = s.scriptPlaced.length;
   const own = o.scriptRuns;
   s.inFrameScript = o;
   o.scriptRuns = true;
@@ -215,9 +215,9 @@ function runClipScript(s: Scripting, o: MovieClip): boolean {
     o.scriptRuns = own;
   }
 
-  constructScriptPlaced(s, placed);
+  constructWaiting(s);
   if (o.queuedGoto === null || own) {
-    return false;
+    return;
   }
 
   const frame = o.queuedGoto;
@@ -231,14 +231,12 @@ function runClipScript(s: Scripting, o: MovieClip): boolean {
   landGoto(s, o, frame);
   // A goto of its own happens once its script returned: what it places
   // is made at once, though another clip's script is running around it.
-  constructScriptPlaced(s, placed);
+  constructWaiting(s);
   try {
     s.gotoCycle(o);
   } catch (error) {
     s.reportUncaught(error);
   }
-
-  return true;
 }
 
 /**

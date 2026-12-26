@@ -253,11 +253,6 @@ export class Scripting {
     character: DisplayCharacter;
     library: Library;
   }[] = [];
-  /** @internal What gotos placed before version 10 as a frame script ran, made alive once it returns. */
-  readonly scriptPlaced: {
-    placed: { display: DisplayObject; character: DisplayCharacter }[];
-    library: Library;
-  }[] = [];
   /**
    * What a round of frame scripts visits after all lists, as none of them
    * may have it: the characters made for the states of a button being
