@@ -2126,7 +2126,8 @@ export class Runtime {
       if (o.$a !== undefined && o.$a !== SEALED_ELEMENTS) {
         const i = arrayIndex(name);
         if (i >= 0) {
-          return delete o.$a[i];
+          // A Vector has no holes: its elements stay, and it says they are gone.
+          return traits.refusesNames || delete o.$a[i];
         }
       }
 
