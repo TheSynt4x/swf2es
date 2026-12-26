@@ -1185,6 +1185,25 @@ trace(touch(110.85, 111)); trace(touch(110.9, 111)); trace(touch(110.9, 111.85))
   assert.deepEqual(await traces(source, 11), apart(0b01101011), "SWF 11");
 });
 
+test("a field given another size is hit by it at once, though its clip was tested before", async () => {
+  // Flash Player 32's projector: a clip keeps its box here, and the field's own size is in it.
+  const source = `${boxes}
+var c = createEmptyMovieClip("c", 1); c.createTextField("t", 1, 10, 10, 40, 20); var other = box(_root, 2, 140, 0, 170, 40);
+function hits() { return [c.hitTest(30, 20), c.hitTest(150, 20), c.hitTest(30, 120), c.hitTest(other)].join(" "); }
+trace(hits()); c.t._width = 180; trace(hits()); c.t._height = 160; trace(hits());
+c.t._width = 5; trace(hits()); c.t._height = 5; trace(hits());`;
+  const expected = [
+    "true false false false",
+    "true true false true",
+    "true true true true",
+    "false false false false",
+    "false false false false",
+  ];
+  for (const version of [6, 8, 15]) {
+    assert.deepEqual(await traces(source, version), expected, `SWF ${version}`);
+  }
+});
+
 test("each clip's box is by the version of the SWF it is of, whose code asks aside", async () => {
   // Flash Player 32's projector: a clip a script makes is of its parent's SWF.
   for (const [main, child] of [

@@ -14,6 +14,7 @@ import { cutToTwips, hitsPoint, reportedBounds, toStage } from "../../display/bo
 import { type Edges, hitsBox, hitsObject } from "../../display/box-hits.js";
 import {
   ButtonObject,
+  CONTENT,
   type DisplayObject,
   EMPTY_TIMELINE,
   fieldOffset,
@@ -584,6 +585,8 @@ function setSize(f: ClipNative, value: number, horizontal: boolean): void {
       d.height = twips(value) / 20;
     }
 
+    // Before the fit, which leaves a field of no autoSize alone.
+    d.invalidate(CONTENT);
     d.fit();
     return;
   }
