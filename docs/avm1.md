@@ -2144,7 +2144,7 @@ As a load arrives:
 - a SWF, sniffed by its bytes and not its name, takes the clip's place
   as Flash keeps the clip: its name, depth, transform, clip actions and
   `_lockroot` stay, its timeline becomes the SWF's root's, entered as the
-  next frame plays; the URL's query becomes its variables, and the
+  next frame plays (below); the URL's query becomes its variables, and the
   listeners hear onLoadProgress and onLoadComplete(clip, status);
 - a JPEG, PNG or GIF shows as a bitmap at depth 1 of the emptied clip, a
   movie of no version (`getSWFVersion()` -1);
@@ -2152,6 +2152,17 @@ As a load arrives:
   `_framesloaded` -1, -1 bytes in all, no version; onLoadProgress(0, 0)
   and onLoadComplete; a missing file leaves it so too, with
   onLoadError(clip, "URLNotFound", status) and no more.
+
+As the next frame plays, the load events of the clips loaded since come
+first, in the order they came, and then each has its enterFrame, where it
+has a handler by then, before the children its first frame places and that
+frame's actions: `_currentframe` is 1 in both events, and so a counter in
+`onClipEvent (enterFrame)` sees each frame of the loaded movie. A clip
+plays as the newest from then on, before those there, as it does from an
+unload, one asked by a load too; a level loaded again keeps its place, and
+a new one takes it as its answer begins (Flash Player 32, SWF 5 to 9). A
+SWF 5's clip actions have another load event there as their clip is
+emptied, which the player leaves out.
 
 Each load that loaded has its loader's onLoadInit queued after the next
 frame's clips have played, after the loaded movie's first frame's
