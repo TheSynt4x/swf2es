@@ -333,7 +333,8 @@ function inOrder(pending: readonly Pending[]): boolean {
  * `pending` in the display list's order, which Flash walks to make alive
  * what a tick's frames placed, however the clips advanced and their tags
  * came (`advance-order`, `playhead-events`); what is off the list after
- * it, the newest first. The walk goes only where one is.
+ * it, in the order placed: that of the gotos, and that clips off the list
+ * advance in, the newest first. The walk goes only where one is.
  */
 function inListOrder(s: Scripting, pending: Pending[]): void {
   if (inOrder(pending)) {
@@ -383,9 +384,11 @@ function inListOrder(s: Scripting, pending: Pending[]): void {
       visit(children);
     }
   };
-  roots.sort(({ display: a }, { display: b }) =>
-    a === s.stage ? -1 : b === s.stage ? 1 : b.serial - a.serial,
-  );
+  const stage = roots.findIndex(({ display }) => display === s.stage);
+  if (stage > 0) {
+    roots.unshift(roots.splice(stage, 1)[0]);
+  }
+
   visit(roots);
 }
 
