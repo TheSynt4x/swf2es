@@ -29,6 +29,8 @@ const crossCutting: Record<string, string> = {
     "AVM1 movies an AS3 Loader holds: loads.ts with sounds.ts, AVM1's Sound and Stage, and unloads",
   "avm1/callbacks.test.ts":
     "clips removed by what the player calls and by what the queue runs: timers.ts, loads, input and sockets",
+  "avm1/child-names.test.ts":
+    "the names containers keep of their children under random scripts: paths.ts, container.ts and MovieClip",
   "avm1/looks.test.ts":
     "AVM1's timers on a real clock through Player.advance: timers.ts, clock.ts and the runtime's timers",
   "bitmap/library-bitmaps.test.ts":
