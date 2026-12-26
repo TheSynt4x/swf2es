@@ -1414,4 +1414,14 @@ export const scriptingCases: PlayerCase[] = [
     tolerance: 0,
     maxOutliers: 0,
   },
+  {
+    name: "swf-version-10",
+    swf: (abc) => bare(abc, 2, "SwfVersion10", 100, 50, 10),
+    script: "SwfVersion10",
+    frames: 2,
+    capture: [],
+    tolerance: 0,
+    maxOutliers: 0,
+    root: true,
+  },
 ];

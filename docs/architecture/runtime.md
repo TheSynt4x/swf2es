@@ -298,6 +298,18 @@ modules from a module cache, as the swf2es command writes them with
 `--emit-libraries`. builtin.abc's AS3 sources are MPL-2.0, and so are its
 compiled modules.
 
+avmplus keeps a bug it fixed for the SWFs of the versions before the fix
+(BugCompatibility), and so do the natives, by `Runtime.swfVersion`, the
+main SWF's, where avmplus goes by that of the SWF whose code calls: SWF 9
+parses a string given as an XML's child, SWF 10 and earlier end XML at a
+NUL and add `Vector.concat`'s vectors in reverse, SWF 12 and earlier let a
+sealed subclass of Array take any name, SWF 14 and earlier round
+`toFixed`'s numbers below 1 otherwise and leave a point after them with no
+digits ("0." and "1."), and SWF 20 and earlier leave an XML node in its old
+tree as it is put in another. Not kept: SWF 10's `parseFloat` of several
+points and its numeric sort of large ints, and SWF 12's sorts by the whole
+part of what their function gives, whose order follows Flash's quicksort.
+
 The playerglobal (`flash.*`) the player loads is its own,
 `playerglobalLibrary`, compiled from `as3/playerglobal/src` by ASC 1 in
 the oracle's image as avmplus compiles its libraries (`tools/playerglobal.ts`,

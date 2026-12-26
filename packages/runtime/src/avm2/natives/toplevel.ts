@@ -6,7 +6,7 @@ import type { ClassHook } from "../hooks.js";
 import { formatClassName } from "../names.js";
 import { errorMessages } from "../player-messages.js";
 import type { Runtime } from "../runtime.js";
-import { type Natives, plain } from "./define.js";
+import type { Natives } from "./define.js";
 import { qualifiedClassName } from "./object.js";
 
 /** A String argument as avmplus has it: null, as undefined coerced to String is, as "null". */
@@ -104,9 +104,10 @@ export const toplevelNatives: Natives = {
     return base ? formatClassName(base.$it.name) : null;
   },
 
-  // As Toplevel::bugzilla: the bug fixes the builtins' AS3 asks about, all
-  // in effect at the latest SWF version, as avmshell runs.
-  bugzilla: plain((n: number) => n === 504525 || n === 574600 || n === 661330),
+  // As Toplevel::bugzilla, the fixes the builtins' AS3 asks about: SWF 10's Vector.concat adds
+  // its vectors in reverse, while Flash's Vector.map answers at any version.
+  bugzilla: (rt) => (n: number) =>
+    n === 504525 ? rt.swfVersion >= 11 : n === 574600 || n === 661330,
 
   // Error
   // Error.throwError fills in the template's %n: in debugger mode it has some.

@@ -122,7 +122,10 @@ export const numberNatives: Natives = {
 
     switch (mode) {
       case DTOSTR_FIXED:
-        return numberToFixed(n, precision);
+        // SWF 14 and earlier round numbers below 1 otherwise, and leave a point ("0.", "1.").
+        return rt.swfVersion < 15 && n < 1 && n > -1
+          ? convertDoubleToString(n, DTOSTR_FIXED, precision, false)
+          : numberToFixed(n, precision);
       case DTOSTR_PRECISION:
         return numberToPrecision(n, precision);
       default:
