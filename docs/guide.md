@@ -418,6 +418,40 @@ differ at edges on hardware GPUs. Even with software WebGL, filters
 can amplify rounding differences in nearly transparent pixels. See the
 [readback measurements](benchmarks.md#bitmap-draws-followed-by-a-read).
 
+### Large images
+
+The player decodes every JPEG, PNG and GIF a SWF holds as the SWF loads,
+so that its scripts find their pixels at once. A project of many large
+images that shows few of them at first can decode each when it is first
+needed:
+
+```js
+configure({ imageDecoding: "first-use" });
+```
+
+The SWF then starts without waiting for its images, and holds the
+pixels only of those it has used. An image is decoded when it is first
+drawn or when a script reads or changes its pixels; making a
+`BitmapData` of it or asking its size does not decode it. Once decoded
+it stays decoded.
+
+The price is a pause in the frame that first needs an image, as the
+player decodes it at once: for a 2048 by 2048 image, a PNG or a JPEG, 65
+to 80 ms in Chrome on a desktop computer, two frames at 30 fps. Several first shown together add up, and a slower device waits
+longer. The default, `"load"`, has the browser decode them all before
+the first frame instead. A page that sets `"first-use"` also fetches the
+player's own image decoders (250 KB, 100 KB compressed) the first time a
+SWF has an image in its tags. They are a module that the player imports
+only then, so a bundler makes them a file of their own. A bundle made as
+one file, without code splitting, has all such modules in it, these too
+whether the page sets the option or not.
+
+It covers the images in the tags of every SWF a player started
+afterwards runs, in ActionScript 1 to 3, those it imports or loads
+among them. Image files that a SWF loads by themselves are decoded as
+they arrive either way. See [how a SWF's bitmaps are
+held](architecture/bitmaps.md#a-swfs-bitmaps).
+
 ### Loading and lifecycle
 
 `load(url | bytes)` starts or replaces a movie. `ready` waits for the
@@ -827,6 +861,7 @@ interface Configuration {
   performanceMeter?: boolean;
   interpolate?: boolean;
   bitmapResolution?: "stage" | "display";
+  imageDecoding?: "load" | "first-use";
   drawer?: "gpu" | "auto";
   loadingScreen?: boolean | LoadingScreenFactory;
   logLevel?: LogLevel | readonly LogLineLevel[];
@@ -857,6 +892,11 @@ with WebAssembly SIMD, and under a CSP with `'wasm-unsafe-eval'`. Include
 that entry in the import map: the player loads it with itself, so a
 page without it has no player. Where it cannot compile, the SWF does not
 play, and the element says why.
+
+Map `@swf2es/native/image` as well if the page sets
+[`imageDecoding: "first-use"`](#large-images). Nothing else in a browser
+loads it; where it does not load, images are decoded as a SWF loads, and
+the console says so.
 
 ## Workers
 
