@@ -369,6 +369,42 @@ function gotoLater(abc: Uint8Array): Uint8Array {
   );
 }
 
+/** A root of three frames whose header says one, and clips whose headers are wrong too (FrameCounts.as). */
+function frameCounts(abc: Uint8Array): Uint8Array {
+  const shown = (count: number) =>
+    Array.from({ length: count }, (_, i) => [
+      w.place({ depth: i + 1, character: 1 }),
+      w.showFrame(),
+    ]).flat();
+  return w.swf({
+    version: 30,
+    width: 100,
+    height: 50,
+    frameRate: 24,
+    frameCount: 1,
+    tags: [
+      w.fileAttributes(true),
+      w.sprite(1, 1, [w.showFrame(), w.end()]),
+      w.sprite(2, 2, [...shown(4), w.end()]),
+      w.sprite(3, 0, [...shown(3), w.end()]),
+      w.sprite(4, 6, [...shown(3), w.end()]),
+      w.sprite(5, 0, [w.place({ depth: 1, character: 1 }), w.end()]),
+      w.doAbc(abc),
+      w.symbolClass([[0, "Main"]]),
+      named(1, 2, "few"),
+      named(2, 3, "zero"),
+      named(3, 4, "many"),
+      named(4, 5, "bare"),
+      w.showFrame(),
+      named(5, 1, "second"),
+      w.showFrame(),
+      named(6, 1, "third"),
+      w.showFrame(),
+      w.end(),
+    ],
+  });
+}
+
 /** Clips that leave the display list as they are put there, on the first frame and later ones (SelfRemoved.as). */
 function selfRemoved(abc: Uint8Array): Uint8Array {
   return clipsOf(
@@ -2722,6 +2758,17 @@ export const timelineCases: PlayerCase[] = [
     swf: gotoWhileMade,
     script: "GotoWhileMade",
     frames: 40,
+    capture: [],
+    tolerance: 0,
+    maxOutliers: 0,
+    root: true,
+  },
+  {
+    name: "frame-counts",
+    swf: frameCounts,
+    script: "FrameCounts",
+    // The goto cycles' EXIT_FRAMEs count as frames to Flash's harness.
+    frames: 50,
     capture: [],
     tolerance: 0,
     maxOutliers: 0,

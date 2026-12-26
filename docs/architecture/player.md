@@ -174,13 +174,15 @@ its timeline: the `create` hook stops a symbol of more than one frame whose
 class extends Sprite but not MovieClip, the root's included, on its first
 frame, as Flash does, where fl.controls' components keep their skins on a
 second frame (the `sprite-frames` case). A timeline has as many frames as
-its header says, but plays only as far as its ShowFrame tags end: from
-there it loops to its first frame where an End tag ends it and it ended
+its ShowFrame tags end, whatever its header says: it plays and goes to
+those, and the header's count is only what `totalFrames` and `framesLoaded`
+give and what `isPlaying` asks to be more than one (`frame-counts`). From
+the last it loops to its first frame where an End tag ends it and it ended
 more than one, and else stays, the root as well, still playing to
 `isPlaying`, as adl shows (`end-tags`, the corpus's
 `missing_frame_scripts`); its stream sound stops there, as a stopped
-clip's does, which adl's harness, without sound, cannot show. A frame played on
-places its new children at once, but makes their AS3 objects only after
+clip's does, which adl's harness, without sound, cannot show. A frame
+played on places its new children at once, but makes their AS3 objects only after
 `ENTER_FRAME`, in a construct phase before `frameConstructed`: until then
 a script counts them in `numChildren` and `getChildAt` gives null. Their
 classes are ready as the frame plays, their scripts run, and one taken off

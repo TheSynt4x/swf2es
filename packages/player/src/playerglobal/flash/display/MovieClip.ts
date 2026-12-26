@@ -162,14 +162,16 @@ export function movieClipNatives(s: Scripting): avm2.Natives {
       }
     }
 
-    /** The frame in its scene, 1 the scene's first; 0 for a clip of no symbol. */
+    /** The frame in its scene, 1 the scene's first; 0 for a clip of no symbol, or of no ShowFrame tag. */
     get currentFrame(): number {
       const clip = this.$display;
       if (clip.plain) {
         return 0;
       }
 
-      return Math.max(1, clip.currentFrame) - sceneFrames(clip, sceneIndex(clip))[0] + 1;
+      // Past its last, it is still on it (Timeline.frameCount).
+      const frame = Math.min(Math.max(1, clip.currentFrame), clip.lastPlayed);
+      return frame - sceneFrames(clip, sceneIndex(clip))[0] + 1;
     }
 
     get totalFrames(): number {

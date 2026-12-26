@@ -78,7 +78,13 @@ export interface Timeline {
   store: TimelineStore;
   /** Its first frame's index in the store. */
   first: number;
+  /** How many it has to play or go to, one of an AS3 timeline's tags after its last ShowFrame included. */
   frameCount: number;
+  /**
+   * How many an AS3 timeline's header says, which totalFrames, framesLoaded
+   * and isPlaying go by and nothing else; frameCount where not given.
+   */
+  declared?: number;
   /**
    * The labels scripts read, in frame order: the scene data's where the
    * SWF has it (a root's DefineSceneAndFrameLabelData), even none, its
@@ -102,8 +108,7 @@ export interface Timeline {
   loops: boolean;
   /**
    * The frame it plays to before it loops or stays: the last its ShowFrame
-   * tags end, which an AS3 timeline's header may say is not its last; all
-   * its frames where not given.
+   * tags end, 0 for none; all its frames where not given.
    */
   played?: number;
   /**
@@ -1065,18 +1070,17 @@ function timelineOf(
   // run with the last frame where the timeline loops, and once after it, as
   // the clip stops there, where it does not (`tail`): a timeline of one
   // frame, or without an End tag (adl, and the corpus's `looping_child_*`).
-  // An AS3 one has as many as its header says, but plays only as far as
-  // its ShowFrame tags end, and loops from there only with an End tag, as
-  // the root does too (adl, and the corpus's `missing_frame_scripts`).
+  // So does an AS3 one, which only tells scripts its header's count
+  // (`frame-counts`), and loops only with an End tag, as the root does too
+  // (adl, and the corpus's `missing_frame_scripts`). A goto past its last
+  // places what follows the last ShowFrame.
   const loops = ended;
   // The frames ShowFrame tags end: what follows the last opens one more.
-  let played = list[last]?.code === tags.ShowFrame ? frames.length : frames.length - 1;
+  const played = list[last]?.code === tags.ShowFrame ? frames.length : frames.length - 1;
   let tail: number[] = [];
   if (!avm1) {
-    frames.length = Math.max(1, Math.min(frames.length, frameCount || 1));
-    played = Math.max(1, Math.min(played, frames.length));
-    while (frames.length < (frameCount || 1)) {
-      frames.push([]);
+    if (frames.length > Math.max(1, played) && frames[frames.length - 1].length === 0) {
+      frames.length--;
     }
   } else if (list[last]?.code !== tags.ShowFrame) {
     const after = frames.length > 1 ? frames[frames.length - 1] : [];
@@ -1113,6 +1117,7 @@ function timelineOf(
     store: into.store,
     first: into.store.addFrames(frames),
     frameCount: frames.length,
+    declared: avm1 ? frames.length : frameCount,
     labels: labels.length > 0 ? labels : NO_LABELS,
     gotoLabels: gotoLabels.length > 0 ? gotoLabels : NO_LABELS,
     frameLabels: frameLabels.size > 0 ? frameLabels : NO_FRAME_LABELS,

@@ -282,7 +282,7 @@ export function frameScriptRegistered(
  * the clip by, as adl has it.
  */
 export function lateGoto(s: Scripting, clip: MovieClip, frame: number): void {
-  const target = Math.max(1, Math.min(frame, clip.totalFrames));
+  const target = Math.max(1, Math.min(frame, clip.timeline.frameCount));
   if (s.scriptDepth === 0 || target === clip.currentFrame || !clip.frameScripts.has(target)) {
     return;
   }

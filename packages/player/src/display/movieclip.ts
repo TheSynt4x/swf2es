@@ -455,8 +455,9 @@ export class MovieClip extends Container {
     this.saysPlaying = false;
   }
 
+  /** What scripts are told, which an AS3 clip's header may have wrong (Timeline.declared). */
   get totalFrames(): number {
-    return this.timeline.frameCount;
+    return this.timeline.declared ?? this.timeline.frameCount;
   }
 
   /**
@@ -656,7 +657,7 @@ export class MovieClip extends Container {
       return;
     }
 
-    const target = Math.max(1, Math.min(frame, this.totalFrames));
+    const target = Math.max(1, Math.min(frame, this.timeline.frameCount));
     const from = this.currentFrame;
     const rewind = target < from;
     const avm1 = this.library.avm1;
@@ -1036,7 +1037,7 @@ export class MovieClip extends Container {
   }
 
   /** The frame it plays to before it loops or stays (Timeline.played). */
-  private get lastPlayed(): number {
+  get lastPlayed(): number {
     const total = this.timeline.frameCount;
     return Math.min(this.timeline.played ?? total, total);
   }
