@@ -1917,7 +1917,7 @@
   "avm2/xml_abstract_equality": {"matched":36,"lines":36,"traced":36,"error":null},
   "avm2/xml_advanced": {"matched":52,"lines":52,"traced":52,"error":null},
   "avm2/xml_appendchild": {"matched":10,"lines":10,"traced":10,"error":null},
-  "avm2/xml_appendchild_swf_v21": {"matched":12,"lines":13,"traced":14,"error":null},
+  "avm2/xml_appendchild_swf_v21": {"matched":13,"lines":13,"traced":13,"error":null},
   "avm2/xml_as_attribute": {"matched":9,"lines":9,"traced":9,"error":null},
   "avm2/xml_attribute": {"matched":35,"lines":35,"traced":35,"error":null},
   "avm2/xml_attribute_name": {"matched":40,"lines":40,"traced":40,"error":null},
