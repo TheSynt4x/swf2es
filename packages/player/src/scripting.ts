@@ -253,11 +253,6 @@ export class Scripting {
     character: DisplayCharacter;
     library: Library;
   }[] = [];
-  /** @internal What gotos placed before version 10 as a frame script ran, made alive once it returns. */
-  readonly scriptPlaced: {
-    placed: { display: DisplayObject; character: DisplayCharacter }[];
-    library: Library;
-  }[] = [];
   /**
    * What a round of frame scripts visits after all lists, as none of them
    * may have it: the characters made for the states of a button being
@@ -405,7 +400,7 @@ export class Scripting {
    * delivers them, before the timers that fall between frames.
    */
   readonly afterExitFrame: (() => void)[] = [];
-  /** The clip whose frame script is running, while one is: a goto it asks for waits for it to return. */
+  /** The clip whose frame script is running, the innermost, while one is. */
   inFrameScript: MovieClip | null = null;
   /** The display objects listening for each frame event, in the order they first listened; a broadcast reaches these. */
   readonly broadcasts = new Map<string, BroadcastTargets>();
@@ -707,6 +702,10 @@ export class Scripting {
         apiVersion,
       },
     );
+    this.rt.runsBefore = (version) => this.code.runsBefore(version);
+    this.rt.anyBefore = (version) => this.code.anyBefore(version);
+    // At any version (`swf-version-10-in-30`).
+    this.rt.sealsArrays = true;
     this.mainDomain = this.rt.childDomain(this.rt.root);
     this.codegen.reset(this.rt.apiVersion);
   }

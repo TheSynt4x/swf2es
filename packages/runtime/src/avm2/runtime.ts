@@ -289,6 +289,23 @@ export class Runtime {
   readonly syncInit: SyncInit | null;
   /** See RuntimeOptions.swfVersion. */
   swfVersion: number;
+  /**
+   * Whether the code that calls is of a SWF before `version`, whose bugs
+   * avmplus keeps for it (BugCompatibility). A player of several SWFs has
+   * it ask the calling one's: from the stack, where some are before it and
+   * some not, so what is cheap to test is tested first.
+   */
+  runsBefore: (version: number) => boolean = (version) => this.swfVersion < version;
+  /** Whether any SWF's code is of one before `version`: cheap to ask, and false says runsBefore's is. */
+  anyBefore: (version: number) => boolean = (version) => this.swfVersion < version;
+  /** Whether the Vector.concat under way adds its vectors in reverse, as SWF 10's does (askConcatOrder). */
+  reversesConcat = false;
+  /**
+   * Whether a subclass of Array that is not dynamic has no elements.
+   * avmshell gives it some before SWF 13 (bugzilla 654807), which Flash
+   * Player and AIR do of no version.
+   */
+  sealsArrays: boolean;
   /** See RuntimeOptions.apiVersion. */
   readonly apiVersion: number;
   /** The versions of a name user code makes from a string (publicQname): the one list, made once. */
@@ -391,6 +408,7 @@ export class Runtime {
     this.workerInit = options.worker ?? null;
     this.syncInit = options.sync ?? null;
     this.swfVersion = options.swfVersion ?? 31;
+    this.sealsArrays = this.swfVersion >= 13;
     this.apiVersion = checkApiVersion(options.apiVersion ?? API_VERSION);
     this.userVersions = [this.apiVersion];
     this.toJSONName = publicQname("toJSON", this.userVersions);
@@ -779,6 +797,15 @@ export class Runtime {
     }
 
     return script.global;
+  }
+
+  /**
+   * avmplus' Toplevel::global, builtin's own global object, which Flash
+   * calls listeners and frame scripts of, whatever script made them: the
+   * `this` of one that is a plain function. null before builtin has run.
+   */
+  get toplevelGlobal(): AsObject | null {
+    return this.toplevel?.global ?? null;
   }
 
   /** Run a script's initializer, once. */
@@ -2117,7 +2144,8 @@ export class Runtime {
       if (o.$a !== undefined && o.$a !== SEALED_ELEMENTS) {
         const i = arrayIndex(name);
         if (i >= 0) {
-          return delete o.$a[i];
+          // A Vector has no holes: its elements stay, and it says they are gone.
+          return traits.refusesNames || delete o.$a[i];
         }
       }
 
@@ -2345,11 +2373,12 @@ export class Runtime {
 
     const own = this.traitsOf(o);
     const b = own.find(mn);
-    if (own.properties !== null && hookedBinding(b, mn, own.properties)) {
-      return own.properties.has(this, o, mn);
+    const hooked = own.properties !== null && hookedBinding(b, mn, own.properties);
+    if (hooked && own.properties?.has(this, o, mn)) {
+      return true;
     }
 
-    if (b !== 0) {
+    if (!hooked && b !== 0) {
       return true;
     }
 
@@ -2358,13 +2387,15 @@ export class Runtime {
       return false;
     }
 
-    const indexed = this.indexHas(o, name);
-    if (indexed !== undefined) {
-      return indexed;
-    }
+    if (!hooked) {
+      const indexed = this.indexHas(o, name);
+      if (indexed !== undefined) {
+        return indexed;
+      }
 
-    if (this.getOwn(o, name) !== NOT_FOUND) {
-      return true;
+      if (this.getOwn(o, name) !== NOT_FOUND) {
+        return true;
+      }
     }
 
     for (let p = this.protoOf(o); p; p = p.$p) {
@@ -3663,7 +3694,7 @@ export class Runtime {
 
     // XML's is its string, as XMLObject::toString gives it.
     const properties: PropertyHook | null | undefined = o.$traits?.properties;
-    if (properties) {
+    if (properties && properties.toString !== null) {
       return properties.toString(this, o);
     }
 
