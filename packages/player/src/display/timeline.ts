@@ -689,6 +689,7 @@ function viewsSwf(code: number): boolean {
     case tags.DefineSound:
     case tags.DefineBinaryData:
     case tags.DefineFont4:
+    case tags.DefineBits:
     case tags.DefineBitsJPEG2:
     case tags.DefineBitsJPEG3:
     case tags.DefineBitsJPEG4:

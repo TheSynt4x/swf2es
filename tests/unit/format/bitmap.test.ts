@@ -196,6 +196,25 @@ test("DefineBitsJPEG3's alpha is a JPEG's alone; JPEG4's is none", () => {
   assert.equal(gif.type === "image" && gif.format, "gif");
 });
 
+test("a JPEG keeps its tag's bytes alone, its file and its alpha made as they are asked for", () => {
+  const jpeg = [0xff, 0xd8, 0xff, 0xda, 0, 2, 9, 0xff, 0xd9];
+  const alphas = [zlib([1, 2, 3]), [1, 2, 3, 4, 5]];
+  const [good, corrupt] = bitmaps(
+    ...alphas.map((alpha, i) =>
+      w.tag(35, Uint8Array.from([...u16(i), ...u32(jpeg.length), ...jpeg, ...alpha]), true),
+    ),
+  );
+  assert.ok(good.type === "image" && corrupt.type === "image");
+  assert.deepEqual([...good.data], jpeg);
+  assert.notEqual(good.data, good.data);
+  assert.deepEqual(good.alpha, good.alpha);
+  assert.notEqual(good.alpha, good.alpha);
+
+  // Corrupt, the alpha throws, for who decodes it to take the bitmap for one Flash cannot read.
+  assert.deepEqual([...corrupt.data], jpeg);
+  assert.throws(() => corrupt.alpha);
+});
+
 test("DefineBitsJPEG3 PNG/GIF and DefineBitsJPEG4 ignore corrupt or missing alpha streams", () => {
   const jpeg = [0xff, 0xd8, 0xff, 0xda, 0, 2, 9, 0xff, 0xd9];
   const png = [0x89, 0x50, 0x4e, 0x47, 1, 2];

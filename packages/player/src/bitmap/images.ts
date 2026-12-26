@@ -4,6 +4,7 @@
 // serves otherwise, and where there is no browser's (node, Deno, Bun),
 // Wuffs' in @swf2es/native/image. A host that gives null decodes none,
 // and every image is then one Flash cannot read.
+import type { Bitmap } from "@swf2es/format";
 import {
   type BitmapCharacter,
   type BitmapPixels,
@@ -11,6 +12,8 @@ import {
   INVALID_PIXELS,
   type Library,
 } from "../display/timeline.js";
+
+type ImageDefinition = Extract<Bitmap, { type: "image" }>;
 
 /** A decoded image: straight (not premultiplied) RGBA, row by row. */
 export interface DecodedImage {
@@ -270,10 +273,7 @@ export async function decodeImages(
  * sharedBitmaps): decoded once for them all, and held as long as the
  * definition is. A host's own decoder decodes for itself.
  */
-const decoded = new WeakMap<
-  ImageDecode,
-  WeakMap<BitmapCharacter["definition"], Promise<BitmapPixels>>
->();
+const decoded = new WeakMap<ImageDecode, WeakMap<ImageDefinition, Promise<BitmapPixels>>>();
 
 async function decodeOne(character: BitmapCharacter, decode: ImageDecode | null): Promise<void> {
   const definition = character.definition;
@@ -292,10 +292,7 @@ async function decodeOne(character: BitmapCharacter, decode: ImageDecode | null)
   if (!pixels) {
     const cache = byDefinition;
     pixels = decode(definition.data, definition.format).then(
-      (image) =>
-        image && image.width > 0 && image.height > 0
-          ? pixelsOf(definition, image, decode === decodeImage)
-          : INVALID_PIXELS,
+      (image) => madeOf(definition, image, decode === decodeImage),
       // A decoder that failed is asked again by the next load, as before it was shared.
       (error) => {
         cache.delete(definition);
@@ -340,9 +337,45 @@ export async function decodeImageFile(
 
   return pixelsOf(
     { id: 0, type: "image", format, data, alpha: null, opaque: false },
+    null,
     image,
     decode === decodeImage,
   );
+}
+
+/** The pixels Flash makes of `image`, `definition`'s decoded; none for null or a corrupt alpha. */
+function madeOf(
+  definition: ImageDefinition,
+  image: DecodedImage | null,
+  owned: boolean,
+): BitmapPixels {
+  if (!image || image.width <= 0 || image.height <= 0) {
+    return INVALID_PIXELS;
+  }
+
+  const alpha = alphaOf(definition, image.width * image.height);
+  return alpha === undefined ? INVALID_PIXELS : pixelsOf(definition, alpha, image, owned);
+}
+
+/**
+ * DefineBitsJPEG3's alpha for a JPEG of `count` pixels: null for none, as
+ * one of the wrong size is, and undefined for a corrupt one, whose bitmap
+ * Flash cannot read.
+ */
+function alphaOf(definition: ImageDefinition, count: number): Uint8Array | null | undefined {
+  try {
+    const alpha = definition.alpha;
+    return alpha && alpha.length >= count ? alpha : null;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether a bitmap reports itself transparent: a JPEG by its tag, another image by its file. */
+function isTransparent(definition: ImageDefinition, alpha: Uint8Array | null): boolean {
+  return definition.format === "jpeg"
+    ? alpha !== null || definition.opaque
+    : hasAlpha(definition.data, definition.format);
 }
 
 /** Alpha capability comes from the file, even when every decoded pixel is opaque. */
@@ -403,13 +436,14 @@ function hasAlpha(data: Uint8Array, format: "png" | "gif"): boolean {
 }
 
 /**
- * The pixels Flash makes of a decoded image, as adl shows them. An image
- * the player's own decoder gave (`owned`), which nothing else holds, has
- * its buffer reused: each pixel's four bytes are read before its word is
- * written over them.
+ * The pixels Flash makes of a decoded image and its tag's alpha (alphaOf),
+ * as adl shows them. An image the player's own decoder gave (`owned`),
+ * which nothing else holds, has its buffer reused: each pixel's four bytes
+ * are read before its word is written over them.
  */
 function pixelsOf(
-  definition: Extract<BitmapCharacter["definition"], { type: "image" }>,
+  definition: ImageDefinition,
+  alpha: Uint8Array | null,
   image: DecodedImage,
   owned: boolean,
 ): BitmapPixels {
@@ -422,6 +456,7 @@ function pixelsOf(
     rgba.buffer.byteLength === count * 4 &&
     rgba.buffer instanceof ArrayBuffer;
   const pixels = whole ? new Uint32Array(rgba.buffer) : new Uint32Array(count);
+  const transparent = isTransparent(definition, alpha);
   if (definition.format !== "jpeg") {
     // Flash uses an 8-bit shift for partial alpha, and preserves opaque channels.
     for (let i = 0; i < count; i++) {
@@ -437,14 +472,13 @@ function pixelsOf(
             0;
     }
 
-    return { width, height, transparent: hasAlpha(definition.data, definition.format), pixels };
+    return { width, height, transparent, pixels };
   }
 
   // DefineBitsJPEG3's colours are taken as premultiplied by its alpha
   // already, not premultiplied again; a colour above its alpha reads back
   // as 255, as it does from a colour clamped to the alpha, which keeps the
-  // store a valid premultiplied one. Alpha of the wrong size is none.
-  const alpha = definition.alpha && definition.alpha.length >= count ? definition.alpha : null;
+  // store a valid premultiplied one.
   for (let i = 0; i < count; i++) {
     const p = i * 4;
     const a = alpha ? alpha[i] : 255;
@@ -456,5 +490,5 @@ function pixelsOf(
       0;
   }
 
-  return { width, height, transparent: alpha !== null || definition.opaque, pixels };
+  return { width, height, transparent, pixels };
 }

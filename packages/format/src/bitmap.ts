@@ -45,10 +45,17 @@ export type Bitmap =
       id: number;
       type: "image";
       format: "jpeg" | "png" | "gif";
-      /** The file, as a decoder takes it. */
-      data: Uint8Array;
-      /** DefineBitsJPEG3's alpha, a byte a pixel, for a JPEG; null for none. */
-      alpha: Uint8Array | null;
+      /**
+       * The file, as a decoder takes it: a JPEG's put in order each time it
+       * is asked for, so that the tag's bytes alone are kept.
+       */
+      readonly data: Uint8Array;
+      /**
+       * DefineBitsJPEG3's alpha, a byte a pixel, for a JPEG; null for none.
+       * Inflated each time it is asked for; throws where its zlib data is
+       * corrupt, which Flash takes for a bitmap it cannot read.
+       */
+      readonly alpha: Uint8Array | null;
       /** DefineBitsJPEG4: Flash shows it opaque though it reports it transparent. */
       opaque: boolean;
     }
@@ -79,30 +86,27 @@ export function readBitmap(bytes: Uint8Array, tag: Tag, tables: Uint8Array | nul
     return { id, type: "invalid" };
   }
 
-  try {
-    switch (tag.code) {
-      case DefineBitsLossless:
-      case DefineBitsLossless2:
-        return lossless(id, body, tag.code === DefineBitsLossless2);
-      case DefineBits:
-        return tables ? image(id, concat(tables, body.subarray(2)), null, false) : invalid(id);
-      case DefineBitsJPEG2:
-        return image(id, body.subarray(2), null, false);
-      default: {
-        const size = u32(body, 2);
-        const start = tag.code === DefineBitsJPEG4 ? 8 : 6;
-        if (start + size > body.length) {
-          return invalid(id);
-        }
-
-        const payload = body.subarray(start, start + size);
-        const jpeg4 = tag.code === DefineBitsJPEG4;
-        return image(id, payload, body.subarray(start + size), jpeg4);
+  switch (tag.code) {
+    case DefineBitsLossless:
+    case DefineBitsLossless2:
+      return lossless(id, body, tag.code === DefineBitsLossless2);
+    case DefineBits:
+      return tables
+        ? image(id, () => concatAll([tables, body.subarray(2)]), null, false)
+        : invalid(id);
+    case DefineBitsJPEG2:
+      return image(id, () => body.subarray(2), null, false);
+    default: {
+      const size = u32(body, 2);
+      const start = tag.code === DefineBitsJPEG4 ? 8 : 6;
+      if (start + size > body.length) {
+        return invalid(id);
       }
+
+      const payload = body.subarray(start, start + size);
+      const jpeg4 = tag.code === DefineBitsJPEG4;
+      return image(id, () => payload, body.subarray(start + size), jpeg4);
     }
-  } catch {
-    // Corrupt zlib data.
-    return invalid(id);
   }
 }
 
@@ -118,19 +122,14 @@ function u32(b: Uint8Array, at: number): number {
   return (b[at] | (b[at + 1] << 8) | (b[at + 2] << 16) | (b[at + 3] << 24)) >>> 0;
 }
 
-function concat(a: Uint8Array, b: Uint8Array): Uint8Array {
-  const out = new Uint8Array(a.length + b.length);
-  out.set(a);
-  out.set(b, a.length);
-  return out;
-}
-
+/** The image in `file`, which gives its tag's bytes, DefineBits' joined to its tables. */
 function image(
   id: number,
-  data: Uint8Array,
+  file: () => Uint8Array,
   alphaBytes: Uint8Array | null,
   jpeg4: boolean,
 ): Bitmap {
+  const data = file();
   if (data[0] === 0x89 && data[1] === 0x50 && data[2] === 0x4e && data[3] === 0x47) {
     // A PNG or GIF keeps its own alpha; the tag's is ignored.
     return { id, type: "image", format: "png", data, alpha: null, opaque: false };
@@ -140,8 +139,7 @@ function image(
     return { id, type: "image", format: "gif", data, alpha: null, opaque: false };
   }
 
-  const jpeg = cleanJpeg(data);
-  if (!jpeg) {
+  if (!jpegParts(data)) {
     return invalid(id);
   }
 
@@ -149,19 +147,24 @@ function image(
     id,
     type: "image",
     format: "jpeg",
-    data: jpeg,
-    alpha: !jpeg4 && alphaBytes ? zlibUncompress(alphaBytes) : null,
+    get data() {
+      return concatAll(jpegParts(file()) as Uint8Array[]);
+    },
+    get alpha() {
+      return !jpeg4 && alphaBytes ? zlibUncompress(alphaBytes) : null;
+    },
     opaque: jpeg4,
   };
 }
 
 /**
- * A JPEG as a decoder takes it: one SOI, then its segments, with the EOI
- * and SOI between tables and image that SWFs carry dropped. Old tools
- * wrote a stray FF D9 FF D8 at the start, and DefineBits' tables come as
- * a JPEG of their own; Flash reads both. Null if it is not a JPEG.
+ * A JPEG as a decoder takes it, in parts to join: one SOI, then its
+ * segments, with the EOI and SOI between tables and image that SWFs carry
+ * dropped. Old tools wrote a stray FF D9 FF D8 at the start, and
+ * DefineBits' tables come as a JPEG of their own; Flash reads both. Null
+ * if it is not a JPEG.
  */
-function cleanJpeg(data: Uint8Array): Uint8Array | null {
+function jpegParts(data: Uint8Array): Uint8Array[] | null {
   const out: Uint8Array[] = [Uint8Array.of(0xff, 0xd8)];
   let at = 0;
   while (at + 1 < data.length) {
@@ -181,7 +184,7 @@ function cleanJpeg(data: Uint8Array): Uint8Array | null {
       case 0xda:
         // The scan, and everything after it, as it is.
         out.push(data.subarray(at));
-        return concatAll(out);
+        return out;
     }
 
     if (at + 3 >= data.length) {

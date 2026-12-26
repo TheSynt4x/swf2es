@@ -619,6 +619,9 @@ keep it, as one lost context would keep every bitmap shown. A store a
 script wrote is its own and never let go of. An image is decoded once, as
 the SWF is linked (below), and kept: the browser decodes only
 asynchronously, and a script may read a bitmap's pixels at any time.
+Until then its tag's bytes alone are held: a JPEG is put in order, and
+`DefineBitsJPEG3`'s alpha inflated, as the decoder asks for them, and
+neither is kept.
 Format 3 holds a
 palette of RGB, or RGBA with the 2 tag, and rows of indices padded to 4
 bytes; format 4 15-bit RGB, each 5-bit channel v widened

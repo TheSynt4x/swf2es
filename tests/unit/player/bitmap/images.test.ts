@@ -84,6 +84,18 @@ test("an image no decoder can read is a bitmap of 0 by 0", async () => {
     assert.deepEqual([c.pixels?.width, c.pixels?.height, c.pixels?.transparent], [0, 0, false]);
   }
 
+  // Nor one whose JPEG decodes and whose alpha is corrupt.
+  const corrupt = library([
+    {
+      ...image(4, "jpeg"),
+      get alpha(): Uint8Array {
+        throw new Error("corrupt");
+      },
+    } as Bitmap,
+  ]);
+  await decodeImages(corrupt.library, async () => decoded);
+  assert.equal(corrupt.characters[0].pixels?.width, 0);
+
   const none = library([image(3, "gif")]);
   await decodeImages(none.library, null);
   assert.equal(none.characters[0].pixels?.width, 0);
