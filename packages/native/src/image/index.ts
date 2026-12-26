@@ -11,6 +11,7 @@ interface Exports {
   memory: WebAssembly.Memory;
   reset(): void;
   alloc(n: number): number;
+  imageSize(input: number, length: number, format: number, limit: number): number;
   decodeImage(input: number, length: number, format: number, limit: number): number;
   resultPointer(): number;
   resultWidth(): number;
@@ -56,6 +57,46 @@ export function decodeImage(
   format: "png" | "jpeg" | "gif",
   limit: number = MAX_IMAGE_PIXELS,
 ): NativeImage | null {
+  return call(data, format, limit, "decodeImage", (x) => {
+    const width = x.resultWidth();
+    const height = x.resultHeight();
+
+    return {
+      width,
+      height,
+      rgba: new Uint8Array(x.memory.buffer, x.resultPointer(), width * height * 4).slice(),
+    };
+  });
+}
+
+/**
+ * The size decodeImage would give an image, read from its headers without
+ * decoding a pixel; null where decodeImage refuses it for what it reads
+ * first (its format, its header, a PNG's CRCs, a baseline JPEG's tables,
+ * `limit`), or where the file does not go on to its end, a JPEG's EOI or a
+ * GIF's first frame's last block, which decoding alone tells apart. A file
+ * that is whole with wrong data in it has a size though decodeImage refuses
+ * it.
+ */
+export function imageSize(
+  data: Uint8Array,
+  format: "png" | "jpeg" | "gif",
+  limit: number = MAX_IMAGE_PIXELS,
+): { width: number; height: number } | null {
+  return call(data, format, limit, "imageSize", (x) => ({
+    width: x.resultWidth(),
+    height: x.resultHeight(),
+  }));
+}
+
+/** What `read` makes of the module after its `run` of the file; null where that refused it. */
+function call<T>(
+  data: Uint8Array,
+  format: "png" | "jpeg" | "gif",
+  limit: number,
+  run: "imageSize" | "decodeImage",
+  read: (x: Exports) => T,
+): T | null {
   try {
     return kept.call((x) => {
       x.reset();
@@ -66,18 +107,7 @@ export function decodeImage(
 
       new Uint8Array(x.memory.buffer, at, data.length).set(data);
       const pixels = Math.max(0, Math.min(Math.floor(limit), MAX_IMAGE_PIXELS));
-      if (x.decodeImage(at, data.length, FORMATS[format], pixels) !== 0) {
-        return null;
-      }
-
-      const width = x.resultWidth();
-      const height = x.resultHeight();
-
-      return {
-        width,
-        height,
-        rgba: new Uint8Array(x.memory.buffer, x.resultPointer(), width * height * 4).slice(),
-      };
+      return x[run](at, data.length, FORMATS[format], pixels) === 0 ? read(x) : null;
     });
   } catch {
     // A trap, which let the instance go, or a host that refused the module or its memory.

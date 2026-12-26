@@ -14,6 +14,7 @@
 //   - give the same for the same bytes twice, and the same again from a
 //     module of its own whose free memory is first filled with 0x00 and
 //     then with 0xa5, so that no pixel is what an earlier image left;
+//   - tell a size, where imageSize tells one, that is the image's;
 //   - leave the module working: a valid image decodes exactly right after.
 //
 // The seeds are tests/unit/native-image/'s PNG cases and its JPEG and GIF
@@ -24,7 +25,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { deflateSync, inflateSync } from "node:zlib";
 import { binary } from "../../packages/native/dist/image/binary.js";
-import { decodeImage, imageTraps } from "../../packages/native/dist/image/index.js";
+import { decodeImage, imageSize, imageTraps } from "../../packages/native/dist/image/index.js";
 import { crc32, pngCases, writePng } from "../unit/native-image/png.ts";
 
 const caseCount = Number(process.argv[2] ?? 2000);
@@ -223,7 +224,17 @@ function decodePoisoned(data: Uint8Array, format: Format, fill: number, end: num
   };
 }
 
+for (const { data, format } of seeds) {
+  const size = imageSize(data, format, LIMIT);
+  const image = decodeImage(data, format, LIMIT);
+  if (!size || size.width !== image?.width || size.height !== image.height) {
+    throw new Error(`a valid ${format}'s size is ${size && `${size.width}x${size.height}`}`);
+  }
+}
+
 let decoded = 0;
+/** Files whose size is told though their pixels do not decode, as nothing before them is wrong. */
+let sizedAlone = 0;
 const started = performance.now();
 for (let i = 0; i < caseCount; i++) {
   const picked = seeds[below(seeds.length)];
@@ -263,6 +274,15 @@ for (let i = 0; i < caseCount; i++) {
     throw new Error(`case ${i}: the pixels depend on what memory held before`);
   }
 
+  const size = imageSize(data, format, LIMIT);
+  if (size && image && (size.width !== image.width || size.height !== image.height)) {
+    throw new Error(
+      `case ${i}: ${size.width}x${size.height} told, ${image.width}x${image.height} decoded`,
+    );
+  } else if (size && !image) {
+    sizedAlone++;
+  }
+
   if (image) {
     decoded++;
     const { width, height, rgba } = image;
@@ -280,6 +300,7 @@ for (let i = 0; i < caseCount; i++) {
 }
 
 console.log(
-  `${caseCount} malformed images: ${decoded} decoded, ${caseCount - decoded} refused, no trap ` +
+  `${caseCount} malformed images: ${decoded} decoded, ${caseCount - decoded} refused, ` +
+    `${sizedAlone} of them only once their size was told, no trap ` +
     `(${Math.round(performance.now() - started)} ms)`,
 );

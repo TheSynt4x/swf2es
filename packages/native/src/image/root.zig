@@ -19,6 +19,7 @@ var result: usize = 0;
 var result_width: u32 = 0;
 var result_height: u32 = 0;
 
+extern fn swf2es_image_size(data: [*]const u8, size: usize, format: c_int, limit: u64, width: *u32, height: *u32) c_int;
 extern fn swf2es_image_decode(data: [*]const u8, size: usize, format: c_int, limit: u64, out: *[*]u8, width: *u32, height: *u32) c_int;
 
 /// Memory up to `end`, grown if need be.
@@ -78,6 +79,12 @@ export fn resultWidth() u32 {
 
 export fn resultHeight() u32 {
     return result_height;
+}
+
+/// The size decodeImage would give the image, at resultWidth() and
+/// resultHeight(), from its headers; an error where the file is not whole.
+export fn imageSize(input: usize, length: usize, format: c_int, limit: u32) i32 {
+    return swf2es_image_size(@ptrFromInt(input), length, format, limit, &result_width, &result_height);
 }
 
 /// Decode the image file of `length` bytes at `input`, a PNG (0), a JPEG

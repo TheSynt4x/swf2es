@@ -947,6 +947,15 @@ decoder takes the browser's where there is a canvas, and this only
 elsewhere (node, Deno, Bun), loading it on first use, so that no browser
 build carries it.
 
+`imageSize(data, format, limit?)` tells the size `decodeImage` would give
+a file without decoding it, some 5 ms for a PNG of 5 MB, whose CRCs it
+checks. It gives null for what `decodeImage` refuses before it decodes,
+a baseline JPEG's tables among it, and for a file that is not there to its
+end, a JPEG without its EOI or a GIF that stops within its first frame.
+Where it gives a size, `decodeImage` may still refuse a GIF or a
+progressive JPEG for the data in it, which has no checksum, but gives no
+other size.
+
 The decoders are Wuffs' (`vendor/wuffs`, swf2es/wuffs, a fork of
 google/wuffs-mirror-release-c, `release/c/wuffs-v0.4.c`), compiled
 unchanged at `-Os` with only the base, PNG, JPEG, GIF, zlib, deflate, LZW,
@@ -1010,5 +1019,6 @@ their scanlines changed and compressed again, so that they pass Adler-32
 and reach the filters) and the JPEG and GIF fixtures, and checks that
 nothing traps or throws, that the same bytes decode alike, also with the
 arena filled with 0x00 and then 0xa5 first, so that no pixel is left over
-from an earlier image, and that a valid image decodes right after; 40,000
+from an earlier image, that `imageSize` tells no other size than the
+decoded image's, and that a valid image decodes right after; 40,000
 cases find nothing.

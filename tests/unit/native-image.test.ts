@@ -2,13 +2,15 @@
 // colour type, depth and interlacing to the exact pixels png.ts wrote them
 // from, and the JPEG and GIF fixtures of native-image/ to the digests of
 // the pixels tests/player/native-images.ts found Chrome gives (YCCK aside,
-// within 1); then what it refuses, cleanly, and the module still decoding.
+// within 1); then what it refuses, cleanly, and the module still decoding;
+// and the sizes it tells without decoding, the decoded images'.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   decodeImage,
+  imageSize,
   imageTraps,
   MAX_IMAGE_PIXELS,
 } from "../../packages/native/dist/image/index.js";
@@ -207,5 +209,62 @@ test("a JPEG without a scan is refused, as Flash refuses it, not given the last 
 
   assert.equal(decodeImage(jpeg.subarray(0, sos), "jpeg"), null);
   assert.ok(decodeImage(jpeg, "jpeg"));
+  assert.equal(imageTraps(), 0);
+});
+
+test("an image's size is told as decoding gives it, and not where the file is cut short", () => {
+  const files: [string, Uint8Array, "png" | "jpeg" | "gif"][] = [
+    ...pngCases().map((c) => [c.name, writePng(c).png, "png"] as [string, Uint8Array, "png"]),
+    ...Object.keys(digests).map(
+      (name) =>
+        [name, fixture(name), name.endsWith(".gif") ? "gif" : "jpeg"] as [
+          string,
+          Uint8Array,
+          "jpeg" | "gif",
+        ],
+    ),
+  ];
+  for (const [name, data, format] of files) {
+    const image = decodeImage(data, format);
+    assert.ok(image, name);
+    const { width, height } = image;
+    assert.deepEqual(imageSize(data, format), { width, height }, name);
+    assert.deepEqual(imageSize(data, format, width * height), { width, height }, name);
+    assert.equal(imageSize(data, format, width * height - 1), null, `${name} past the limit`);
+
+    // Wherever it is cut, a size is told only where it still decodes, and where it is.
+    for (let end = 0; end < data.length; end++) {
+      const cut = data.subarray(0, end);
+      assert.deepEqual(
+        imageSize(cut, format),
+        decodeImage(cut, format) && { width, height },
+        `${name} cut at ${end}`,
+      );
+    }
+  }
+
+  // Nor of a JPEG with a Huffman table or a scan's header that no decoder takes.
+  for (const [marker, at] of [
+    [0xc4, 5],
+    [0xda, 5],
+  ]) {
+    const jpeg = fixture("baseline-420.jpg");
+    const segment = jpeg.findIndex((b, i) => b === 0xff && jpeg[i + 1] === marker);
+    jpeg.fill(0xff, segment + at, segment + at + 4);
+    assert.equal(imageSize(jpeg, "jpeg"), null, marker.toString(16));
+    assert.equal(decodeImage(jpeg, "jpeg"), null, marker.toString(16));
+  }
+
+  // Damage in a GIF's codes or a progressive JPEG's scans is found by decoding them alone.
+  for (const [name, format] of [
+    ["transparent.gif", "gif"],
+    ["progressive-420.jpg", "jpeg"],
+  ] as const) {
+    const damaged = fixture(name);
+    damaged[Math.floor(damaged.length / 2) + 8] ^= 0xff;
+    assert.deepEqual(imageSize(damaged, format), { width: 37, height: 23 }, name);
+    assert.equal(decodeImage(damaged, format), null, name);
+  }
+
   assert.equal(imageTraps(), 0);
 });
