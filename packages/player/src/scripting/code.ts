@@ -7,6 +7,7 @@ import { readDoAbc, type Swf, tags } from "@swf2es/format";
 import { prepareMp3 } from "@swf2es/native/mp3";
 import { avm2 } from "@swf2es/runtime";
 import { decodeImages } from "../bitmap/images.js";
+import { Container, type DisplayObject, MovieClip } from "../display/display.js";
 import type { Library } from "../display/timeline.js";
 import type { CachedModule, ModuleCache } from "../hosts.js";
 import { namesCapture } from "../media/capture-names.js";
@@ -1155,6 +1156,32 @@ export class Code {
   /** Whether any SWF loaded is. */
   anyBefore(version: number): boolean {
     return this.oldestSwf < version;
+  }
+
+  /**
+   * Whether `d` is of a SWF of a version before `version`, for what Flash
+   * Player 32 does by the object rather than by who asks: what a timeline
+   * placed or a symbol made is of its own SWF, anything else of the one
+   * whose code made it. The player notes no maker, as it would read the
+   * stack for every `new Sprite()`: such an object goes with the nearest
+   * one of a timeline above it. With none, it goes with the code running,
+   * which runsBefore tells: null where that would have to read the stack.
+   * All above are asked first, as a SWF of no code is not among those
+   * anyBefore knows.
+   */
+  objectBefore(d: DisplayObject, version: number): boolean | null {
+    for (let o: DisplayObject | null = d; o !== null; o = o.parent) {
+      let library = o === this.s.stage ? this.s.library : null;
+      if (o instanceof Container && !(o instanceof MovieClip && o.plain)) {
+        library ??= o.library;
+      }
+
+      if (library !== null) {
+        return (library.version ?? 0) < version;
+      }
+    }
+
+    return this.allBefore(version) ? true : this.anyBefore(version) ? null : false;
   }
 
   private sawVersion(library: Library): void {

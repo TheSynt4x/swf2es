@@ -4,6 +4,7 @@
 import { type ColorTransform, IDENTITY, type Matrix, readFilters } from "@swf2es/format";
 import type { avm1, avm2 } from "@swf2es/runtime";
 import type { ShaderUse } from "../bitmap/pixel-bender.js";
+import type { StageBox } from "./box-hits.js";
 import type { ButtonObject } from "./buttonobject.js";
 import type { Container } from "./container.js";
 import type { Drawing } from "./drawing.js";
@@ -662,6 +663,8 @@ export class DisplayObject {
    * scene list a view last wrote, which only that view reads; null for none.
    */
   span: object | null = null;
+  /** Its box on the stage as a script's hit tests by bounds last had it (box-hits.ts); null until one asks. */
+  stageBox: StageBox | null = null;
   /** Last change other than visibility, which BitmapData.draw ignores on its source. */
   changedForDrawAt = 0;
   /** Last change other than a pure translation, for a filtered object's mask (FilterLayers). */
