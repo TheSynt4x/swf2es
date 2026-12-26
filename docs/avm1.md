@@ -1493,7 +1493,10 @@ yellow rectangle around the object, as AS3's (docs/architecture/input.md),
 all measured in Flash Player 32's projector at SWF 5, 6 and 8. While it is not inactive the focused
 object hears `onKeyDown` and `onKeyUp` (from SWF 6), after its keyDown
 clip actions; while it shows, Enter and Space that no keyPress took
-press and release it, if enabled.
+press and release it, if enabled. The
+key's own handlers run before the press, and the press's before the release,
+so each may give the object the handler that comes next, disable it or move
+the focus: one disabled, or that lost the focus, hears no more.
 
 Tab, and Shift+Tab, that no keyPress took moves the focus through the
 tab order, after what the key queued runs, round past the end. The order

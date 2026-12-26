@@ -377,3 +377,68 @@ test("a frame dispatches nothing to clips without handlers, however many", async
   assert.deepEqual(sent, ["c7", "c7"]);
   assert.deepEqual(take(p), ["frame", "frame"]);
 });
+
+test("Enter and Space call what the key's handlers and the press gave the object, and only while it has the focus", async () => {
+  const cases: [name: string, setup: string, version: number, expected: string[]][] = [
+    [
+      "the press gives the release",
+      `a.onPress = function () { trace("a press"); this.onRelease = said("release"); };`,
+      8,
+      ["a press", "a release"],
+    ],
+    [
+      "a Key listener gives the press",
+      `a.onRelease = said("release"); var l = {};
+      l.onKeyDown = function () { _root.a.onPress = said("press"); }; Key.addListener(l);`,
+      8,
+      ["a press", "a release"],
+    ],
+    [
+      "the clip's own onKeyDown gives the press",
+      `a.onRelease = said("release"); a.onKeyDown = function () { this.onPress = said("press"); };`,
+      6,
+      ["a press", "a release"],
+    ],
+    [
+      "a Key listener moves the focus",
+      `a.onPress = said("press"); b.onPress = said("press"); b.onRelease = said("release");
+      var l = {}; l.onKeyDown = function () { Selection.setFocus(_root.b); }; Key.addListener(l);`,
+      8,
+      ["b press", "b release"],
+    ],
+    [
+      "a Key listener disables the clip",
+      `a.onPress = said("press"); var l = {};
+      l.onKeyDown = function () { _root.a.enabled = false; }; Key.addListener(l);`,
+      8,
+      [],
+    ],
+    [
+      "the press disables the clip",
+      `a.onPress = function () { trace("a press"); this.enabled = false; };
+      a.onRelease = said("release");`,
+      8,
+      ["a press"],
+    ],
+  ];
+  for (const [name, setup, version, expected] of cases) {
+    for (const [keyCode, charCode] of [
+      [13, 13],
+      [32, 32],
+    ]) {
+      const p = await play(
+        `${SOURCE} var a = attachMovie("square", "a", 1); var b = attachMovie("square", "b", 2);
+        b._x = 40; ${setup}`,
+        {},
+        version,
+        PLACED,
+      );
+      p.player.tick();
+      p.avm1.focusTracker.focus(child(p, "a"));
+      p.avm1.focusTracker.highlight = "visible";
+      take(p);
+      p.player.keyboard?.handle("down", { keyCode, charCode });
+      assert.deepEqual(take(p), expected, `${name}, key ${keyCode}`);
+    }
+  }
+});
