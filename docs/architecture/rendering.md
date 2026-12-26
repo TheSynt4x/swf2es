@@ -515,8 +515,23 @@ that what a script puts on the stage itself has the stage for its
 `root` and takes the pointer's hits, as a window over the whole movie
 does in Flash (the `stage-hits` case). The stage's own shape test still
 hits nothing, as adl's does, though its bounds test hits its children.
-`hitTestObject` asks whether two objects' bounds in the stage's space
-overlap. The corpus's `displayobject_getrect`, `_hittestpoint`,
+The test by bounds is of the box around the object's own bounds on the
+stage, upright whatever turns the object, its edges in it, the point taken
+there by the main root. `hitTestObject` asks whether two objects' such
+boxes touch. From SWF 11 on, Flash takes the box from its renderer's
+matrices, and so in whole pixels: the place of the object's parent on the
+stage is rounded to a quarter of a pixel, then its own in that, then the
+corners, and each edge is cut to a pixel toward 0 (`toStageQuarters`,
+`hitsBox`; measured to the twip in Flash Player 32's projector for AS3 and
+AVM1 alike, on random chains of moved, scaled and turned parents). So a box
+from 100.85 to 110.15 hits from 100 to 110, and one from 100.9 from 101.
+It goes by the version of the SWF the object is of, not of the one asking:
+in AVM1 the SWF whose clip it is in; in AS3 the one whose timeline or
+symbol made it, or whose code did, which the player takes from the nearest
+object of a timeline above it (`Code.objectBefore`), so that a sprite one
+SWF's code puts in another's clip counts as the other's. On a stage shown
+larger, Flash rounds to the screen's pixels; the player rounds to the
+stage's. The corpus's `displayobject_getrect`, `_hittestpoint`,
 `_hittestpoint_root` and `_hittestobject` are the reference, with the
 `draws` case.
 

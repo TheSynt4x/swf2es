@@ -1196,8 +1196,11 @@ the corpus, where it is not what Ruffle does:
   defines is of the clip that is gone too. In a movie an AS3 Loader
   holds, whose level 0 is the AS3 movie's, the AVM1 root is taken for
   it.
-- `hitTest(x, y)` is in the root's space against the clip's bounds on the
-  stage, `hitTest(x, y, true)` against a sample of what it draws, as AS3's
+- `hitTest(x, y)` is in the root's space against the box around the clip
+  on the stage, and `hitTest(clip)` against the other's, to the twip up to
+  SWF 10 and in whole pixels for a clip of a SWF from 11 on
+  ([rendering](architecture/rendering.md#bounds-and-hit-tests)),
+  `hitTest(x, y, true)` against a sample of what it draws, as AS3's
   `hitTestPoint`, by the picture last drawn
   ([rendering](architecture/rendering.md#the-picture-a-script-tests)),
   `localToGlobal` and `globalToLocal` work in twips, rounding as

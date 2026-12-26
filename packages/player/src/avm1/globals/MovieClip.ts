@@ -12,10 +12,10 @@ import { avm1 } from "@swf2es/runtime";
 import type { BitmapStore } from "../../bitmap/bitmap.js";
 import {
   cutToTwips,
+  hitsBox,
   hitsObject,
   hitsPoint,
   reportedBounds,
-  shownBounds,
   toStage,
 } from "../../display/bounds.js";
 import {
@@ -29,14 +29,7 @@ import {
   TextObject,
   TRANSFORM,
 } from "../../display/display.js";
-import {
-  apply,
-  contains,
-  halfEven,
-  invert,
-  type Rect,
-  transformRect,
-} from "../../display/geometry.js";
+import { apply, halfEven, invert, type Rect } from "../../display/geometry.js";
 import { qualitySet } from "../../display/picture.js";
 import { cached } from "../../display/shapeobject.js";
 import {
@@ -1151,35 +1144,38 @@ export function movieClipClass(movie: Movie): {
 
     return undefined;
   });
+  // By the SWF whose clip it is, whichever SWF's code asks (Flash Player 32).
+  const wholeEdges = (d: DisplayObject) => movie.swfOf(d).version >= 11;
   method("hitTest", 0, (clip, args, version) => {
     if (args.length > 1) {
       const x = avm1.toNumber(args[0], version);
       const y = avm1.toNumber(args[1], version);
       const shape = args.length > 2 && avm1.toBoolean(args[2], version);
-      if (Number.isFinite(x) && Number.isFinite(y)) {
-        // In the root's space, which may have moved; without the shape, in the
-        // box around the clip on the stage (Ruffle's hit_test_bounds).
-        const stage = movie.root.parent;
-        const [sx, sy] = apply(toStage(movie.root, stage), cutToTwips(x), cutToTwips(y));
-        if (shape) {
-          // Under a main movie before SWF 8 a half goes to the pixel after it, whatever the clip's
-          // own SWF; from SWF 8 on to the even one, which hitsPoint does (Flash Player 32).
-          const old = movie.version < 8;
-          const px = old ? Math.round(sx) : sx;
-          const py = old ? Math.round(sy) : sy;
-          return hitsPoint(clip, px, py, true, stage, movie.quality);
-        }
-
-        const r = shownBounds(clip);
-        return r !== null && contains(transformRect(r, toStage(clip, stage)), sx, sy);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) {
+        return false;
       }
 
-      return false;
+      // In the root's space, which may have moved.
+      const stage = movie.root.parent;
+      if (!shape) {
+        return hitsBox(clip, x, y, movie.root, stage, wholeEdges(clip));
+      }
+
+      // Under a main movie before SWF 8 a half goes to the pixel after it, whatever the clip's
+      // own SWF; from SWF 8 on to the even one, which hitsPoint does (Flash Player 32).
+      const [sx, sy] = apply(toStage(movie.root, stage), cutToTwips(x), cutToTwips(y));
+      const old = movie.version < 8;
+      const px = old ? Math.round(sx) : sx;
+      const py = old ? Math.round(sy) : sy;
+      return hitsPoint(clip, px, py, true, stage, movie.quality);
     }
 
     if (args.length === 1) {
       const other = targetOf(movie, clip, args[0], version);
-      return other !== null && hitsObject(clip, other, movie.root.parent);
+      return (
+        other !== null &&
+        hitsObject(clip, other, movie.root.parent, wholeEdges(clip), wholeEdges(other))
+      );
     }
 
     return false;
