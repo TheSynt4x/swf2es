@@ -560,10 +560,13 @@ presses within half a second and two pixels make a double). A click
 gives focus to any text field and to whatever Tab may focus, and a click
 on anything else takes focus from what Tab may focus, after a cancelable
 `mouseFocusChange` on what had it. Tab may focus input fields, buttons
-and sprites in `buttonMode` unless `tabEnabled` says otherwise, not a
-timeline on the stage itself, and nothing inside a container whose
-`tabChildren` is false; it moves by `tabIndex` where any has one, else
-by where each starts on the stage, after a cancelable `keyFocusChange`.
+and sprites in `buttonMode` unless `tabEnabled` says otherwise, not the
+root, and nothing inside a container whose `tabChildren` is false; it
+moves by `tabIndex` where any has one, else by where each starts on the
+stage, one of those with nothing in them last, after a cancelable
+`keyFocusChange`. Not done: the arrow keys, which move the focus in Flash
+once Tab showed it, and Tab after a script set the focus to null, which
+goes on there from where Tab last was, not from the first.
 `stage.focus` set by a script moves focus too, and every move is a
 `focusOut` and a `focusIn`, each naming the other. An object taken off
 the list or hidden loses focus. A focused field draws its caret,
