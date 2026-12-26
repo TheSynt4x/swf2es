@@ -1527,7 +1527,13 @@ has it still in its `onKillFocus`, by `getFocus` too, a field without its
 selection. A move made there is made whole, that `onKillFocus` again
 included, and then the first goes on, from what had the focus to where it
 was going: to nothing where the handler took the focus away last
-(`setFocus(null)`) or removed what it was going to. A focused object
+(`setFocus(null)`) or removed what it was going to. Where it went to a
+text field, by `setFocus` or Tab, the focus then goes on to what a handler
+asked for last, if that is another object, and all hear of that move too:
+so a field that takes the focus back in its `onKillFocus` has it in the
+end, the usual check of a form, and of two fields that both do, the one
+that had it, with no third round. Where it went to a clip, a button or
+nothing, or by a press, it stays there. A focused object
 removed, or hidden by its own `_visible`, loses the focus, and so does one
 hidden while the focus is on its way to it (all as Flash Player 32).
 `setSelection` takes two arguments and does nothing with any other number

@@ -12,7 +12,7 @@ export interface FocusState {
   /** What has the focus: in a movie an AS3 host loaded, the host's one focus, which may be the host's or another movie's. */
   readonly current: DisplayObject | null;
   /** Focus `d`, or none, telling those it concerns at once. */
-  focus(d: DisplayObject | null): void;
+  askFocus(d: DisplayObject): void;
   /** No focus: in a movie an AS3 host loaded, none anywhere. */
   clearFocus(): void;
   /** Whether a script may focus `d`. */
@@ -54,7 +54,7 @@ export function selectionObject(
         return false;
       }
 
-      focus.focus(d);
+      focus.askFocus(d);
       return true;
     }),
     FIXED,

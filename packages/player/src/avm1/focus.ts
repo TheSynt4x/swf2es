@@ -139,6 +139,8 @@ export class FocusTracker implements TabHost {
   private going: DisplayObject | null | undefined = undefined;
   /** Whether the last a script did with the focus was to take it away, setFocus(null). */
   private cleared = false;
+  /** What a script last asked the focus for, null once it took it away. */
+  private asked: DisplayObject | null = null;
 
   constructor(private readonly movie: Avm1) {}
 
@@ -192,17 +194,42 @@ export class FocusTracker implements TabHost {
     }
 
     this.assign(next);
-    const oldFace = old === null || this.movie.removed(old) ? null : give(old);
+    // Null once a handler has removed it.
+    const oldFace = () => (old === null || this.movie.removed(old) ? null : give(old));
     if (next !== null) {
-      this.given(next, oldFace);
+      this.given(next, oldFace());
     }
 
-    this.moved(oldFace, next && give(next));
+    this.moved(oldFace(), next && give(next));
     this.selectFocused(byPointer);
+  }
+
+  /**
+   * Selection.setFocus(d), or Tab's move to it. Once a field has the focus
+   * and all have heard of it, the focus goes on to what a handler asked for
+   * last meanwhile, telling all again: so a field that takes it back in its
+   * onKillFocus keeps it, and of two that both do, the one that had it. Not
+   * where the focus went to a clip or a button, nor after a press, which
+   * keeps it where it was made (Flash Player 32).
+   */
+  ask(d: DisplayObject): void {
+    this.asked = d;
+    this.focus(d);
+    const { asked } = this;
+    if (
+      this.movie.focusHost === null &&
+      d instanceof TextObject &&
+      asked !== null &&
+      asked !== d &&
+      !this.movie.removed(asked)
+    ) {
+      this.focus(asked);
+    }
   }
 
   /** Selection.setFocus(null). */
   clear(): void {
+    this.asked = null;
     this.focus(null);
     this.cleared = true;
   }
@@ -404,7 +431,7 @@ export class FocusTracker implements TabHost {
     const at = this.focusedObject === null ? -1 : order.indexOf(this.focusedObject);
     const step = reverse ? order.length - 1 : 1;
     const next = at < 0 ? (reverse ? order.length - 1 : 0) : (at + step) % order.length;
-    this.focus(order[next]);
+    this.ask(order[next]);
     return true;
   }
 

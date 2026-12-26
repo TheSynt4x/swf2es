@@ -1,6 +1,6 @@
 // AVM1's Selection: what getFocus gives as the focus moves, moves made from
-// an onKillFocus, and setSelection's arguments, as Flash Player 32's
-// projector traced each, alike at SWF 6 and 8.
+// an onKillFocus, by Tab and by a press too, and setSelection's arguments, as
+// Flash Player 32's projector traced each, alike at SWF 6 and 8.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { play, take } from "../network.ts";
@@ -31,7 +31,121 @@ move = function(to, f) {
 };
 `;
 
+/** Three fields side by side and a clip after them; every onKillFocus runs `act`, the first `times` times. */
+const FIELDS = `
+said = "";
+say = function(s) { said += (said == "" ? "" : " ") + s; };
+hear = function(d, n) {
+  d.onSetFocus = function(o) { say("S" + n + ":" + o + "@" + Selection.getFocus()); };
+  d.onKillFocus = function(o) {
+    say("K" + n + ":" + o + "@" + Selection.getFocus());
+    if (_root.times > 0) { _root.times = _root.times - 1; act(this); }
+  };
+};
+field = function(n, d, x) {
+  _root.createTextField(n, d, x, 10, 60, 20);
+  _root[n].type = "input";
+  _root[n].text = n;
+  hear(_root[n], n);
+};
+field("f1", 1, 10); field("f2", 2, 80); field("f3", 3, 150);
+createEmptyMovieClip("c", 4);
+c._x = 220;
+c._y = 10;
+c.beginFill(0);
+c.lineTo(60, 0);
+c.lineTo(60, 20);
+c.lineTo(0, 20);
+c.endFill();
+c.focusEnabled = true;
+c.tabEnabled = true;
+hear(c, "c");
+listener = new Object();
+listener.onSetFocus = function(o, n) { say("L" + o + ">" + n + "@" + Selection.getFocus()); };
+Selection.addListener(listener);
+times = 0;
+act = null;
+`;
+
 for (const version of [6, 8]) {
+  /** What is heard as the focus goes from `from`, by a script, Tab or a press, each onKillFocus asking `ask` of it; and where it ends. */
+  const asked = async (
+    from: string,
+    how: "tab" | "press" | "f2" | "c" | "null",
+    ask: string,
+    times = 1,
+  ) => {
+    const to = how === "tab" || how === "press" ? "" : `Selection.setFocus(${how});`;
+    const p = await play(
+      `${FIELDS}Selection.setFocus(${from});
+act = function(self) { ${ask} };
+times = ${times};
+said = "";
+${to}
+onKeyUp = function() { trace(said + " | " + Selection.getFocus()); };
+Key.addListener(this);`,
+      {},
+      version,
+    );
+    if (how === "tab") {
+      p.player.keyboard?.handle("down", { keyCode: 9, charCode: 9 });
+    }
+
+    if (how === "press") {
+      p.player.pointer?.handle("down", { x: 110, y: 20 });
+      p.player.pointer?.handle("up", { x: 110, y: 20 });
+    }
+
+    p.player.keyboard?.handle("up", { keyCode: 65, charCode: 97 });
+    return take(p).join().replaceAll("_level0.", "");
+  };
+  const first = "Kf1:f2@f1 Sf2:f1@f2 Lf1>f2@f2";
+  const back = `${first} Kf2:f1@f2 Sf1:f2@f1 Lf2>f1@f1 | f1`;
+  const keep = "Selection.setFocus(self);";
+
+  test(`SWF ${version}: a field that asks for the focus back as it loses it to a field gets it back`, async () => {
+    assert.equal(await asked("f1", "f2", keep), back);
+    // Both fields hold on to it: the first keeps it, and there it ends.
+    assert.equal(await asked("f1", "f2", keep, 9), back);
+    assert.equal(await asked("f1", "tab", keep, 9), back);
+    assert.equal(
+      await asked("c", "f2", keep),
+      "Kc:f2@c Sf2:c@f2 Lc>f2@f2 Kf2:c@f2 Sc:f2@c Lf2>c@c | c",
+    );
+    // To a clip, or to nothing, it goes.
+    assert.equal(await asked("f1", "c", keep), "Kf1:c@f1 Sc:f1@c Lf1>c@c | c");
+    assert.equal(await asked("f3", "tab", keep), "Kf3:c@f3 Sc:f3@c Lf3>c@c | c");
+    assert.equal(await asked("f1", "null", keep), "Kf1:null@f1 Lf1>null@null | null");
+  });
+
+  test(`SWF ${version}: a press leaves the focus on the field it was made on, whatever asks for it`, async () => {
+    assert.equal(await asked("f1", "press", keep), `${first} | f2`);
+    assert.equal(
+      await asked("f1", "press", "Selection.setFocus(f3);"),
+      `Kf1:f2@f1 Kf1:f3@f1 Sf3:f1@f3 Lf1>f3@f3 Sf2:f1@f2 Lf1>f2@f2 | f2`,
+    );
+  });
+
+  test(`SWF ${version}: what an onKillFocus asks for last gets the focus after the field under way`, async () => {
+    const other =
+      "Kf1:f2@f1 Kf1:f3@f1 Sf3:f1@f3 Lf1>f3@f3 Sf2:f1@f2 Lf1>f2@f2 Kf2:f3@f2 Sf3:f2@f3 Lf2>f3@f3 | f3";
+    assert.equal(await asked("f1", "f2", "Selection.setFocus(f3);"), other);
+    assert.equal(await asked("f1", "tab", "Selection.setFocus(f3);"), other);
+    assert.equal(
+      await asked("f1", "tab", "Selection.setFocus(c);"),
+      "Kf1:f2@f1 Kf1:c@f1 Sc:f1@c Lf1>c@c Sf2:f1@f2 Lf1>f2@f2 Kf2:c@f2 Sc:f2@c Lf2>c@c | c",
+    );
+    assert.equal(
+      await asked("f1", "f2", "Selection.setFocus(null); Selection.setFocus(self);"),
+      "Kf1:f2@f1 Kf1:null@f1 Lf1>null@null Sf1:null@f1 Lnull>f1@f1 " +
+        "Sf2:f1@f2 Lf1>f2@f2 Kf2:f1@f2 Sf1:f2@f1 Lf2>f1@f1 | f1",
+    );
+    assert.equal(
+      await asked("f1", "f2", "Selection.setFocus(self); Selection.setFocus(null);"),
+      "Kf1:f2@f1 Kf1:null@f1 Lf1>null@null Lf1>null@null | null",
+    );
+  });
+
   const moved = async (to: string, act = "null") => {
     const played = await play(`${FOCUS}move(${to}, ${act});`, {}, version);
     const lines = take(played).map((line) => line.replaceAll("_level0.", ""));

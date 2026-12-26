@@ -2446,6 +2446,11 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     this.focusTracker.focus(d, byPointer);
   }
 
+  /** Selection.setFocus(d) (focus.ts). */
+  askFocus(d: DisplayObject): void {
+    this.focusTracker.ask(d);
+  }
+
   /** Whether a script may focus `d` (focus.ts). */
   focusable(d: DisplayObject): boolean {
     return this.focusTracker.focusable(d);
