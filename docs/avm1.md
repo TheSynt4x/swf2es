@@ -2314,7 +2314,14 @@ Loader.
 and AVM2 within a player. Names are case-insensitive; a leading
 underscore opts out of the domain prefix. `send` copies its arguments
 into AMF0, keeping references and cycles, and queues the delivery;
-arguments over 40 KiB give false. Under an AS3 host, AS3's and its
+arguments over 40 KiB give false. An array goes by what for..in lists of
+it and its length, as Flash writes every one (a full one is written as a
+strict array here, which reads back the same), so its holes, hidden
+elements and functions are missing on the other side, which `NetConnection`
+writes undefined, and one filled out of order keeps its order; a property
+with a getter goes as the value it was put over, the getter never called
+(Flash Player 32). An AS3 `new Array(5)` arrives at an AVM1 movie without
+its length, which AMF3 does not carry. Under an AS3 host, AS3's and its
 movies' deliveries share one queue, which delivers up to 16 a frame, so
 that a message a handler sends arrives in the same frame unless a chain
 keeps sending (`Loads.deferLocal`): Flash delivers as it polls, in real
