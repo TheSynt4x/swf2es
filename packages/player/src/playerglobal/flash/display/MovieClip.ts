@@ -83,6 +83,12 @@ export function movieClipNatives(s: Scripting): avm2.Natives {
     );
   };
   /**
+   * A goto's frame number counted from 0 as Flash does, in 32 bits: the
+   * least an int holds, and what is less, goes round to the last frame.
+   */
+  const frameIndex = (n: number): number =>
+    (Math.max(-0x80000000, Math.min(n, 0x7fffffff)) - 1) | 0;
+  /**
    * The frame a goto names, on the whole timeline: a whole number, or a
    * string of one's digits, a sign and spaces around them allowed, counts
    * from the scene's first frame, the named scene's or the clip's own, and
@@ -108,12 +114,12 @@ export function movieClipNatives(s: Scripting): avm2.Natives {
 
     const first = sceneFrames(clip, i)[0];
     if (typeof given === "number" && Number.isInteger(given) && Math.abs(given) < 1e21) {
-      return first + given - 1;
+      return first + frameIndex(given);
     }
 
     const frame = s.rt.toString(given ?? null);
     if (/^\s*[+-]?\d+\s*$/.test(frame)) {
-      return first + Number(frame) - 1;
+      return first + frameIndex(Number(frame));
     }
 
     const label = gotoLabelInScene(clip, i, frame);
