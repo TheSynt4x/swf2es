@@ -346,7 +346,10 @@ an `onEnterFrame` (`handled`), and of 5,000 looked at again because a
 handler was given in the frame before (`given`); and a script's 200,000
 rounds of property sets, each of which may give one: of plain names
 (`plain`), others beginning with "on" (`on`), handlers' (`handler`), a
-clip's variables (`variable`), and new objects' (`added`).
+clip's variables (`variable`), and new objects' (`added`). `paths`,
+`pathsMade` and `pathsFew` ask each of 1,000 or 100 siblings, their names
+all their own, for a hit, its place on the stage and its bounds, natives
+that find a clip by its path, while nothing comes or goes or as clips do.
 
 Against Flash, AVM1 is timed by `players.ts`: see "AVM1 against Flash"
 below.
