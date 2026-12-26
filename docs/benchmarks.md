@@ -338,6 +338,16 @@ checkouts interleaved: the pointer moved over a thousand clips, each
 asked whether it takes the pointer as a button (`onPress` and the rest),
 and a script reading members a clip does not have, then a child by name.
 
+`node tests/bench/avm1-handlers.ts [<checkout A> <checkout B>] [runs, 5]
+[scene...]` times what event handlers cost (docs/avm1.md, "Remembered
+handlers"), two built checkouts interleaved: a frame of 5,000 clips
+without any (`bare`, and `classed` of a registered class), of 2,000 with
+an `onEnterFrame` (`handled`), and of 5,000 looked at again because a
+handler was given in the frame before (`given`); and a script's 200,000
+rounds of property sets, each of which may give one: of plain names
+(`plain`), others beginning with "on" (`on`), handlers' (`handler`), a
+clip's variables (`variable`), and new objects' (`added`).
+
 Against Flash, AVM1 is timed by `players.ts`: see "AVM1 against Flash"
 below.
 

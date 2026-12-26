@@ -363,6 +363,7 @@ function setNative(realm: Realm, args: Value[], version: number, accessor: boole
       p.get = getter;
       p.set = setter instanceof Avm1Function ? setter : null;
       p.flags |= flags;
+      object.wasSet(p, name);
     }
   }
 

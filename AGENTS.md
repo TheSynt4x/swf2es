@@ -432,6 +432,9 @@ node tests/bench/enumeration/run.ts [<dir A> <dir B>] [runs]   # for-in and for 
 node tests/bench/avm1-names.ts [<checkout A> <checkout B>] [runs]   # AVM1 names on clips of many
                               # children: the pointer moved over a thousand clips, each asked for
                               # onPress and the rest, and a script's member reads, two checkouts
+node tests/bench/avm1-handlers.ts [<checkout A> <checkout B>] [runs] [scene...]   # frames of
+                              # thousands of AVM1 clips without event handlers, with one each, or
+                              # looked at again every frame, and scripts' property sets, two checkouts
 node --expose-gc tests/bench/codegen-session.ts [--loads N] [--checkout DIR] [--cache] [--grows]
                               [--testing [--report]]
                               # codegen's memory over a long session played by the player in node:

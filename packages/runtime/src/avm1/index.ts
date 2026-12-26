@@ -9,6 +9,7 @@ export {
 } from "./globals/broadcaster.js";
 export { DateCell } from "./globals/date.js";
 export { decodeLenient, escapeAvm1, parseIntAvm1, unescapeAvm1 } from "./globals/global.js";
+export { HandlerNews, handlerBit, hear } from "./handlers.js";
 export {
   ABSENT,
   type DisplayNative,
@@ -30,10 +31,10 @@ export {
   fold,
   foundDepth,
   get,
+  handlersOf,
   has,
   invoke,
   keys,
-  markNames,
   type Native,
   nativeObjects,
   Property,

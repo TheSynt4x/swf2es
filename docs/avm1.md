@@ -1214,22 +1214,78 @@ A place's clip actions are registered on its clip by event: `load`,
 the button-like `press`, `release`, `releaseOutside`, `rollOver`,
 `rollOut`, `dragOver`, `dragOut`. From SWF 5 each runs its block with the
 clip as target and `this`, and from SWF 6 the methods of the same names
-(`onLoad`, `onPress`...), looked up as the queue reaches them, without
-`__resolve`, run after it; `initialize`, `keyPress` and `data` have
-none, and `construct` has `onConstruct`. A clip with clip actions gets
+(`onLoad`, `onPress`...), without `__resolve`, run after it; `initialize`
+and `keyPress` have none, `construct` has `onConstruct`, and `onData`
+follows the variables a clip loads. A clip with clip actions gets
 its `load` as it enters its first frame, before its tags run, and every
 clip its `enterFrame` each frame after, before it
 plays, whether it plays or not, and while it is empty of frames too,
-unloaded or its load failed (the `avm1-emptied-frames-swf*` cases). An
-`onEnterFrame` comes only where there is one, the clip's or a
-prototype's, as the frame's events are queued: one that a timer or a
-script of that frame sets first runs in the next, while one put in
-another's place runs at once (Flash Player 32 at SWF 6, 8 and 15). Two
-cases differ in Flash and are known gaps: once a clip of a registered class
-has had its own `onEnterFrame` deleted, the class prototype's does not come
-back, as it does here; and after `MovieClip.prototype` has had one that was
-deleted, a getter for it on a clip runs in the frame that adds it, where
-here it runs from the next.
+unloaded or its load failed (the `avm1-emptied-frames-swf*` cases).
+
+A method is called only where its clip has one as the event comes, by
+what it is remembered to have (below); the function is looked up as the
+queue reaches it. One that a timer, a script or an earlier clip gives the
+clip meanwhile first runs at the next event; one put in another's place
+runs at once, and so does a prototype's where the clip's own is deleted. The `onLoad` of the root, of a loaded movie and of a clip
+with clip actions is only looked up as it runs, up to SWF 6 in any case.
+
+#### Remembered handlers
+
+Flash Player remembers which event methods each clip and button has, and
+looks again only once a handler may have been given to one: a finding of
+Randomno's (ruffle-rs/ruffle#25815), who has it from Flash Player 8 on.
+What follows was measured in Flash Player 32's debug projector with SWFs
+of version 6, 7, 8 and 10 (some of it at 6 and 8 alone, the names and what
+counts as giving one at 9 and 15 too), all alike but where it says; the
+`avm1-handlers-swf*` cases trace most of it in adl.
+
+- The names are `onPress`, `onRelease`, `onReleaseOutside`,
+  `onRollOver`, `onRollOut`, `onDragOver`, `onDragOut`, `onLoad`,
+  `onUnload`, `onEnterFrame`, `onMouseMove`, `onMouseDown`, `onMouseUp`,
+  `onKeyDown`, `onKeyUp`, `onData`, `onConstruct` and `onInitialize`:
+  the first two letters small, the rest in any case, in every version. So
+  from SWF 7 a clip with an `onpress` is a button nothing is called on,
+  and up to SWF 6 one with an `OnPress` is none, though `onPress` finds
+  it. The other `on` names, those of listeners and loads, are not among
+  them, and nor is `__resolve` asked or a child so named.
+- An object has the handlers it was given, by the names they were set
+  as and whatever their value, until a `delete` by such a name removes a
+  property of its own. A clip has its own and its prototypes', as far as
+  the first prototype that is a clip, a button or a text field.
+- Any set of one of the names, on any object, is news to every clip: in a
+  literal, by `addProperty` or an inherited getter, through a path, by a
+  native (`LoadVars.decode`), by a SWF 5. So is a prototype that has one, as
+  `__proto__` is set to it, or `new`, `extends` or a clip made of its
+  class links to it. A read, a delete, `ASSetPropFlags`, `watch`, a
+  set of a read-only property and `F.prototype =` are not.
+- As a frame begins with news, before its timers and what the network
+  answered, every clip and button is looked at, and remembers the
+  handlers it has now besides those it did. Until the next frame begins
+  with news a clip has those alone; between a handler given and the
+  look, those it has as it is asked too.
+- A clip forgets a handler as its own is deleted, and all of them as a
+  load or an unload empties it. So once a clip of a registered class has
+  had its own `onEnterFrame` deleted, the class's does not come back until
+  a handler is given to anything; while one deleted from the class's
+  prototype still counts for the clips that remember it, which stay
+  buttons that take the pointer, and call nothing.
+
+What a clip has so decides whether its methods are called, whether it is a
+button to the pointer, the hand cursor and the focus, and whether its
+removal waits for its `onUnload`. `onSetFocus`, `onKillFocus` and what
+`Mouse`, `Key` and `Stage` send their listeners are looked up each time.
+
+`Avm1Object.handlers` has an object's own as bits
+(`packages/runtime/src/avm1/handlers.ts`), `ClipNative.remembered` a
+clip's, and the player's `ClipHandlers` (`avm1/handlers.ts`) looks at them
+as a frame begins, so that a frame passes by a clip with no `onEnterFrame`
+and no clip actions with a test of a bit. What a page listens for is
+asked only of the clips it listens to. Differences:
+
+- Flash Player is said to walk a cycle of prototypes for good as it
+  looks for handlers; here a walk ends after 255, as any lookup's.
+- A press whose `onMouseDown` makes a clip a button above the one under
+  the pointer still presses that one in Flash; here it presses neither.
 
 What adl traces of them at SWF 5 to 8 (the `avm1-events-swf*`,
 `avm1-construct-swf*`, `avm1-depths-swf*` and `avm1-initclip` cases), and
@@ -1300,8 +1356,8 @@ the corpus, where it is not what Ruffle does:
   wrapped (Flash 32). CloneSprite takes its depth as it is,
   which Flash's compiler biases.
 - A clip removed with an `unload` handler, a clip event's or, from SWF 6,
-  an `onUnload` anywhere on its object, or with such a clip in it, gets its
-  `unload` now, the children's first, and stays, found by its name, at a
+  an `onUnload` it is remembered to have, or with such a clip in it, gets
+  its `unload` now, the children's first, and stays, found by its name, at a
   depth below the timeline's until the frame's actions have run: it is gone
   for the picture of the frame and for the timers after it (Flash Player
   32, adl; the `avm1-timer-queue-swf*` cases), where Ruffle keeps it to the
@@ -1347,9 +1403,10 @@ Only a button, or a clip in button mode, takes the pointer: one whose
 clip actions have a button event, or, below the root and from SWF 6,
 whose object has or inherits one of the seven button methods (`onPress`,
 `onRelease`, `onReleaseOutside`, `onRollOver`, `onRollOut`, `onDragOver`,
-`onDragOut`). Levels are searched from the top: in a button, what its
-state shows, then its hit test state; a clip in button mode takes the
-pointer itself, its buttons with it, where its `hitArea` or it is drawn;
+`onDragOut`), as it is remembered to ("Remembered handlers"). Levels are
+searched from the top: in a button, what its state shows, then its hit
+test state; a clip in button mode takes the pointer itself, its buttons
+with it, where its `hitArea` or it is drawn;
 other clips' children are searched topmost first. A hidden button that
 is up gets no button event, one not up all of them, and a hidden clip
 only those of the pointer leaving it, `rollOut`, `dragOut` and
@@ -1436,7 +1493,10 @@ yellow rectangle around the object, as AS3's (docs/architecture/input.md),
 all measured in Flash Player 32's projector at SWF 5, 6 and 8. While it is not inactive the focused
 object hears `onKeyDown` and `onKeyUp` (from SWF 6), after its keyDown
 clip actions; while it shows, Enter and Space that no keyPress took
-press and release it, if enabled.
+press and release it, if enabled. The
+key's own handlers run before the press, and the press's before the release,
+so each may give the object the handler that comes next, disable it or move
+the focus: one disabled, or that lost the focus, hears no more.
 
 Tab, and Shift+Tab, that no keyPress took moves the focus through the
 tab order, after what the key queued runs, round past the end. The order
@@ -1868,15 +1928,14 @@ the player calls the handler of its name:
   object and then for the broadcaster, and the natives that call a handler
   themselves (`LoadVars`' and `XML`'s `onData`) through `callHandler`. No
   other code calls it, member reads, calls and frames among them.
-- `Avm1.delays`, whether a removed clip stays a frame for its `onUnload`,
-  replaced by the first listener for one.
 
-Where the player asks whether an object has a handler, a listener counts as
-one. `buttonMode` asks along the prototypes only of objects marked as ever
-given a button handler, so listening for one marks the clip, and only a
-marked clip without a handler of its own is looked up among the listeners.
-The hand, Tab and `Selection.setFocus` follow, as in adl, where a clip can
-be focused with an `onRelease`, even an undefined one, and not once it is
+Where the player asks whether a clip has a handler (`ClipHandlers.has`,
+"Remembered handlers"), a listener counts as one while it is there: listening
+to a clip marks it, and only a marked clip that has no such handler itself
+is looked up among the listeners. So a listener has a clip called each
+frame, makes it a button, or keeps it a frame for its `onUnload`. The
+hand, Tab and `Selection.setFocus` follow, as in adl, where a clip can be
+focused with an `onRelease`, even an undefined one, and not once it is
 deleted. The wheel asks of `Mouse`, and a camera of `onActivity` and
 `onStatus`, only as they come.
 

@@ -3203,6 +3203,17 @@ _root.onEnterFrame = function () { trace("root onEnterFrame " + _currentframe); 
   );
 }
 
+// Which event handlers clips are remembered to have, in a SWF of
+// `version`: avm1/handlers.as, a step a frame.
+function avm1Handlers(version: number): Uint8Array {
+  const source = readFileSync(new URL("../avm1/handlers.as", import.meta.url), "utf8");
+  return avm1Swf(
+    version,
+    [avm1Sprite(2, [[]]), w.exportAssets([[2, "classed"]])],
+    [[as1(source, version)]],
+  );
+}
+
 // Clips made with a class Object.registerClass binds to their symbol, in a
 // SWF of `version`, avm1/construct.as: by the timeline, by
 // duplicateMovieClip, attachMovie and createEmptyMovieClip, with their
@@ -6028,6 +6039,17 @@ trace("avm1 hairline after _width " + c._xscale + " " + c._yscale + " " + c._wid
       swf: avm1Events(version),
       traced: true,
       frames: 6,
+      capture: [],
+      tolerance: 0,
+      maxOutliers: 0,
+    }),
+  ),
+  ...[6, 7, 8].map(
+    (version): PlayerCase => ({
+      name: `avm1-handlers-swf${version}`,
+      swf: avm1Handlers(version),
+      traced: true,
+      frames: 130,
       capture: [],
       tolerance: 0,
       maxOutliers: 0,
