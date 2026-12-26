@@ -630,11 +630,9 @@ export const arrayNatives: Natives = {
 
 export const arrayHooks: Record<string, ClassHook> = {
   Array: {
-    // A subclass that is not dynamic has no elements from SWF 13 (avmplus'
-    // bugzilla 654807); before, it keeps them, as here.
     create: (traits, rt) => {
       const o = withStorage(traits);
-      if (!traits.dynamic && rt.swfVersion >= 13) {
+      if (!traits.dynamic && rt.sealsArrays) {
         o.$a = SEALED_ELEMENTS;
       }
 

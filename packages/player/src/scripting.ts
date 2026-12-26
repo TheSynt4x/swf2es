@@ -702,6 +702,10 @@ export class Scripting {
         apiVersion,
       },
     );
+    this.rt.runsBefore = (version) => this.code.runsBefore(version);
+    this.rt.anyBefore = (version) => this.code.anyBefore(version);
+    // At any version (`swf-version-10-in-30`).
+    this.rt.sealsArrays = true;
     this.mainDomain = this.rt.childDomain(this.rt.root);
     this.codegen.reset(this.rt.apiVersion);
   }

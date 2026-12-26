@@ -289,6 +289,21 @@ export class Runtime {
   readonly syncInit: SyncInit | null;
   /** See RuntimeOptions.swfVersion. */
   swfVersion: number;
+  /**
+   * Whether the code that calls is of a SWF before `version`, whose bugs
+   * avmplus keeps for it (BugCompatibility). A player of several SWFs has
+   * it ask the calling one's: from the stack, where some are before it and
+   * some not, so what is cheap to test is tested first.
+   */
+  runsBefore: (version: number) => boolean = (version) => this.swfVersion < version;
+  /** Whether any SWF's code is of one before `version`: cheap to ask, and false says runsBefore's is. */
+  anyBefore: (version: number) => boolean = (version) => this.swfVersion < version;
+  /**
+   * Whether a subclass of Array that is not dynamic has no elements.
+   * avmshell gives it some before SWF 13 (bugzilla 654807), which Flash
+   * Player and AIR do of no version.
+   */
+  sealsArrays: boolean;
   /** See RuntimeOptions.apiVersion. */
   readonly apiVersion: number;
   /** The versions of a name user code makes from a string (publicQname): the one list, made once. */
@@ -391,6 +406,7 @@ export class Runtime {
     this.workerInit = options.worker ?? null;
     this.syncInit = options.sync ?? null;
     this.swfVersion = options.swfVersion ?? 31;
+    this.sealsArrays = this.swfVersion >= 13;
     this.apiVersion = checkApiVersion(options.apiVersion ?? API_VERSION);
     this.userVersions = [this.apiVersion];
     this.toJSONName = publicQname("toJSON", this.userVersions);

@@ -107,7 +107,7 @@ export const toplevelNatives: Natives = {
   // As Toplevel::bugzilla, the fixes the builtins' AS3 asks about: SWF 10's Vector.concat adds
   // its vectors in reverse, while Flash's Vector.map answers at any version.
   bugzilla: (rt) => (n: number) =>
-    n === 504525 ? rt.swfVersion >= 11 : n === 574600 || n === 661330,
+    n === 504525 ? !rt.runsBefore(11) : n === 574600 || n === 661330,
 
   // Error
   // Error.throwError fills in the template's %n: in debugger mode it has some.

@@ -258,10 +258,10 @@ const eachElement = (f: (rt: Runtime, x: AsObject, ...args: Value[]) => AsObject
  */
 function adopt(rt: Runtime, child: Value): Value {
   const v = isXML(child) || isList(child) ? child : childOf(rt, child);
-  if (isXML(v) && rt.swfVersion >= 21) {
+  if (isXML(v)) {
     const node: XMLNode = v.$node;
     const i = node.childIndex();
-    if (node.parent && i !== -1) {
+    if (node.parent && i !== -1 && !rt.runsBefore(21)) {
       node.parent.deleteByIndex(i);
     }
   }
@@ -269,9 +269,12 @@ function adopt(rt: Runtime, child: Value): Value {
   return v;
 }
 
-/** What a child given as no XML is: its string, as text, which SWF 9 parses (bugzilla 444630). */
+/**
+ * What a child given as no XML is: its string, as text, which code of SWF 9
+ * parses in a main SWF of 9 (bugzilla 444630, whose fix either brings).
+ */
 function childOf(rt: Runtime, v: Value): Value {
-  return rt.swfVersion < 10 ? toXML(rt, rt.toString(v)) : v;
+  return rt.swfVersion < 10 && rt.runsBefore(10) ? toXML(rt, rt.toString(v)) : v;
 }
 
 const NOT_ELEMENT = TEXT | COMMENT | PROCESSING_INSTRUCTION | ATTRIBUTE | CDATA;
