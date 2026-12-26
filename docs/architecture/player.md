@@ -176,7 +176,12 @@ frame, as Flash does, where fl.controls' components keep their skins on a
 second frame (the `sprite-frames` case). A timeline has as many frames as
 its ShowFrame tags end, whatever its header says: it plays and goes to
 those, and the header's count is only what `totalFrames` and `framesLoaded`
-give and what `isPlaying` asks to be more than one (`frame-counts`). From
+give and what `isPlaying` asks to be more than one (`frame-counts`). A goto
+past the last shows what follows the last ShowFrame and leaves the clip on
+that frame (`MovieClip.past`): `prevFrame` goes to the one before it, a
+goto to it does nothing, its script runs only where one was due already,
+and `currentLabel` may be that of a label after it. A clip of no ShowFrame
+is on frame 0 and runs no script (`past-last-frame-9`). From
 the last it loops to its first frame where an End tag ends it and it ended
 more than one, and else stays, the root as well, still playing to
 `isPlaying`, as adl shows (`end-tags`, the corpus's
@@ -229,7 +234,8 @@ child's `ADDED` and `ADDED_TO_STAGE` are told, so their listeners do not
 find it yet, and to null as the timeline takes the child off, whatever a
 script gave it since, but one it deleted. An AS3 child keeps the name it was
 made with: a tag that moves it, or a loop's place that keeps it, names it
-anew to no effect (`playhead-events`).
+anew to no effect (`playhead-events`), before it is made alive too
+(`child-names-9`).
 
 ## The frame
 

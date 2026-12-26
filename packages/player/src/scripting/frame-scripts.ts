@@ -251,7 +251,8 @@ export function frameScriptRegistered(
   frame: number,
   had: boolean,
 ): void {
-  if (frame !== clip.currentFrame || !clip.object) {
+  // One of no ShowFrame is on no frame.
+  if (frame !== clip.currentFrame || clip.lastPlayed === 0 || !clip.object) {
     return;
   }
 
@@ -274,16 +275,21 @@ export function frameScriptRegistered(
 }
 
 /**
- * A goto before version 10, asked for as frame scripts run, to another
- * frame with a script: that script runs after the walk, with those
- * registered as scripts ran, before those of the children it places. The
- * walk runs it too where the clip's frame had a script due as it began,
- * not yet run; else, its script run or its frame without one, it passes
- * the clip by, as adl has it.
+ * A goto before version 10, as frame scripts run, to another frame with a
+ * script: that script runs after the walk, with those registered as
+ * scripts ran, before those of the children it places. The walk runs it
+ * too where the clip's frame had a script due as it began, not yet run;
+ * else, its script run or its frame without one, it passes the clip by,
+ * as adl has it.
  */
 export function lateGoto(s: Scripting, clip: MovieClip, frame: number): void {
-  const target = Math.max(1, Math.min(frame, clip.timeline.frameCount));
-  if (s.scriptDepth === 0 || target === clip.currentFrame || !clip.frameScripts.has(target)) {
+  const target = Math.max(1, frame);
+  if (
+    s.scriptDepth === 0 ||
+    target === clip.currentFrame ||
+    target > clip.lastPlayed ||
+    !clip.frameScripts.has(target)
+  ) {
     return;
   }
 

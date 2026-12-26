@@ -204,6 +204,41 @@ function clipsOf(
 const named = (depth: number, character: number, name: string) =>
   w.place({ depth, character, name });
 
+/** Clips with tags after their last ShowFrame, without, and of no ShowFrame, on a root's second frame (PastLastFrame.as). */
+function pastLastFrame(abc: Uint8Array, version: number): Uint8Array {
+  const shown = (count: number) =>
+    Array.from({ length: count }, (_, i) => [
+      w.frameLabel(`on${i + 1}`),
+      w.place({ depth: i + 1, character: 1 }),
+      w.showFrame(),
+    ]).flat();
+  const label = w.frameLabel("past");
+  const place = w.place({ depth: 9, character: 1 });
+  const classes = ["Ended", "Trailing", "Labelled", "One", "None"];
+  return w.swf({
+    version,
+    width: 100,
+    height: 50,
+    frameRate: 24,
+    frameCount: 2,
+    tags: [
+      w.fileAttributes(true),
+      w.sprite(1, 1, [w.showFrame(), w.end()]),
+      w.sprite(2, 3, [...shown(3), w.end()]),
+      w.sprite(3, 3, [...shown(3), label, place, w.end()]),
+      w.sprite(4, 3, [...shown(3), label, w.end()]),
+      w.sprite(5, 1, [...shown(1), label, place, w.end()]),
+      w.sprite(6, 3, [label, place, w.end()]),
+      w.doAbc(abc),
+      w.symbolClass([[0, "Main"], ...classes.map((name, i): [number, string] => [i + 2, name])]),
+      w.showFrame(),
+      ...classes.map((_, i) => w.place({ depth: i + 1, character: i + 2 })),
+      w.showFrame(),
+      w.end(),
+    ],
+  });
+}
+
 // Three holders of a child each that goes elsewhere as it is told it is on the stage, one on
 // their first frame, the last of its children, and one on their third.
 function firstFrameMoved(abc: Uint8Array): Uint8Array {
@@ -2845,6 +2880,19 @@ export const timelineCases: PlayerCase[] = [
       script: "ChildNames",
       // Flash's harness counts the EXIT_FRAMEs of the gotos, which version 9 has none of.
       frames: version === 9 ? 14 : 28,
+      capture: [],
+      tolerance: 0,
+      maxOutliers: 0,
+      root: true,
+    }),
+  ),
+  ...[9, 30].map(
+    (version): PlayerCase => ({
+      name: `past-last-frame-${version}`,
+      swf: (abc) => pastLastFrame(abc, version),
+      script: "PastLastFrame",
+      // Flash's harness counts the EXIT_FRAMEs of the gotos, which version 9 has none of.
+      frames: version === 9 ? 20 : 110,
       capture: [],
       tolerance: 0,
       maxOutliers: 0,

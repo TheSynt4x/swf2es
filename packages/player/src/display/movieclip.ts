@@ -248,6 +248,12 @@ export class MovieClip extends Container {
   listedFor = -1;
   /** Whether an AVM1 clip ran the actions after its last ShowFrame, which it does once. */
   private tailed = false;
+  /**
+   * Whether an AS3 clip's goto went past its last frame, to what follows
+   * its last ShowFrame: it is still on that frame, and shows the rest too,
+   * until it goes to another or loops (`past-last-frame-9`).
+   */
+  past = false;
 
   /** Its frames: its character's, or, once an AVM1 load has filled it, the SWF's root's. */
   timeline: Timeline;
@@ -650,17 +656,25 @@ export class MovieClip extends Container {
    * puts back what it leaves unsaid too, so it looks as it did when first
    * placed. A clip's own loop (`looping`) makes the children it places
    * alive in the frame's construct phase, as playing on does (`loop-ratio`);
-   * a script's goto, at once.
+   * a script's goto, at once. An AS3 clip's goto past its last frame shows
+   * the tags after its last ShowFrame, and enters no frame (`past`).
    */
   gotoFrame(frame: number, looping = false): void {
     if (this.plain) {
       return;
     }
 
-    const target = Math.max(1, Math.min(frame, this.timeline.frameCount));
-    const from = this.currentFrame;
+    const last = Math.max(1, this.lastPlayed);
+    if (this.past && Math.max(1, frame) === last) {
+      return;
+    }
+
+    const count = this.timeline.frameCount;
+    const target = Math.max(1, Math.min(frame, count));
+    const from = this.past ? count : this.currentFrame;
     const rewind = target < from;
     const avm1 = this.library.avm1;
+    const due = this.scriptedFrame !== this.currentFrame;
 
     // A goto past the last frame reads its definitions without queueing its frame actions (adl).
     if (target !== from) {
@@ -682,7 +696,7 @@ export class MovieClip extends Container {
     const places = store.places;
     // The jumps' places, folded together apart from the timeline's.
     const scratch = takeScratch(places);
-    for (let f = (rewind ? 0 : this.currentFrame) + 1; f <= target; f++) {
+    for (let f = (rewind ? 0 : from) + 1; f <= target; f++) {
       for (let c = store.start(timeline, f), end = store.end(timeline, f); c < end; c++) {
         const kind = store.kinds[c];
         if (kind === ACTIONS) {
@@ -823,10 +837,16 @@ export class MovieClip extends Container {
     }
 
     // On the frame before its children are made: one constructed now sees it there, as in Flash.
-    this.currentFrame = target;
+    this.currentFrame = Math.min(target, last);
     if (this.passing) {
       this.passing = false;
       this.scriptAgain();
+    }
+
+    // Past its last frame it has none to run a script of, but where one was due already the last's.
+    this.past = !avm1 && frame > last;
+    if (this.past && !due) {
+      this.scriptedFrame = this.currentFrame;
     }
 
     // Every child the jump places is placed before any is made alive, as
@@ -1004,6 +1024,11 @@ export class MovieClip extends Container {
     }
 
     this.currentFrame = 1;
+    if (this.lastPlayed === 0) {
+      // Of no ShowFrame, it is on no frame, and runs no script.
+      this.scriptedFrame = 1;
+    }
+
     this.runFrame(1, "held");
   }
 
