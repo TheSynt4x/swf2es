@@ -451,6 +451,8 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
   private stopNext = false;
   /** The clips, in the order they were made, which play the newest first. */
   clips: MovieClip[] = [];
+  /** The clips loads filled since the last frame, whose first frame comes with the next. */
+  private readonly filled: MovieClip[] = [];
   /** Which event handlers the clips and buttons have. */
   readonly handlers = new ClipHandlers(this);
   /** What the frame, events and scripts queue, and what runs it. */
@@ -650,6 +652,7 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
         this.halted = true;
       },
       root: (base) => face(this.rootOf(base as DisplayObject)),
+      main: () => face(this.movieRoot),
       level: (level) => face(this.namedLevel(level) ?? undefined),
       parent: (object) => {
         const d = display(object);
@@ -1270,6 +1273,7 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
       }
 
       finishTimelineSounds(this.sounds);
+      this.filledLoad();
       const clips = this.clips;
       for (let i = clips.length - 1; i >= 0; i--) {
         const clip = clips[i];
@@ -1277,15 +1281,17 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
           continue;
         }
 
-        // A clip a load has just filled enters its first frame, its load event its first; one
-        // of no frames, unloaded or in error, stays before it, but has its event (Flash Player 32).
+        // A clip a load has just filled enters its first frame, its enterFrame before what that
+        // places and runs; one of no frames, unloaded or in error, stays before it, but has its
+        // event (Flash Player 32).
         if (clip.currentFrame !== 0) {
           this.enterFrame(clip);
           clip.advance();
-        } else if (clip.totalFrames > 0) {
-          clip.enterFirstFrame();
         } else {
           this.enterFrame(clip);
+          if (clip.totalFrames > 0) {
+            clip.enterFirstFrame();
+          }
         }
 
         if (this.halted) {
@@ -1594,7 +1600,7 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     // Flash assigns names to clips, buttons and text fields. An unnamed video
     // has no script object (adl and the corpus's place_and_lookup).
     if (d.name === "" && !this.levelNumbers.has(d)) {
-      d.name = `instance${++this.instances}`;
+      d.rename(`instance${++this.instances}`);
     }
 
     // A registered class's prototype comes as it is constructed: its initialize
@@ -2116,11 +2122,16 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
    * `clip`, or on what is at its path by then, between frames, then a
    * clip's onData and its data event, as Ruffle's load_form_into_object
    * has them. A main SWF up to 5 reads the text as Windows-1252, a later
-   * one as XML's and LoadVars' loads do.
+   * one as XML's and LoadVars' loads do; from 6 it asks nothing for an
+   * empty URL, but into a level (Flash Player 32).
    */
   loadVariables(clip: DisplayObject, url: string, form: avm1.UrlForm | null): void {
     // Nothing loads into the root of a movie an AS3 Loader holds (Flash Player 32).
     if (this.hosted && clip === this.root) {
+      return;
+    }
+
+    if (url === "" && this.version > 5 && this.levelOf(clip) === null) {
       return;
     }
 
@@ -2228,6 +2239,8 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     parentage.changes++;
     this.root.parent?.placeAtDepth(clip, n);
     this.made(clip);
+    // It plays among the clips from its load's answer (fill), when Flash makes the level.
+    this.clips.pop();
     return clip;
   }
 
@@ -2235,7 +2248,9 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
    * `target` made to show `swf`, as Flash keeps a clip a load fills: what
    * it showed taken off, references to it kept by their paths, and its
    * timeline the SWF's root's, before its first frame, which it enters as
-   * the next frame plays; one without a library shows nothing.
+   * the next frame plays; one without a library shows nothing. It is the
+   * newest clip then, whose events come before the others', emptied by an
+   * unload too, but a level's keeps its place among them (Flash Player 32).
    */
   fill(target: MovieClip, swf: Avm1Swf, frames = EMPTY_TIMELINE): void {
     // What it showed goes: a loaded movie's sounds with it. An arrival fills the clip twice,
@@ -2271,6 +2286,18 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
       native.loaded = false;
       native.unloaded = false;
       native.pending = false;
+    }
+
+    if (target.totalFrames > 0) {
+      this.filled.push(target);
+    }
+
+    const at = this.clips.lastIndexOf(target);
+    if (at < 0) {
+      this.clips.push(target);
+    } else if (this.levelOf(target) === null) {
+      this.clips.splice(at, 1);
+      this.clips.push(target);
     }
   }
 
@@ -2406,9 +2433,7 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
   }
 
   hidden(d: DisplayObject): void {
-    if (this.focusTracker.focusedObject === d) {
-      this.focus(null);
-    }
+    this.focusTracker.hidden(d);
   }
 
   get focused(): DisplayObject | null {
@@ -2418,6 +2443,11 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
   /** Focus `d`, or none, telling those it concerns at once (focus.ts); a press's focus scrolls no field. */
   focus(d: DisplayObject | null, byPointer = false): void {
     this.focusTracker.focus(d, byPointer);
+  }
+
+  /** Selection.setFocus(d) (focus.ts). */
+  askFocus(d: DisplayObject): void {
+    this.focusTracker.ask(d);
   }
 
   /** Whether a script may focus `d` (focus.ts). */
@@ -2448,7 +2478,7 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
       return;
     }
 
-    this.focus(null);
+    this.focusTracker.clear();
   }
 
   resolve(value: avm1.Value, version: number): DisplayObject | null {
@@ -2716,6 +2746,28 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     ) {
       this.queue.enqueue(NORMAL, new Queued(METHOD, clip, null, 0, 0, unload, asked.names[0]));
     }
+  }
+
+  /**
+   * The load events of the clips that loads filled since the last frame, in
+   * the order they came, before any clip's enterFrame (Flash Player 32).
+   */
+  private filledLoad(): void {
+    for (const clip of this.filled) {
+      const native = nativeOf(clip);
+      if (
+        native !== null &&
+        !native.loaded &&
+        clip.totalFrames > 0 &&
+        clip !== this.movieRoot &&
+        !this.removed(clip)
+      ) {
+        native.loaded = true;
+        this.dispatch(clip, ClipEvent.load);
+      }
+    }
+
+    this.filled.length = 0;
   }
 
   /** A clip's enterFrame, which most have nothing for. */

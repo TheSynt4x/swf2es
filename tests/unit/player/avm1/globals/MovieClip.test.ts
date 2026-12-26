@@ -950,6 +950,300 @@ this.onEnterFrame = function () {
 // A clip dragged onto a clip the drawing API drew, and off it, as Flash
 // Player 32's projector traced the drags under real presses: the drawing
 // is the clip's own, which `_droptarget` names.
+/** A script's helpers: a drawn square as a clip, and where one is on the stage by localToGlobal. */
+const BOX = `function box(name, depth, x, holder) {
+  var c = holder.createEmptyMovieClip(name, depth);
+  c.beginFill(0); c.lineTo(10, 0); c.lineTo(10, 10); c.lineTo(0, 10); c.endFill();
+  c._x = x; return c;
+}
+function at(c) { var p = {x: 0, y: 0}; c.localToGlobal(p); return p.x; }
+function from(c) { var p = {x: 0, y: 0}; c.globalToLocal(p); return p.x; }`;
+
+test("the natives that take a clip by its path act on the lowest of its name, its members on itself", async () => {
+  // Flash Player 32, SWF 6 to 8, as the next three tests.
+  const source = `${BOX}
+var a = box("slot", 10, 100, _root); var b = box("slot", 20, 200, _root); var c = box("other", 30, 0, _root);
+trace(b + " " + b._x + " " + at(b) + " " + from(b) + " " + b.getBounds(_root).xMin + " " + b.hitTest(105, 5) + " " + b.hitTest(205, 5));
+trace(c.getBounds(b).xMin + " " + a.hitTest(b) + " " + getProperty(b, 0));
+setProperty(b, 6, 50); trace(a._alpha + " " + b._alpha);
+var tint = new Color(b); tint.setRGB(255); trace(tint.getRGB() + " " + (new Color(a)).getRGB());
+duplicateMovieClip(b, "copy", 40); trace(_root.copy._x);
+b.duplicateMovieClip("copied", 41); trace(_root.copied._x);
+var da = a.getDepth(); var db = b.getDepth(); b.swapDepths(35);
+trace((a.getDepth() - da) + " " + (b.getDepth() - db)); trace(b._x + " " + at(b) + " " + at(a));
+a._name = "free"; trace(at(a) + " " + at(b));
+c._name = "slot"; trace(at(a) + " " + at(b) + " " + at(c));
+removeMovieClip(b); trace(a._x + " " + b._x + " " + c._x);`;
+
+  for (const version of [6, 8]) {
+    assert.deepEqual(
+      await traces(source, version),
+      [
+        "_level0.slot 200 100 -100 100 true false",
+        "-100 true 100",
+        "50 100",
+        "255 255",
+        "100",
+        "200",
+        "25 0",
+        "200 200 200",
+        "100 200",
+        "100 200 200",
+        "100 0 0",
+      ],
+      `SWF ${version}`,
+    );
+  }
+});
+
+test("focus, masks and swapDepths take a clip by its path, its transform and draw the clip itself", async () => {
+  const source = `${BOX}
+var a = box("slot", 10, 100, _root); var b = box("slot", 20, 200, _root); var c = box("cover", 30, 0, _root);
+a.focusEnabled = true; b.focusEnabled = true;
+trace(b.transform.matrix.tx + " " + (new flash.geom.Transform(b)).matrix.tx);
+a.onKillFocus = function() { trace("a loses it"); }; b.onKillFocus = function() { trace("b loses it"); };
+trace(Selection.setFocus(b)); Selection.setFocus(null);
+var k = box("in", 1, 7, b); trace(c.setMask(k) + " " + c.setMask(b) + " " + Selection.setFocus(k));
+var bits = new flash.display.BitmapData(20, 10, false, 0); trace(bits.draw(k)); trace(k.transform.matrix.tx);
+a.swapDepths(b); trace(a._x + " " + a.getDepth());
+c.swapDepths(b); trace(a.getDepth() + " " + b.getDepth() + " " + c.getDepth());`;
+
+  assert.deepEqual(await traces(source, 8), [
+    "200 200",
+    "true",
+    "a loses it",
+    "false true false",
+    "0",
+    "7",
+    "100 10",
+    "30 20 10",
+  ]);
+});
+
+test("a button or a field that is the first of a clip's name is what its path methods act on", async () => {
+  // Flash Player 32, SWF 6 and 8, as the next two tests.
+  const source = `${BOX}
+function all(h, c, n) {
+  trace(n + " " + at(c) + " " + from(c) + " " + c.getBounds(_root).xMin + " " + c.getBounds(_root).xMax + " " + c.hitTest(_root) + " " + _root.hitTest(c));
+  trace(c.hitTest(115, 5) + " " + c.hitTest(165, 5) + " " + (c.getRect == undefined ? 160 : c.getRect(_root).xMin) + " " + c._x);
+  var o = box("other", 9, 0, h); c.swapDepths(o); trace(c.getDepth() + " " + o.getDepth());
+  c.swapDepths(12); trace(c.getDepth() + " " + o.getDepth());
+}
+var h = _root.createEmptyMovieClip("h", 1); h._x = 100;
+var c = box("a", 5, 10, h); h.attachMovie("button", "a", 3); h.a._x = 60; all(h, c, "button");
+var k = _root.createEmptyMovieClip("k", 2); k._x = 100;
+var d = box("a", 5, 10, k); k.createTextField("a", 3, 60, 0, 40, 20); all(k, d, "field");`;
+  const button = [square, w.button2(4, 1), w.exportAssets([[4, "button"]])];
+  const rest = ["false true 160 10", "5 3", "12 3"];
+
+  for (const version of [6, 8]) {
+    const p = await play(source, {}, version, button);
+    assert.deepEqual(p.errors, []);
+    assert.deepEqual(
+      take(p),
+      ["button 160 -160 160 180 true true", ...rest, "field 160 -160 160 200 true true", ...rest],
+      `SWF ${version}`,
+    );
+  }
+});
+
+test("path methods called on a field, a button or anything else", async () => {
+  const source = `var M = MovieClip.prototype;
+createTextField("t", 1, 110, 20, 30, 40);
+attachMovie("button", "b", 2); b._x = 33;
+var p = {x: 1, y: 1}; M.localToGlobal.call(t, p); trace(p.x + " " + p.y);
+M.globalToLocal.call(t, p); trace(p.x + " " + p.y);
+trace(M.getBounds.call(t, _root).xMax + " " + M.getBounds.call(b, _root).xMin);
+trace(M.hitTest.call(t, 115, 30) + " " + M.hitTest.call(t, 300, 30) + " " + M.hitTest.call(t));
+M.swapDepths.call(t, 9); trace(t.getDepth());
+trace(M.hitTest.call(new Object(), 1, 1) + " " + (M.getBounds.call(new Object()) == undefined));
+var gone = t; t.removeTextField(); trace(M.hitTest.call(gone, 115, 30));`;
+  const button = [square, w.button2(4, 1), w.exportAssets([[4, "button"]])];
+
+  for (const version of [6, 8]) {
+    const p = await play(source, {}, version, button);
+    assert.deepEqual(p.errors, []);
+    assert.deepEqual(
+      take(p),
+      ["111 21", "1 1", "140 33", "true false false", "9", "false true", "false"],
+      `SWF ${version}`,
+    );
+  }
+});
+
+test("CloneSprite copies a field that is the first of the name: a tag's as its tag has it, a script's empty", async () => {
+  const source = `function show(f) {
+  trace(typeof(f) + " " + f._x + " " + f._width + " " + f._height + " " + f._alpha + " " + f.text + " " + f.type + " " + f.textColor + " " + f.border);
+}
+var c = createEmptyMovieClip("a", 5); a.text = "changed"; a._alpha = 50;
+duplicateMovieClip(c, "tag", 20); show(_root.tag);
+var d = createEmptyMovieClip("b", 9); createTextField("b", 7, 30, 40, 101, 22);
+b.text = "hello"; b.border = true; b.textColor = 5; b._alpha = 50;
+duplicateMovieClip(d, "made", 21); show(_root.made);
+_root.made.text = "own"; trace(b.text + " " + _root.made.text + " " + _root.made.getDepth());
+d.duplicateMovieClip("clip", 22); trace(typeof(_root.clip));`;
+  const field = [w.editText(3, "tag", 1600, 400), w.place({ depth: 1, character: 3, name: "a" })];
+
+  for (const version of [6, 8]) {
+    const p = await play(source, {}, version, field);
+    assert.deepEqual(p.errors, []);
+    assert.deepEqual(
+      take(p),
+      [
+        "object 0 80 20 50 tag input 0 false",
+        "object 30 0 0 50  input 0 false",
+        "hello own 21",
+        "movieclip",
+      ],
+      `SWF ${version}`,
+    );
+  }
+});
+
+test("a clip kept for its onUnload is the first of its name, of two kept the one that was higher", async () => {
+  const source = `${BOX}
+var c = box("slot", 5, 50, _root); var a = box("slot", 10, 100, _root); var b = box("slot", 20, 200, _root);
+a.onUnload = function() { trace("a goes"); }; b.onUnload = function() { trace("b goes"); };
+trace(at(a) + " " + _root.slot._x);
+a.removeMovieClip(); trace(a.getDepth() + " " + at(b) + " " + _root.slot._x);
+b.removeMovieClip(); trace(b.getDepth() + " " + at(a) + " " + _root.slot._x);
+c.swapDepths(7); trace(c.getDepth());
+_root.onEnterFrame = function() { delete this.onEnterFrame; trace(at(a) + " " + c._x + " " + _root.slot._x); };`;
+
+  for (const version of [6, 8]) {
+    const p = await play(source, {}, version);
+    p.player.tick();
+    assert.deepEqual(p.errors, []);
+    assert.deepEqual(
+      take(p),
+      ["50 50", "-32779 100 100", "-32789 200 200", "5", "a goes", "b goes", "50 50 50"],
+      `SWF ${version}`,
+    );
+  }
+});
+
+test("two dots or more are a clip's name's own in its path, with what follows them", async () => {
+  const source = `${BOX}
+function all(name) {
+  var h = box("h", 1, 1000, _root); var q = box(name, 50, 70, h); var k = box("k", 1, 3, q);
+  var a = box("a", 60, 200, h); var b = box("b", 1, 5, a);
+  trace(name + " " + at(q) + " " + at(k));
+}
+all("a..b"); all("a..."); all("a..b.c"); all("a.b"); all("a."); all(".a"); all("..a"); all(".");`;
+
+  for (const version of [6, 8]) {
+    assert.deepEqual(
+      await traces(source, version),
+      [
+        "a..b 1070 0",
+        "a... 1070 0",
+        "a..b.c 1070 0",
+        "a.b 1205 0",
+        "a. 1200 0",
+        ".a 0 0",
+        "..a 0 0",
+        ". 0 0",
+      ],
+      `SWF ${version}`,
+    );
+  }
+});
+
+test("a clip inside one that another of its name hides is at no path until that other has a clip of its name", async () => {
+  const source = `${BOX}
+var a = box("slot", 10, 100, _root); var b = box("slot", 20, 200, _root); var k = box("in", 1, 7, b);
+trace(k + " " + k._x + " " + at(k) + " " + (k.getBounds(_root) == undefined) + " " + k.hitTest(208, 5) + " " + (getProperty(k, 0) == undefined));
+var t = new Color(k); t.setRGB(5); trace(t.getRGB() == undefined);
+var j = box("in", 1, 9, a); trace(at(k) + " " + k._x + " " + getProperty(k, 0) + " " + k.hitTest(110, 5));
+var h = box("gone", 50, 300, _root); h.removeMovieClip();
+trace("[" + h + "] " + at(h) + " " + (h.hitTest(1, 1) == undefined) + " " + a.hitTest(h) + " " + (a.getBounds(h) == undefined));
+var n = box("gone", 60, 400, _root); trace(at(h) + " " + h._x + " " + h.hitTest(405, 5) + " " + a.getBounds(h).xMin);`;
+
+  for (const version of [6, 8]) {
+    assert.deepEqual(
+      await traces(source, version),
+      [
+        "_level0.slot.in 7 0 true false true",
+        "true",
+        "109 7 9 true",
+        "[] 0 true false true",
+        "400 400 true -300",
+      ],
+      `SWF ${version}`,
+    );
+  }
+});
+
+test("natives given a removed clip act on nothing, an action of its empty path on the target, then on the clip made there", async () => {
+  const source = `${BOX}
+var c = box("cover", 5, 40, _root); var dead = box("slot", 10, 100, _root); dead.focusEnabled = true; c.focusEnabled = true;
+var t = dead.transform; var u = new flash.geom.Transform(dead); var tint = new Color(dead); var loader = new MovieClipLoader();
+var bits = new flash.display.BitmapData(20, 10, false, 0);
+Selection.setFocus(c); dead.removeMovieClip();
+trace(t.matrix + " " + u.colorTransform + " " + tint.getRGB() + " " + new flash.geom.Transform(dead) + " " + dead.transform);
+t.matrix = new flash.geom.Matrix(1, 0, 0, 1, 3, 0); trace(c._x + " " + _root._x);
+trace(bits.draw(dead) + " " + c.setMask(dead) + " " + Selection.setFocus(dead) + " " + Selection.getFocus());
+trace(loader.loadClip("missing.swf", dead) + " " + loader.unloadClip(dead) + " " + c._x);
+tellTarget (c) {
+  trace(getProperty(_root.dead, 0)); setProperty(_root.dead, 0, 31); trace(_x);
+  duplicateMovieClip(_root.dead, "twin", 99); trace(_parent.twin); removeMovieClip(_root.dead);
+  trace("[" + _root.cover + "]");
+}
+c = box("cover", 5, 40, _root);
+var now = box("slot", 20, 300, _root); now.focusEnabled = true;
+trace(t.matrix.tx + " " + u.matrix.tx + " " + dead.transform.matrix.tx + " " + getProperty(dead, 0));
+t.matrix = new flash.geom.Matrix(1, 0, 0, 1, 9, 0); tint.setRGB(255);
+trace(now._x + " " + now.transform.colorTransform.blueOffset);
+trace(bits.draw(dead) + " " + c.setMask(dead) + " " + Selection.setFocus(dead) + " " + Selection.getFocus());
+setProperty(dead, 1, 12); trace(now._y); duplicateMovieClip(dead, "twin", 98); trace(_root.twin._y);
+trace(loader.unloadClip(dead)); removeMovieClip(dead); trace("[" + now + "] " + _root.slot);`;
+
+  assert.deepEqual(await traces(source, 8), [
+    "undefined undefined undefined [object Object] undefined",
+    "40 0",
+    "-2 false false _level0.cover",
+    "true true 40",
+    "40",
+    "31",
+    "_level0.twin",
+    "[undefined]",
+    "300 300 300 300",
+    "9 255",
+    "0 true true _level0.slot",
+    "12",
+    "12",
+    "true",
+    "[] undefined",
+  ]);
+});
+
+test("a path finds the same clip for a reference as for a string, however siblings come, go, swap and are renamed", async () => {
+  // 1,000 references and more, some to a clip another of its name hides (Flash Player 32: 3206 and 998).
+  const source = `${BOX}
+var seed = 7; function pick(n) { seed = (seed * 1103 + 12345) % 65521; return seed % n; }
+var held = new Array(); var wrong = 0; var asked = 0; var hidden = 0;
+var holders = [_root, box("h", 1000, 0, _root), box("h", 1001, 0, _root)];
+for (var step = 0; step < 400; step++) {
+  var what = pick(5);
+  if (what < 2) { held[pick(12)] = box("n" + pick(6), 10 + pick(9), step, holders[pick(3)]); }
+  else if (what == 2) { held[pick(12)]._name = "n" + pick(6); }
+  else if (what == 3) { held[pick(12)].swapDepths(10 + pick(9)); }
+  else { held[pick(12)].removeMovieClip(); }
+  for (var i = 0; i < 12; i++) {
+    var there = eval("" + held[i]);
+    if (typeof(there) == "movieclip") {
+      asked++; if (there._x != held[i]._x) { hidden++; }
+      if (at(held[i]) != there._x + there._parent._x) { wrong++; }
+    }
+  }
+}
+trace(wrong + " of " + asked + ", " + hidden + " hidden");`;
+
+  for (const version of [6, 8]) {
+    assert.deepEqual(await traces(source, version), ["0 of 3206, 998 hidden"], `SWF ${version}`);
+  }
+});
+
 test("_droptarget names a clip whose own drawing is under the dragged one", async () => {
   const source = `
 var t = createEmptyMovieClip("t", 1);
@@ -1053,7 +1347,7 @@ test("a shape test takes a half pixel to the next under a main movie before SWF 
   // The first and last hits along a square at 100 to 120, a hundredth of a pixel at a time; the
   // point is cut to whole twips before. Flash Player 32's projector, each SWF its first: adl's
   // harness, a newer main movie, has the older ones as SWF 8.
-  const source = `var c = createEmptyMovieClip("c", 1); c.beginFill(0); c.moveTo(100, 100); c.lineTo(120, 100);
+  const source = `var c = createEmptyMovieClip("drawn", 1); c.beginFill(0); c.moveTo(100, 100); c.lineTo(120, 100);
 c.lineTo(120, 120); c.lineTo(100, 120); c.lineTo(100, 100); c.endFill();
 function run(across, shape) {
   var first = 0; var last = 0;
@@ -1188,7 +1482,7 @@ trace(touch(110.85, 111)); trace(touch(110.9, 111)); trace(touch(110.9, 111.85))
 test("a field given another size is hit by it at once, though its clip was tested before", async () => {
   // Flash Player 32's projector: a clip keeps its box here, and the field's own size is in it.
   const source = `${boxes}
-var c = createEmptyMovieClip("c", 1); c.createTextField("t", 1, 10, 10, 40, 20); var other = box(_root, 2, 140, 0, 170, 40);
+var c = createEmptyMovieClip("holder", 1); c.createTextField("t", 1, 10, 10, 40, 20); var other = box(_root, 2, 140, 0, 170, 40);
 function hits() { return [c.hitTest(30, 20), c.hitTest(150, 20), c.hitTest(30, 120), c.hitTest(other)].join(" "); }
 trace(hits()); c.t._width = 180; trace(hits()); c.t._height = 160; trace(hits());
 c.t._width = 5; trace(hits()); c.t._height = 5; trace(hits());`;
@@ -1243,5 +1537,61 @@ onEnterFrame = function() {
         : ["true true false false", "false false", "true true"],
       `SWF ${main} with ${child} in it`,
     );
+  }
+});
+
+test("a path given as text is read from the clip asked, whichever of its name is measured", async () => {
+  // Flash Player 32's projector.
+  const source = `${boxes}
+var h = createEmptyMovieClip("h", 5);
+function mk(d, x, kx) {
+  var c = h.createEmptyMovieClip("t" + d, d); c._x = x;
+  var k = box(c, 1, 0, 0, 10, 10); k._name = "k"; k._x = kx;
+  var o = box(c, 2, 0, 0, 10, 10); o._name = "only" + d; o._x = kx + 7;
+  return c;
+}
+var lower = mk(1, 10, 100); var upper = mk(2, 60, 200); lower._name = "a"; upper._name = "a";
+function left(b) { return typeof b == "object" ? Math.round(b.xMin * 10) / 10 : typeof b; }
+trace([upper.hitTest("k"), upper.hitTest("only1"), upper.hitTest("only2"), lower.hitTest("only1")].join(" "));
+trace([left(upper.getBounds("k")), left(upper.getBounds("only1")), left(upper.getBounds("only2")), left(lower.getBounds("k"))].join(" "));
+trace(left(upper.getBounds("_parent")));`;
+  const expected = ["false false false true", "-150 undefined -157 0", "110"];
+  assert.deepEqual(await traces(source, 6), expected);
+  assert.deepEqual(await traces(source, 8), expected);
+  assert.deepEqual(
+    await traces(
+      `${source} trace(left(upper.getRect("k")) + " " + left(upper.getRect("only2")));`,
+      8,
+    ),
+    [...expected, "-150 -157"],
+  );
+});
+
+test("another main movie in level 0 finds its clips by its own rule of case", async () => {
+  // Flash Player 32's projector: the first movie asked for a clip by its path before the second came.
+  for (const [main, version, expected] of [
+    [6, 8, ["11 21", "1 7"]],
+    [8, 6, ["11 11", "7 2"]],
+  ] as const) {
+    const played = await play(
+      `var z = createEmptyMovieClip("z", 1); var p = {x: 0, y: 0}; z.localToGlobal(p); z.hitTest(1, 1);
+loadMovieNum("child.swf", 0);`,
+      {
+        fetch: files({
+          "child.swf": movie(
+            `var upper = createEmptyMovieClip("A", 1); var lower = createEmptyMovieClip("b", 2); lower._name = "a";
+upper._x = 10; lower._x = 20;
+function at(c) { var p = {x: 1, y: 0}; c.localToGlobal(p); return p.x; }
+trace(at(upper) + " " + at(lower)); lower.swapDepths(7); trace(upper.getDepth() + " " + lower.getDepth());`,
+            version,
+          ),
+        }),
+      },
+      main,
+    );
+    await played.deliver();
+    played.player.tick();
+    played.player.tick();
+    assert.deepEqual(take(played), expected, `SWF ${version} in place of ${main}`);
   }
 });

@@ -27,6 +27,22 @@ createEmptyMovieClip("driver", 9000).onEnterFrame = function () {
   for (var i = 0; i < 200000; i++) { ${inner} }
 };`;
 
+/** `count` siblings of a drawn square, each asked for a hit, its place on the stage and its bounds a frame, `each` after. */
+const byPath = (count: number, each: string) => `var n = 0; var all = [];
+for (var i = 0; i < ${count}; i++) {
+  var c = createEmptyMovieClip("bullet" + i, i); c._x = i % 90; all.push(c);
+  c.beginFill(255); c.lineTo(9, 0); c.lineTo(9, 9); c.lineTo(0, 9); c.endFill();
+}
+createEmptyMovieClip("driver", 9000).onEnterFrame = function () { _root.frame(); };
+frame = function () {
+  for (var i = 0; i < ${count}; i++) {
+    var c = all[i];
+    if (c.hitTest(40, 5, false)) { c._y = 1; }
+    var p = {x: 0, y: 0}; c.localToGlobal(p); c.getBounds(_root);
+    ${each}
+  }
+};`;
+
 /** Each scene's script, and the frames it is warmed up and timed over. */
 const SCENES: Record<string, [string, number, number]> = {
   // Clips.
@@ -69,6 +85,32 @@ const SCENES: Record<string, [string, number, number]> = {
     60,
   ],
   added: [sets("var o;", "var p = {x: i, y: i};"), 40, 60],
+  // The natives that take a clip by its path (docs/avm1.md): each of many siblings, their names
+  // their own, asked in a frame, while nothing comes or goes and while clips do.
+  paths: [byPath(1000, ""), 100, 200],
+  pathsMade: [
+    byPath(1000, `if (i % 50 == 0) { n++; attachMovie("clip", "n" + n, 5000 + i); }`),
+    100,
+    200,
+  ],
+  pathsFew: [
+    byPath(100, `if (i % 5 == 0) { n++; attachMovie("clip", "n" + n, 5000 + i); }`),
+    600,
+    1500,
+  ],
+  // Sorted by depth each frame, as a game sorts what stands before what, and asked for a hit.
+  sorted: [
+    `var k = 0; for (var i = 0; i < 300; i++) { attachMovie("clip", "u" + i, 1000 + i); }
+createEmptyMovieClip("driver", 9000).onEnterFrame = function () { _root.frame(); };
+frame = function () {
+  k++;
+  for (var i = 0; i < 300; i++) {
+    var c = _root["u" + i]; c.swapDepths(1000 + ((i * 7 + k) % 300)); c.hitTest(5, 5);
+  }
+};`,
+    300,
+    900,
+  ],
 };
 
 const median = (v: number[]) => [...v].sort((x, y) => x - y)[Math.floor(v.length / 2)];

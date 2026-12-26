@@ -2355,7 +2355,9 @@ look("asked", loaded);`,
  * few events after `n` is gone or 0: before a load into the clip, after it
  * failed, once the clip is unloaded, and after a load of what is no SWF;
  * and what a function made there does. A SWF 5's handler runs on a failed
- * clip as SWF 4 code.
+ * clip as SWF 4 code; its clip is not unloaded, as a SWF 5 that is the main
+ * movie, as here, asks for the directory then, and one adl's harness loads
+ * does not.
  */
 function avm1FailedLoad(version: number): Uint8Array {
   const handler = `
@@ -2368,7 +2370,7 @@ if (n == 3) {
   frames[0] = `mark = "mark";`;
   frames[5] = `loadMovie("missing.swf", "placed");`;
   frames[11] = `placed.n = 0;`;
-  frames[16] = `trace(placed._currentframe + "/" + placed._totalframes); unloadMovie("placed");`;
+  frames[16] = `trace(placed._currentframe + "/" + placed._totalframes);${version > 5 ? ` unloadMovie("placed");` : ""}`;
   frames[23] = `trace(placed._currentframe + "/" + placed._totalframes); loadMovie("text.txt", "placed");`;
   frames[29] = `placed.n = 0;`;
   frames[35] = `trace(placed._currentframe + "/" + placed._totalframes); stop();`;

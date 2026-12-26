@@ -122,7 +122,7 @@ export class ScriptClips {
 
   /**
    * duplicateMovieClip and CloneSprite: a new one of `d`'s character, or an
-   * empty clip for a script's, beside it at timeline depth `depth` as
+   * empty clip or field for a script's, beside it at timeline depth `depth` as
    * `name`, with its matrix, colour and clip actions; null where `d` has
    * no clip for a parent or the depth is out of range.
    */
@@ -143,6 +143,13 @@ export class ScriptClips {
       child = displayFor(character, parent.library, false, "script");
     } else if (d instanceof MovieClip) {
       child = new MovieClip(EMPTY_TIMELINE, parent.library, "script");
+    } else if (d instanceof TextObject) {
+      // Of a script's field, whose size and all else are its own, an empty one (Flash Player 32).
+      const field = new TextObject(null, true, parent.library);
+      field.type = "input";
+      field.width = 0;
+      field.height = 0;
+      child = field;
     } else {
       return null;
     }

@@ -15,6 +15,7 @@ import { type Edges, hitsBox, hitsObject } from "../../display/box-hits.js";
 import {
   ButtonObject,
   CONTENT,
+  type Container,
   type DisplayObject,
   EMPTY_TIMELINE,
   fieldOffset,
@@ -36,7 +37,7 @@ import {
   transformTwips,
   twipsMatrix,
 } from "../../display/twips.js";
-import { asciiLower, childByName, slashPathOf } from "../paths.js";
+import { asciiLower, ChildNames, childByName, slashPathOf } from "../paths.js";
 import type { Avm1Swf, Handler } from "../swf.js";
 import { blendModeOf, storeOf } from "./BitmapData.js";
 import { drawingMethods } from "./drawing.js";
@@ -399,7 +400,7 @@ const PROPERTIES: [string, DisplayProperty][] = [
         );
         if (name !== f.target.name) {
           f.movie.renaming(f.target);
-          f.target.name = name;
+          f.target.rename(name);
         }
       },
     },
@@ -701,6 +702,8 @@ export class ClipNative implements avm1.DisplayNative {
    * function of a removed loader's asks at each call (ScriptFunction).
    */
   private missed = -1;
+  /** parentage's count as its path last found itself, -1 before. */
+  private foundAt = -1;
   /** The last rectangle its `scrollRect` was set to, which one cleared comes back to. */
   scrollRect: Rect = NO_SCROLL;
   /** A clip's clip actions, from its place or the clip it duplicates; null for none. */
@@ -813,6 +816,61 @@ export class ClipNative implements avm1.DisplayNative {
     return this.movie.faceOf(d);
   }
 
+  found(): avm1.Avm1Object | null {
+    const { movie, target } = this;
+    if (this.foundAt !== parentage.changes && movie.removed(target)) {
+      return this.live();
+    }
+
+    if (this.atItsPath()) {
+      return movie.faceOf(target);
+    }
+
+    const { parent } = target;
+    if (parent !== null && nativeOf(parent)?.atItsPath()) {
+      const first = this.namesOf(parent).at(target);
+      if (first !== null) {
+        return movie.faceOf(first);
+      }
+    }
+
+    // Flash reads the path again: "" finds what holds it. One with `/` or `:` is not followed.
+    const path = movie.pathOf(target);
+    const at = /[/:]/.test(path) ? null : movie.atPath(path.replace(/(?<!\.)\.$/, ""));
+    return at === null ? null : movie.faceOf(at);
+  }
+
+  /** Whether its path finds itself, its name and those of the clips around it each the first in its parent. */
+  private atItsPath(): boolean {
+    if (this.foundAt === parentage.changes) {
+      return true;
+    }
+
+    // A level's parent is no clip.
+    const { movie, target } = this;
+    const holder = target.parent === null ? null : nativeOf(target.parent);
+    const finds =
+      holder === null
+        ? movie.levelOf(target) !== null
+        : this.namesOf(target.parent as Container).at(target) === target && holder.atItsPath();
+    if (!finds) {
+      return false;
+    }
+
+    this.foundAt = parentage.changes;
+    return true;
+  }
+
+  private namesOf(parent: Container): ChildNames {
+    // Another main movie in level 0 brings its own rule of case.
+    const caseSensitive = this.movie.version > 6;
+    if (parent.names?.caseSensitive !== caseSensitive) {
+      parent.names = new ChildNames(parent, caseSensitive);
+    }
+
+    return parent.names;
+  }
+
   samePath(other: avm1.DisplayNative): boolean {
     let a: DisplayObject | null = this.target;
     let b = other.target as DisplayObject | null;
@@ -873,6 +931,21 @@ function clipOf(self: Value): MovieClip | null {
   const live = self.display.live();
   const d = live?.display?.target;
   return d instanceof MovieClip ? d : null;
+}
+
+/** The clip a method was called on, or the one in its place since: what a path given as text is read from. */
+function calledOn(self: Value): DisplayObject | null {
+  const d = self instanceof avm1.Avm1Object ? self.display?.live()?.display?.target : null;
+  return (d as DisplayObject | undefined) ?? null;
+}
+
+/**
+ * What is at the path of `self`, a clip, a button or a field, which the
+ * methods that take a clip by its path act on (Flash Player 32).
+ */
+function foundOf(self: Value): DisplayObject | null {
+  const d = self instanceof avm1.Avm1Object ? self.display?.found()?.display?.target : null;
+  return (d as DisplayObject | undefined) ?? null;
 }
 
 /**
@@ -1023,7 +1096,7 @@ function rectOf(value: Value, version: number): Rect | null {
   return { xMin: x, yMin: y, xMax: x + width, yMax: y + height };
 }
 
-/** The display object a method's argument names from `start`: a clip's AVM1 object, or a path. */
+/** The display object a method's argument names from `start`: what is at the path of a clip's AVM1 object, or a path. */
 export function targetOf(
   movie: Movie,
   start: DisplayObject,
@@ -1031,7 +1104,7 @@ export function targetOf(
   version: number,
 ): DisplayObject | null {
   if (value instanceof avm1.Avm1Object && value.display !== null) {
-    return value.display.target as DisplayObject;
+    return (value.display.found()?.display?.target as DisplayObject | undefined) ?? null;
   }
 
   const path = avm1.stringOf(value, version);
@@ -1079,20 +1152,28 @@ export function movieClipClass(movie: Movie): {
     () => undefined,
   );
 
-  const method = (
+  type Method<T> = (clip: T, args: Value[], version: number, self: Value) => Value;
+  const define = <T>(
     name: string,
     flags: number,
-    fn: (clip: MovieClip, args: Value[], version: number) => Value,
-  ) => {
+    of: (self: Value) => T | null,
+    none: Value,
+    fn: Method<T>,
+  ) =>
     proto.define(
       name,
       realm.method((self, args, version) => {
-        const clip = clipOf(self);
-        return clip === null ? undefined : fn(clip, args, version);
+        const clip = of(self);
+        return clip === null ? none : fn(clip, args, version, self);
       }),
       avm1.DONT_ENUM | avm1.DONT_DELETE | flags,
     );
-  };
+  const method = (name: string, flags: number, fn: Method<MovieClip>) =>
+    define(name, flags, clipOf, undefined, fn);
+  // One that acts on what is at the path of the clip it is called on (ClipNative.found), and
+  // gives `none` where there is nothing. A path it is given is read from the clip itself.
+  const pathMethod = (name: string, flags: number, none: Value, fn: Method<DisplayObject>) =>
+    define(name, flags, foundOf, none, fn);
 
   proto.define("useHandCursor", true, avm1.DONT_ENUM);
   proto.define("enabled", true, avm1.DONT_ENUM);
@@ -1115,11 +1196,11 @@ export function movieClipClass(movie: Movie): {
     // A SWF 5 gets nothing back, as from duplicateMovieClip (adl).
     return version < 6 || child === null ? undefined : (give(child) ?? undefined);
   });
-  method("swapDepths", 0, (clip, args, version) => {
+  pathMethod("swapDepths", 0, undefined, (clip, args, version) => {
     swapDepths(movie, clip, args[0], version);
     return undefined;
   });
-  method("localToGlobal", 0, (clip, args, version) => {
+  pathMethod("localToGlobal", 0, undefined, (clip, args, version) => {
     const p = pointOf(args[0]);
     if (p !== null) {
       const m = toStageTwips(clip, movie.root.parent);
@@ -1130,7 +1211,7 @@ export function movieClipClass(movie: Movie): {
 
     return undefined;
   });
-  method("globalToLocal", 0, (clip, args, version) => {
+  pathMethod("globalToLocal", 0, undefined, (clip, args, version) => {
     const p = pointOf(args[0]);
     if (p !== null) {
       const m = invertTwips(toStageTwips(clip, movie.root.parent));
@@ -1147,7 +1228,7 @@ export function movieClipClass(movie: Movie): {
     // Never asked, as every clip is of a SWF.
     running: () => movie.version >= 11,
   };
-  method("hitTest", 0, (clip, args, version) => {
+  pathMethod("hitTest", 0, false, (clip, args, version, self) => {
     if (args.length > 1) {
       const x = avm1.toNumber(args[0], version);
       const y = avm1.toNumber(args[1], version);
@@ -1172,7 +1253,7 @@ export function movieClipClass(movie: Movie): {
     }
 
     if (args.length === 1) {
-      const other = targetOf(movie, clip, args[0], version);
+      const other = targetOf(movie, calledOn(self) ?? clip, args[0], version);
       return other !== null && hitsObject(clip, other, movie.root.parent, edges);
     }
 
@@ -1186,8 +1267,9 @@ export function movieClipClass(movie: Movie): {
       version,
     ),
   );
-  method("getBounds", 0, (clip, args, version) => {
-    const target = args.length > 0 ? targetOf(movie, clip, args[0], version) : clip;
+  pathMethod("getBounds", 0, undefined, (clip, args, version, self) => {
+    const target =
+      args.length > 0 ? targetOf(movie, calledOn(self) ?? clip, args[0], version) : clip;
     return target === null ? undefined : boundsObject(movie, clip, target, true, version);
   });
   // A sprite's are its tags', a SWF's root's the SWF's, or a load's as it comes.
@@ -1226,8 +1308,9 @@ export function movieClipClass(movie: Movie): {
     movie.loadMovie(clip, url, form);
     return undefined;
   });
+  // As a load of an empty URL, which a main movie up to SWF 5 asks for (Flash Player 32).
   method("unloadMovie", 0, (clip) => {
-    movie.unloadMovie(clip);
+    movie.loadMovie(clip, "", null);
     return undefined;
   });
   method("play", 0, (clip) => {
@@ -1416,8 +1499,9 @@ export function movieClipClass(movie: Movie): {
     const version = movie.swfOf(clip).version;
     return version > 0 ? version : -1;
   });
-  method("getRect", avm1.VERSION_8, (clip, args, version) => {
-    const target = args.length > 0 ? targetOf(movie, clip, args[0], version) : clip;
+  pathMethod("getRect", avm1.VERSION_8, undefined, (clip, args, version, self) => {
+    const target =
+      args.length > 0 ? targetOf(movie, calledOn(self) ?? clip, args[0], version) : clip;
     return target === null ? undefined : boundsObject(movie, clip, target, false, version);
   });
   method("createEmptyMovieClip", avm1.VERSION_6, (clip, args, version) => {
@@ -1443,7 +1527,7 @@ export function movieClipClass(movie: Movie): {
 }
 
 /** swapDepths: to a depth, or to where a sibling is, swapping with what is there. */
-function swapDepths(movie: Movie, clip: MovieClip, arg: Value, version: number): void {
+function swapDepths(movie: Movie, clip: DisplayObject, arg: Value, version: number): void {
   const parent = clip === movie.root ? null : clip.parent;
   if (movie.removed(clip) || !(parent instanceof MovieClip)) {
     return;
@@ -1468,7 +1552,11 @@ function swapDepths(movie: Movie, clip: MovieClip, arg: Value, version: number):
 
   const other = parent.depths.get(depth);
   if (other !== undefined) {
-    parent.swapChildren(clip, other);
+    if (parent.swapChildren(clip, other)) {
+      // What is at a path may be another object (ClipNative.found).
+      parentage.changes++;
+    }
+
     parent.depths.set(from, other);
     other.depth = from;
     // The clip swapped away is the script's too: the timeline no longer
