@@ -139,6 +139,7 @@ export default defineConfig({
               label: "Replace Flash embeds",
             },
             { slug: "docs/play-an-air-application-in-a-page", label: "AIR in the browser" },
+            { slug: "docs/play-the-flash-on-websites", label: "Chrome extension" },
           ],
         },
         {
