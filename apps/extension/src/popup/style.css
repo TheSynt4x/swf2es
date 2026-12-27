@@ -1,30 +1,26 @@
-:root {
-  color-scheme: light dark;
-  --accent: #d9480f;
-  font:
-    14px / 1.35 system-ui,
-    sans-serif;
-}
+@import "../shared/look.css";
 
 body {
-  width: 320px;
-  margin: 0;
-  padding: 14px 16px 16px;
+  width: 344px;
 }
 
-h1 {
-  margin: 0 0 6px;
-  font-size: 15px;
+.card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
 }
 
-label:not(.field) {
+.card label {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 10px 0;
-  border-top: 1px solid light-dark(#e5e5e5, #444);
+  padding: 12px 14px;
   cursor: pointer;
+}
+
+.card label + label {
+  border-top: 1px solid var(--border);
 }
 
 b,
@@ -37,90 +33,142 @@ b {
 }
 
 small {
-  color: light-dark(#666, #aaa);
+  color: var(--muted);
+  font-size: 12px;
 }
 
 input[type="checkbox"] {
   appearance: none;
+  display: flex;
+  box-sizing: border-box;
   flex: none;
+  align-items: center;
   width: 36px;
   height: 20px;
   margin: 0;
+  padding: 2px;
+  border: 1px solid var(--muted);
   border-radius: 10px;
-  background: light-dark(#8a8a8a, #777);
+  color: var(--muted);
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background-color 0.15s ease;
 }
 
 input[type="checkbox"]::before {
-  content: "";
-  display: block;
-  width: 16px;
-  height: 16px;
-  margin: 2px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  background: #fff;
-  transition: translate 0.15s;
+  background: currentColor;
+  content: "";
+  transition: translate 0.15s ease;
 }
 
 input[type="checkbox"]:checked {
-  background: var(--accent);
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--bg);
 }
 
 input[type="checkbox"]:checked::before {
   translate: 16px;
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+@media (forced-colors: active) {
+  input[type="checkbox"]::before {
+    background: ButtonText;
+  }
 }
 
-button {
+#reload {
   width: 100%;
-  margin-top: 6px;
-  padding: 8px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--accent);
-  color: #fff;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
+  margin-top: 10px;
 }
 
 details {
-  margin-top: 6px;
-  padding-top: 10px;
-  border-top: 1px solid light-dark(#e5e5e5, #444);
+  margin-top: 14px;
 }
 
 summary {
+  color: var(--muted);
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+}
+
+summary:hover,
+details[open] > summary {
+  color: var(--text);
 }
 
 p,
 output {
   margin: 8px 0;
-  color: light-dark(#666, #aaa);
+  color: var(--muted);
   font-size: 12px;
 }
 
 output {
   display: block;
-  color: inherit;
+  color: var(--text);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 output.bad {
-  color: light-dark(#c92a2a, #ff8787);
+  color: var(--bad);
+}
+
+code {
+  display: block;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+#own {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 3px 11px 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+#own:empty {
+  display: none;
+}
+
+#own::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+#own.on {
+  border-color: var(--tint-border);
+  background: var(--tint);
+  color: var(--text);
+}
+
+#own.on::before {
+  background: light-dark(#2b8a3e, #51cf66);
 }
 
 .field {
   display: block;
-  margin-top: 10px;
+  margin: 10px 0;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -128,24 +176,29 @@ output.bad {
 textarea {
   box-sizing: border-box;
   width: 100%;
-  margin-top: 3px;
-  padding: 6px 8px;
-  border: 1px solid light-dark(#aaa, #666);
-  border-radius: 5px;
-  background: light-dark(#fff, #222);
-  color: inherit;
-  font:
-    12px / 1.4 ui-monospace,
-    monospace;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 textarea {
   resize: vertical;
 }
 
+::placeholder {
+  color: var(--muted);
+}
+
 h2 {
-  margin: 14px 0 4px;
+  margin: 16px 0 6px;
   font-size: 13px;
+  font-weight: 600;
 }
 
 ul {
@@ -159,47 +212,15 @@ li {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 4px 0;
   font-size: 12px;
   overflow-wrap: anywhere;
 }
 
 li button {
-  width: auto;
-  padding: 2px 8px;
-  background: none;
-  color: inherit;
-  text-decoration: underline;
-}
-
-code {
-  display: block;
-  padding: 7px 9px;
-  border-radius: 5px;
-  background: light-dark(#f1f1f1, #333);
-  font:
-    12px ui-monospace,
-    monospace;
-  user-select: all;
-}
-
-#own {
-  display: block;
-  margin-top: 8px;
+  flex: none;
+  padding: 3px 10px;
   font-size: 12px;
-}
-
-#own::before {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 6px;
-  border-radius: 50%;
-  background: light-dark(#aaa, #777);
-}
-
-#own.on::before {
-  background: #2f9e44;
 }
 
 .row {
@@ -208,7 +229,5 @@ code {
 }
 
 .row button {
-  width: auto;
-  margin-top: 3px;
-  padding: 4px 12px;
+  margin-top: 4px;
 }

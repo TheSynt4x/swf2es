@@ -193,6 +193,18 @@ if (group === "flash") {
     assert.equal(childRequest()?.path, "/child.swf", "resolved against the page");
     assert.equal(childRequest()?.cookie, "session=secret");
   });
+  await test("swf2es's intro shows without a progress bar, lets clicks through, then goes", async () => {
+    await open("embed");
+    const intro = () => playerFrame()?.locator("#intro");
+    await until("the intro", () => intro()?.isVisible());
+    assert.equal(await intro()?.locator("i").isVisible(), false, "a fast load has a bar");
+    const hit = await playerFrame()?.evaluate(
+      () => document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest("#intro")?.id,
+    );
+    assert.equal(hit, undefined, "it takes the click");
+    await until("it to go", async () => (await intro()?.count()) === 0);
+    assert.equal(await until("the movie to play", state), "playing");
+  });
   await test("a saved game is there on the next visit", async () => {
     const before = await until("a save", async () => (await saves())[0]);
     assert.match(before[0], new RegExp(`^save:page.test:${PORT}\\|`));

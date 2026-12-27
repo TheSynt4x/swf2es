@@ -15,6 +15,10 @@ With the first on, a site's Flash tags are played by swf2es even where the
 site has Ruffle, which leaves them alone once it finds a Flash plug-in. A
 change applies to pages loaded after it. Games save as they did in Flash.
 
+As a movie starts, swf2es's logo shows over it for a second. The game does
+not wait for it, and gets the clicks. A moving bar joins it only if
+the movie is still loading by then. Movies under 160 by 90 pixels have none.
+
 ## Install
 
 It is in no store yet. From a checkout:

@@ -40,7 +40,7 @@ async function prompt(asked: Asked, port: number): Promise<boolean | null> {
     url: `${chrome.runtime.getURL("src/prompt/index.html")}?${query}`,
     type: "popup",
     width: 440,
-    height: 330,
+    height: 390,
   });
   return new Promise((resolve) => {
     const done = (answer: boolean | null) => {

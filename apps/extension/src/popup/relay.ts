@@ -76,6 +76,7 @@ async function showGrants(): Promise<void> {
       text.textContent = `${grant.allowed ? "Allowed" : "Blocked"}: ${new URL(grant.page).host} → ${grant.host}`;
       const forget = document.createElement("button");
       forget.type = "button";
+      forget.className = "quiet";
       forget.textContent = "Forget";
       forget.addEventListener("click", async () => {
         await removeGrant(grant);

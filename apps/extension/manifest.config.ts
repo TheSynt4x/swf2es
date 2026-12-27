@@ -1,6 +1,14 @@
 import { defineManifest } from "@crxjs/vite-plugin";
 import pkg from "./package.json" with { type: "json" };
 
+// The site's icon.svg, drawn at each size.
+const icons = {
+  16: "icon-16.png",
+  32: "icon-32.png",
+  48: "icon-48.png",
+  128: "icon-128.png",
+};
+
 // The sandboxed player page is added in vite.config.ts.
 export default defineManifest({
   manifest_version: 3,
@@ -11,8 +19,8 @@ export default defineManifest({
   key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmULQOrqw0rDgQri2SqsRznF07hC90U67zDCktAFHf3yVqhtD1kZkiId3/6tmPToTJc39qpsLq09ZA1OAXkLW1YexTbRp1p2oCgZXxNByQDNnAPMrYCkBvhxdJRCAlkMd0de7wXRjl2cUpJnOfsTT1LfRtz8+F1BNnso/tWvfopBiiPbbmn2rTzW6My28k5RF+64dy5+nbClFU7cKAX4HZA4LIGbJ/Solcz1csF1o7nJLqC4LTDGuXguYJPARcdBNPsshXzKkP6P1JUepg/zG4YER8pRVzryDbGKg2UdcI3l+ECUIA8FX/4JzzDq9/fpQC0vXJ8sI3EwUkiPP9dWCyQIDAQAB",
   // Local Network Access, which src/background/cross-site.ts relies on.
   minimum_chrome_version: "142",
-  icons: { 128: "icon.png" },
-  action: { default_icon: { 128: "icon.png" }, default_popup: "src/popup/index.html" },
+  icons,
+  action: { default_icon: icons, default_popup: "src/popup/index.html" },
   background: { service_worker: "src/background/main.ts", type: "module" },
   content_scripts: [
     {

@@ -6,21 +6,26 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <h1>swf2es</h1>
-    <label>
-      <span>
-        <b>Replace Flash objects</b>
-        <small>The original &lt;object&gt; and &lt;embed&gt; tags</small>
-      </span>
-      <input type="checkbox" name="flash" />
-    </label>
-    <label>
-      <span>
-        <b>Replace Ruffle</b>
-        <small>Play with swf2es where a site uses Ruffle</small>
-      </span>
-      <input type="checkbox" name="ruffle" />
-    </label>
+    <header>
+      <img src="/icon-128.png" alt="" />
+      <h1>swf2es</h1>
+    </header>
+    <div class="card">
+      <label>
+        <span>
+          <b>Replace Flash objects</b>
+          <small>The original &lt;object&gt; and &lt;embed&gt; tags</small>
+        </span>
+        <input type="checkbox" name="flash" />
+      </label>
+      <label>
+        <span>
+          <b>Replace Ruffle</b>
+          <small>Play with swf2es where a site uses Ruffle</small>
+        </span>
+        <input type="checkbox" name="ruffle" />
+      </label>
+    </div>
     <button type="button" id="reload" hidden>Reload page to apply</button>
     <details>
       <summary>Online games</summary>
@@ -47,7 +52,7 @@
           Try it with a game server
           <span class="row">
             <input name="server" spellcheck="false" autocomplete="off" placeholder="game.example:5588" />
-            <button type="button" id="test">Test</button>
+            <button type="button" id="test" class="quiet">Test</button>
           </span>
         </label>
         <output></output>

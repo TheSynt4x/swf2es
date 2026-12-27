@@ -1,0 +1,108 @@
+/*
+ * The look of swf2es.dev (apps/site/astro/styles/site.css) for the extension's own pages: the
+ * site's colours, by the system's theme, and its two fonts.
+ */
+@font-face {
+  font-family: "Inter Variable";
+  font-weight: 100 900;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-weight: 100 800;
+  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2")
+    format("woff2");
+}
+
+:root {
+  color-scheme: light dark;
+  --text: light-dark(#0e1220, #f4f5f7);
+  --muted: light-dark(#5a6073, #a3a8b3);
+  --border: light-dark(#dfe2ea, #24262e);
+  --edge: light-dark(#cfd4e0, #2a2d36);
+  --bg: light-dark(#fdfdfe, #0d0e12);
+  --panel: light-dark(#f6f7fa, #121318);
+  --card: light-dark(#fff, #14151a);
+  --brand: light-dark(#1f5fbf, #6e9bff);
+  --tint: light-dark(#ebf1fc, #161b2a);
+  --tint-border: light-dark(#c9d8f3, #26314f);
+  --button: #1f5fbf;
+  --button-hover: #2a6fd6;
+  --bad: light-dark(#c92a2a, #ff8787);
+  --mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* The font is set here as Chrome gives the body of an extension's page one of its own. */
+body {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 16px;
+  font:
+    14px / 1.45 "Inter Variable",
+    system-ui,
+    sans-serif;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 14px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+header img {
+  width: 26px;
+  height: 26px;
+}
+
+h1 {
+  margin: 0;
+  font: inherit;
+}
+
+button {
+  padding: 8px 16px;
+  border: 1px solid var(--button);
+  border-radius: 8px;
+  background: var(--button);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+button:hover:enabled {
+  border-color: var(--button-hover);
+  background: var(--button-hover);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.quiet {
+  border-color: var(--edge);
+  background: var(--card);
+  color: var(--text);
+}
+
+button.quiet:hover:enabled {
+  border-color: var(--muted);
+  background: var(--card);
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
