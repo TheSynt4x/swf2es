@@ -233,3 +233,164 @@ test("a clip in button mode consumes its child's nonselectable text as artwork",
     movie.player.destroy();
   }
 });
+
+test("a text field makes a button of its clip or its button by its whole box, as in Flash", async () => {
+  // Each clip a field 100 by 24 alone, 140 apart; what is pressed is what Flash Player 32's
+  // mouse pressed.
+  const movie = await play(
+    `
+    var names = ["plain", "empty", "selectable", "input", "nested", "hidden", "hiddenClip", "clear",
+      "masked", "byArea", "area", "under", "over"];
+    function field(c) { c.createTextField("t", 1, 0, 0, 100, 24); c.t.text = "Hi"; c.t.selectable = false; }
+    function box(c, right) { c.beginFill(0, 100); c.lineTo(right, 0); c.lineTo(right, 24); c.lineTo(0, 24); c.lineTo(0, 0); c.endFill(); }
+    for (var i = 0; i < names.length; i++) {
+      var c = _root.createEmptyMovieClip(names[i], i + 10);
+      c._x = 20 + i * 140;
+      c._y = 20;
+      c.onPress = function() { trace("press " + this._name); };
+      if (c != nested && c != hiddenClip && c != byArea && c != under) { field(c); }
+    }
+    empty.t.text = "";
+    selectable.t.selectable = true;
+    input.t.selectable = true;
+    input.t.type = "input";
+    field(nested.createEmptyMovieClip("inner", 1));
+    hidden.t._visible = false;
+    field(hiddenClip.createEmptyMovieClip("inner", 1));
+    hiddenClip.inner._visible = false;
+    clear.t._alpha = 0;
+    var half = _root.createEmptyMovieClip("half", 50);
+    box(half, 50);
+    half._x = masked._x;
+    half._y = masked._y;
+    masked.setMask(half);
+    byArea.hitArea = area;
+    delete area.onPress;
+    box(under, 100);
+    over._x = under._x;
+    delete over.onPress;
+    stop();`,
+  );
+  /** What a press on the clip `i` along at (x, y) from its corner traces. */
+  const press = (i: number, x: number, y: number) => {
+    const at = { x: 20 + i * 140 + x, y: 20 + y };
+    const pointer = movie.player.pointer;
+    assert.ok(pointer);
+    pointer.handle("move", at);
+    movie.player.tick();
+    pointer.handle("down", { ...at, button: 0 });
+    pointer.handle("up", { ...at, button: 0 });
+    movie.player.tick();
+    return take(movie);
+  };
+  try {
+    movie.player.tick();
+    const buttons = ["plain", "empty", "selectable", "input", "nested", "", "", "clear"];
+    for (const [i, name] of buttons.entries()) {
+      const expected = name ? [`press ${name}`] : [];
+      // On the text, in the box's blank part and on each of its edges.
+      for (const [x, y] of [
+        [6, 10],
+        [80, 10],
+        [0, 0],
+        [100, 24],
+      ]) {
+        assert.deepEqual(press(i, x, y), expected, `${name || i} at ${x}, ${y}`);
+      }
+
+      assert.deepEqual(press(i, 101, 10), []);
+      assert.deepEqual(press(i, 6, 25), []);
+    }
+
+    assert.deepEqual(press(8, 6, 10), ["press masked"]);
+    assert.deepEqual(press(8, 80, 10), []);
+    // The area's field takes the press for byArea, and byArea's own place none.
+    assert.deepEqual(press(9, 6, 10), []);
+    assert.deepEqual(press(10, 80, 10), ["press byArea"]);
+    // A field in a clip that is no button leaves the press to the one below.
+    assert.deepEqual(press(11, 80, 10), ["press under"]);
+  } finally {
+    movie.player.destroy();
+  }
+});
+
+test("what is hidden in a clip's hitArea takes a press, in the clip itself not, as in Flash", async () => {
+  const movie = await play(`
+    function box(c) { c.beginFill(0, 100); c.lineTo(100, 0); c.lineTo(100, 24); c.lineTo(0, 24); c.lineTo(0, 0); c.endFill(); }
+    var names = ["child", "deep", "area", "areaChild", "areaField", "areaUnder"];
+    for (var i = 0; i < names.length; i++) {
+      var c = _root.createEmptyMovieClip(names[i], i + 10);
+      c._y = i * 30;
+      c.onPress = function() { trace("press " + this._name); };
+      c.createEmptyMovieClip("a", 1).createEmptyMovieClip("b", 1);
+    }
+    box(child.a);
+    child.a._visible = false;
+    box(deep.a.b);
+    deep.a.b._visible = false;
+    box(area.a);
+    area.a._visible = false;
+    area.hitArea = area.a;
+    box(areaChild.a.b);
+    areaChild.a.b._visible = false;
+    areaChild.hitArea = areaChild.a;
+    areaField.a.createTextField("t", 2, 0, 0, 100, 24);
+    areaField.a.t._visible = false;
+    areaField.hitArea = areaField.a;
+    box(areaUnder.a.b);
+    areaUnder.a._visible = false;
+    areaUnder.hitArea = areaUnder.a.b;
+    stop();`);
+  try {
+    movie.player.tick();
+    const pressed = [0, 1, 2, 3, 4, 5].map((i) => {
+      const at = { x: 80, y: i * 30 + 10 };
+      movie.player.pointer?.handle("move", at);
+      movie.player.pointer?.handle("down", { ...at, button: 0 });
+      movie.player.pointer?.handle("up", { ...at, button: 0 });
+      movie.player.tick();
+      return take(movie);
+    });
+    assert.deepEqual(pressed, [
+      [],
+      [],
+      ["press area"],
+      ["press areaChild"],
+      ["press areaField"],
+      ["press areaUnder"],
+    ]);
+  } finally {
+    movie.player.destroy();
+  }
+});
+
+test("_droptarget names the innermost clip or text field under the pointer, in a button too", async () => {
+  const movie = await play(`
+    var a = _root.createEmptyMovieClip("a", 1);
+    a.onPress = function() {};
+    var inner = a.createEmptyMovieClip("inner", 1);
+    inner.beginFill(0, 100);
+    inner.lineTo(40, 0);
+    inner.lineTo(40, 40);
+    inner.lineTo(0, 40);
+    inner.lineTo(0, 0);
+    a.createTextField("t", 2, 50, 0, 40, 24);
+    a.t.selectable = false;
+    var dragged = _root.createEmptyMovieClip("dragged", 9);
+    dragged.startDrag(true);
+    _root.onMouseUp = function() { trace(dragged._droptarget); };
+    stop();`);
+  try {
+    movie.player.tick();
+    const seen = [20, 70, 45].map((x) => {
+      movie.player.pointer?.handle("move", { x, y: 10 });
+      movie.player.pointer?.handle("down", { x, y: 10, button: 0 });
+      movie.player.pointer?.handle("up", { x, y: 10, button: 0 });
+      movie.player.tick();
+      return take(movie);
+    });
+    assert.deepEqual(seen, [["/a/inner"], ["/a/t"], [""]]);
+  } finally {
+    movie.player.destroy();
+  }
+});

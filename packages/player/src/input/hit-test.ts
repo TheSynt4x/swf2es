@@ -150,9 +150,10 @@ export function pointerTarget(
   // Off for the checked build's pick again in full.
   let pruned = true;
 
-  // Whether `d`'s artwork is under (lx, ly), in its parent's space, its children's included.
-  const drawn = (d: DisplayObject, px: number, py: number): boolean => {
-    if (!d.visible || d.clipDepth > 0 || d.maskOf || !toLocal(d, px, py)) {
+  // Whether `d`'s artwork is under (lx, ly), in its parent's space, its children's included;
+  // `state` for a button's hit test state, which counts hidden or not, as all in it does.
+  const drawn = (d: DisplayObject, px: number, py: number, state = false): boolean => {
+    if (!(d.visible || state) || d.clipDepth > 0 || d.maskOf || !toLocal(d, px, py)) {
       return false;
     }
 
@@ -168,7 +169,7 @@ export function pointerTarget(
 
     if (d instanceof Container) {
       for (const child of d.children) {
-        if (drawn(child, lx, ly)) {
+        if (drawn(child, lx, ly, state)) {
           return true;
         }
       }
@@ -208,7 +209,9 @@ export function pointerTarget(
       // what it draws would go round without end. What clips the button,
       // which those walks would have met, is asked of it here instead.
       if (holdsButton(area, d, stage)) {
-        return mouseEnabled(d) && drawn(area, lx, ly) && !clippedAt(d, probe, true) ? d : null;
+        return mouseEnabled(d) && drawn(area, lx, ly, true) && !clippedAt(d, probe, true)
+          ? d
+          : null;
       }
 
       const parent = area.parent;
@@ -216,7 +219,7 @@ export function pointerTarget(
       parentage.changes++;
       // A disabled button is missed, not passed up: what is under it gets the hit (Ruffle).
       try {
-        return mouseEnabled(d) && drawn(area, lx, ly) ? d : null;
+        return mouseEnabled(d) && drawn(area, lx, ly, true) ? d : null;
       } finally {
         area.parent = parent;
         parentage.changes++;
@@ -251,7 +254,7 @@ export function pointerTarget(
 
     const area = hitAreas.get(d);
     const areaHit =
-      area && area !== d ? () => hitsPoint(area, x, y, true, stage, quality, true) : null;
+      area && area !== d ? () => hitsPoint(area, x, y, true, stage, quality, "all") : null;
     if (areaHit && d.object?.$mouseChildren === false) {
       return areaHit() ? own(d) : null;
     }

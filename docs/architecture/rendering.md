@@ -528,7 +528,13 @@ across as for one down, nor in AVM1 as in AS3, where one down of 1, 2
 or 3 pixels is hit half a pixel further right; and a stage shown
 larger, whose points Flash takes to the pixels of the screen. A line
 ends by its caps, round, none or square, and its joints count as round.
-The shape test asks for a SWF's root above the object, the bounds test
+A text field is hit over its whole box, text there or not, hidden or
+clear, alone or in what is tested, and where it is by now rather than
+where it was last drawn, as a `Bitmap` is. It is asked of the point's
+pixel, not of a sample in it, the box's edges rounded to the samples of a
+pixel, a half to the even one, and in it (`inField`; the `text-hits` and
+`avm1-text-hits` cases); a turned field's edges are not rounded, which is
+not measured. The shape test asks for a SWF's root above the object, the bounds test
 does not; the stage counts as one, with the main SWF's `LoaderInfo`, so
 that what a script puts on the stage itself has the stage for its
 `root` and takes the pointer's hits, as a window over the whole movie

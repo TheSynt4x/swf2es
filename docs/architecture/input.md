@@ -337,7 +337,8 @@ headless one or a fast mouse more, and each picks from the whole list.
 A pointer that crosses a small object between two frames so sends it no
 `mouseOver`. A path's polygon, flattened for hit tests, is kept with it.
 A sprite with a `hitArea` is hit where the area draws, wherever the area
-is on the display list and shown or not, and not by its own drawing; its
+is on the display list, it and what is in it shown or not (as in a
+button's hit test state), and not by its own drawing; its
 interactive children still pick unless its `mouseChildren` is false, and
 an area off the list hits nothing. Ruffle stores AVM2's `hitArea` and
 picks without it. adl leaves the area's own `mouseEnabled` as it was
