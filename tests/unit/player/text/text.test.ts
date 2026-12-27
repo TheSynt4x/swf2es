@@ -288,3 +288,42 @@ test("crossed inline ends keep the innermost format until it closes", () => {
     [true, true, false, false],
   );
 });
+
+test("HTML ends at a tag with an attribute that has no quoted value", () => {
+  const read = (html: string) => {
+    const model = new TextModel(8);
+    model.setHtml(html, false);
+    return `${model.text} ${model.formats.map((f) => f.size).join()}`;
+  };
+  // As Flash Player 32 reads each, in AS3 and in SWF 6 and 8.
+  assert.equal(read("a<font size='20'>x</font>y"), "axy 12,20,12");
+  assert.equal(read('a<font size\n=\t"20"color="#ff0000" >x</font >y'), "axy 12,20,12");
+  assert.equal(read("a<font size='20' />x</font>y"), "axy 12,20,12");
+  for (const tag of [
+    "font size=20",
+    "font size='20' color=#ff0000",
+    "font size='20\"",
+    "font size='20' / ",
+    "font size='20' /x",
+    "font size='20',",
+    "font size=='20'",
+    "font ='20'",
+    "br clear",
+    "bx='1 2'",
+    "unknown x",
+  ]) {
+    assert.equal(read(`a<${tag}>x</font>y`), "a 12", tag);
+  }
+
+  assert.equal(read("a<b>x</b y>y"), "ax 12,12");
+  assert.equal(read("a<b>x</b y='5'>y"), "axy 12,12,12");
+  for (const passed of ["!DOCTYPE html", "!x y='>'", "!", "?xml version='1.0'?"]) {
+    assert.equal(read(`a<${passed}>b`), "ab 12,12", passed);
+  }
+
+  assert.equal(read("a<?xml version='1.0'>b"), "a 12");
+  assert.equal(read("a</>b"), "a 12");
+  // A name goes on to white space or an attribute's "=", whatever is in it.
+  assert.equal(read("a<font/size='20'>x</font>y"), "axy 12,12,12");
+  assert.equal(read("a<font data-size='20' 'size='20'>x</font>y"), "axy 12,12,12");
+});

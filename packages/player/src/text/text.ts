@@ -57,6 +57,12 @@ export const DEFAULT_FORMAT: CharFormat = {
 const NON_HTML_SPACE = /[^ \t\n\r]/;
 const LEADING_HTML_SPACE = /^[ \t\n\r]+/;
 const HTML_SPACE_RUN = /[ \t\n\r]{2,}|[\t\n\r]/g;
+// As Flash Player 32 reads them: each attribute has a quoted value, or the tag is
+// incomplete, and a name goes on to white space, an attribute's to its "=" too.
+const HTML_TAG =
+  /<(\/?)([^ \t\n\r/>]+(?:\/(?!>)[^ \t\n\r/>]*)*)(?=[ \t\n\r/>])((?:[ \t\n\r]*[^ \t\n\r=<>]+[ \t\n\r]*=[ \t\n\r]*(?:"[^"<]*"|'[^'<]*'))*)[ \t\n\r]*\/?>/y;
+const HTML_ATTRIBUTE = /([^ \t\n\r=]+)[ \t\n\r]*=[ \t\n\r]*(?:"([^"]*)"|'([^']*)')/g;
+const HTML_DECLARATION = /<(?:!(?:[^>"']|"[^"]*"|'[^']*')*|\?[^>]*\?)>/y;
 const HTML_TAGS = new Set(["p", "font", "b", "i", "u", "a", "textformat", "li", "span"]);
 
 const FORMAT_KEYS = Object.keys(DEFAULT_FORMAT) as (keyof CharFormat)[];
@@ -500,7 +506,6 @@ export class TextModel {
     const open: (string | StyledTag)[] = [];
     let hidden = 0;
 
-    const tag = /<(\/?)([^\t\n\r />]+)((?:[\t\n\r /](?:[^<>"']|"[^"<]*"|'[^'<]*')*)?)>/y;
     let at = 0;
     while (at < html.length) {
       const start = html.indexOf("<", at);
@@ -540,14 +545,24 @@ export class TextModel {
         continue;
       }
 
-      // Flash consumes unknown elements, but stops reading at an incomplete tag.
-      tag.lastIndex = start;
-      const m = tag.exec(html);
+      if (html[start + 1] === "!" || html[start + 1] === "?") {
+        HTML_DECLARATION.lastIndex = start;
+        if (!HTML_DECLARATION.test(html)) {
+          break;
+        }
+
+        at = HTML_DECLARATION.lastIndex;
+        continue;
+      }
+
+      // Flash passes over unknown elements, but stops reading at an incomplete tag.
+      HTML_TAG.lastIndex = start;
+      const m = HTML_TAG.exec(html);
       if (!m) {
         break;
       }
 
-      at = tag.lastIndex;
+      at = HTML_TAG.lastIndex;
       const closing = m[1] === "/";
       const name = m[2].toLowerCase();
       if (name === "br") {
@@ -1010,12 +1025,14 @@ function unescapeHtml(text: string): string {
   });
 }
 
-/** A tag's attributes by lower-case name, quoted with either quote or not. */
+/** A tag's attributes by lower-case name, the last of each. */
 function attributesOf(source: string): Record<string, string> {
   const out: Record<string, string> = {};
-  const attribute = /([a-zA-Z]+)\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/g;
-  for (let m = attribute.exec(source); m; m = attribute.exec(source)) {
-    out[m[1].toLowerCase()] = unescapeHtml(m[3] ?? m[4] ?? m[5] ?? "");
+  if (source.length) {
+    HTML_ATTRIBUTE.lastIndex = 0;
+    for (let m = HTML_ATTRIBUTE.exec(source); m; m = HTML_ATTRIBUTE.exec(source)) {
+      out[m[1].toLowerCase()] = unescapeHtml(m[2] ?? m[3]);
+    }
   }
 
   return out;
