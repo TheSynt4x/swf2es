@@ -142,6 +142,15 @@ var v = ["x", 3.7, null, undefined]; for (var i = 0; i < v.length; i++) {
   ]);
 });
 
+test("what a script stores on XML's prototype holds for no subclass's object, the first neither", async () => {
+  const played = await play(`
+XML.prototype.ignoreWhite = true; function X() { super(); } X.prototype.__proto__ = XML.prototype; X.prototype.__constructor__ = XML;
+function told(x) { x.parseXML("<a> <b/> </a>"); trace(x.ignoreWhite + " " + x.firstChild.childNodes.length); }
+told(new X()); told(new X()); told(new XML()); told(new X());`);
+
+  assert.deepEqual(take(played), ["false 3", "false 3", "true 1", "false 3"]);
+});
+
 test("an XML's idMap is its own from SWF 8, once it has read an id", async () => {
   const source = `var x = new XML("<a/>"); trace(typeof x.idMap); x.parseXML("<a id='q'/>"); var m = x.idMap;
 trace(typeof x.idMap + x.hasOwnProperty("idMap") + x.idMap.q); x.parseXML("<b id='r'/>"); trace((x.idMap == m) + " " + x.idMap.r);

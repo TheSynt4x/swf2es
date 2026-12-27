@@ -26,7 +26,7 @@ const atLeast = (a: Value, b: Value, v: number): boolean => !avm1.lessThan(a, b,
 
 /** `o.name(...args)`, a method found as code calls it; undefined where there is none. */
 const callMethod = (o: Value, name: string, args: Value[], version: number): Value =>
-  avm1.invoke(read(o, name, version), o, args, version);
+  o instanceof avm1.Avm1Object ? avm1.callMember(o, name, args, version) : undefined;
 
 /** `_global.flash.geom[name]`, as the realm has it now: undefined where there is none. */
 function geomClass(realm: avm1.Realm, name: string, version: number): Value {

@@ -392,7 +392,12 @@ cases), where it is not what Ruffle does:
   chain of three classes calls each level once. That is from SWF 7, a
   method a getter gives counting as found where the getter was; up to
   SWF 6 a method's `super` is the prototype above `this`'s wherever the
-  method was found, and `super.m()`'s one above that.
+  method was found, and `super.m()`'s one above that. A method the player
+  or a native class calls by name has the same (`callMember`): a
+  conversion's `toString` and `valueOf`, a listener's and a timer's, an
+  XML's `parseXML` and `onLoad`, what flash.geom's methods call of each
+  other's. `__resolve`'s and a watcher's `super` is the prototype above
+  the object's in every version.
 - `new` gives the object it made, whatever the constructor returns;
   `Function.call` and `apply` take null or undefined as the global
   object, a primitive boxed, and `apply` an array or anything with a
@@ -1064,10 +1069,10 @@ by `new`, by `super()` in a subclass or by a timeline or a script placing
 it: over what is there, and once to each prototype object, whichever of
 the classes comes first and whatever a script deletes since. A primitive
 in the prototype's place gets none (`avm1/prototypes.ts`; the corpus's
-`*_prototype_lazy`, Flash Player 32). An XML reads `ignoreWhite` and
-`contentType` as scripts stored them on its prototypes before the
-properties go over them, so that `XML.prototype.ignoreWhite = true` holds
-for every XML; from then on they are its own, as `loaded`, `status` and
+`*_prototype_lazy`, Flash Player 32). An XML takes `ignoreWhite` and
+`contentType` as scripts stored them on its own prototype, so that
+`XML.prototype.ignoreWhite = true` holds for every XML and for none of a
+subclass; from then on they are its own, as `loaded`, `status` and
 the declarations are, each kept as the type it has and left by undefined.
 `idMap` is its own from SWF 8, once it has read an `id`.
 

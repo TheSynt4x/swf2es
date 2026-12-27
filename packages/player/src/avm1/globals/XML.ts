@@ -453,7 +453,9 @@ export function xmlClass(host: XmlClassHost, nodes: XmlNodes): avm1.Avm1Function
   const constr = realm.classOf(
     proto,
     (self, args, v) => {
-      // As stored on its prototypes, by scripts before the first document, no getter asked.
+      // First, as the two are read as scripts stored them, no getter asked: that is still
+      // there under the property on this prototype, and hidden by it on one further up.
+      fillPrototype(self.proto, properties);
       const contentType = avm1.find(self, "contentType", v)?.value;
       const doc: Document = {
         root: new XmlNode(ELEMENT_NODE, null),
@@ -470,7 +472,6 @@ export function xmlClass(host: XmlClassHost, nodes: XmlNodes): avm1.Avm1Function
         parse(self, doc, avm1.stringOf(args[0], v), v);
       }
 
-      fillPrototype(self.proto, properties);
       return self;
     },
     () => undefined,
@@ -542,7 +543,7 @@ export function xmlClass(host: XmlClassHost, nodes: XmlNodes): avm1.Avm1Function
     if (src === undefined) {
       realm.callHandler(self, "onLoad", [false], v);
     } else {
-      call(self, "parseXML", [avm1.stringOf(src, v)], v);
+      avm1.callMember(self, "parseXML", [avm1.stringOf(src, v)], v);
       avm1.set(self, "loaded", true, v);
       realm.callHandler(self, "onLoad", [true], v);
     }
@@ -564,9 +565,4 @@ export function xmlClass(host: XmlClassHost, nodes: XmlNodes): avm1.Avm1Function
   };
 
   return constr;
-}
-
-/** `self[name](...args)` where it is a function. */
-function call(self: Obj, name: string, args: Value[], v: number): Value {
-  return avm1.invoke(avm1.get(self, name, v), self, args, v);
 }

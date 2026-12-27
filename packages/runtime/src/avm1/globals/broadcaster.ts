@@ -10,12 +10,13 @@
 import {
   Avm1Function,
   Avm1Object,
+  callMember,
   DONT_DELETE,
   DONT_ENUM,
-  foundDepth,
   get,
   invoke,
   lengthOf,
+  methodDepth,
   type Native,
   set,
   VERSION_6,
@@ -30,8 +31,7 @@ const HIDDEN = DONT_ENUM | DONT_DELETE | VERSION_6;
 /** `o.name(...args)`, as code calls a method. */
 function callMethod(o: Value, name: string, args: Value[], realm: Realm, version: number): Value {
   if (o instanceof Avm1Object) {
-    const method = get(o, name, version);
-    return invoke(method, o, args, version, Math.max(foundDepth, 1));
+    return callMember(o, name, args, version);
   }
 
   if (o === undefined || o === null) {
@@ -124,7 +124,7 @@ function tellListeners(
 
     const method = get(listener, name, version, listener, false);
     try {
-      invoke(method, listener, rest, version, Math.max(foundDepth, 1));
+      invoke(method, listener, rest, version, methodDepth(version));
     } finally {
       // A text field, its own first listener, is told of once, after the rest.
       if (listener !== self) {

@@ -33,6 +33,7 @@ import {
   get,
   invoke,
   keys,
+  methodDepth,
   nameOf,
   READ_ONLY,
   removeOwn,
@@ -777,11 +778,8 @@ function callMethod(cx: Activation, version: number): boolean {
     const method = cx.realm.primitiveMember(object as Primitive, key, version);
     st.push(invoke(method, object, args, version, 1, null));
   } else {
-    // A method found on the object itself is called as if found on its
-    // prototype; up to SWF 6 wherever it was found (adl).
     const method = get(object, key, version);
-    const depth = version < 7 ? 1 : Math.max(foundDepth, 1);
-    st.push(invoke(method, object, args, version, depth, object));
+    st.push(invoke(method, object, args, version, methodDepth(version), object));
     if (method instanceof ScriptFunction) {
       cx.host.returned?.();
     }
@@ -1244,7 +1242,7 @@ export class Runtime {
   ): boolean {
     return this.call(cx, () => {
       const method = get(object, name, version, object, false);
-      const depth = Math.max(foundDepth, 1);
+      const depth = methodDepth(version);
       if ((!accept || accept(method)) && method instanceof Avm1Function) {
         // Its `this` is a reference a script gets, whatever object the method was found on.
         if (object.display !== null) {

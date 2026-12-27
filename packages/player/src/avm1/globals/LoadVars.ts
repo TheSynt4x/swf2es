@@ -222,11 +222,6 @@ export function addRequestHeader(self: Obj, args: Value[], version: number): Val
   return undefined;
 }
 
-/** `self[name](...args)` where it is a function. */
-function call(self: Obj, name: string, args: Value[], v: number): Value {
-  return avm1.invoke(avm1.get(self, name, v), self, args, v);
-}
-
 const FIXED = avm1.DONT_ENUM | avm1.DONT_DELETE;
 
 /** `_global.LoadVars`. */
@@ -311,7 +306,7 @@ export function loadVarsClass(host: LoadHost): avm1.Avm1Function {
     const data = args[0];
     const success = data !== undefined && data !== null;
     if (success) {
-      call(self, "decode", [data], v);
+      avm1.callMember(self, "decode", [data], v);
       avm1.set(self, "loaded", true, v);
     }
 

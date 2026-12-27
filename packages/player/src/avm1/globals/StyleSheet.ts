@@ -147,7 +147,7 @@ export function styleSheetClass(host: LoadHost): avm1.Avm1Function {
       const result =
         data === null || data === undefined
           ? false
-          : avm1.invoke(avm1.get(self, "parse", version), self, [data], version);
+          : avm1.callMember(self, "parse", [data], version);
       avm1.set(self, "loaded", result, version);
       realm.callHandler(self, "onLoad", [result], version);
       return undefined;

@@ -628,6 +628,28 @@ export function handlersOf(o: Avm1Object): number {
 /** How far up its object's prototypes `get` found what it gave last, a getter's value too: 0 its own. */
 export let foundDepth = 0;
 
+/**
+ * How far up its object's prototypes the method `get` gave last was found,
+ * for its call: where its `super` starts. One found on the object itself
+ * is called as if found on its prototype, and up to SWF 6 one found
+ * anywhere is, whether code calls it or the player (Flash Player 32).
+ */
+export function methodDepth(version: number): number {
+  return version < 7 ? 1 : Math.max(foundDepth, 1);
+}
+
+/** `o[name](...args)`, a native calling a method as code does; undefined where it is no function. */
+export function callMember(
+  o: Avm1Object,
+  name: string,
+  args: Value[],
+  version: number,
+  resolving = true,
+): Value {
+  const method = get(o, name, version, o, resolving);
+  return invoke(method, o, args, version, methodDepth(version));
+}
+
 /** How many prototypes a lookup goes up; where there is one more, it disables the movie's actions (Flash Player 32). */
 export const DEPTH = 256;
 
@@ -737,8 +759,9 @@ export function get(
     p = p.protoFor(version);
   }
 
+  const value = resolving && resolvers ? resolve(o, name, version, self) : undefined;
   foundDepth = 0;
-  return resolving && resolvers ? resolve(o, name, version, self) : undefined;
+  return value;
 }
 
 function callGetter(p: Property, self: Value, version: number): Value {
@@ -784,7 +807,8 @@ function resolve(o: Avm1Object, name: string, version: number, self: Value): Val
       own.value instanceof Avm1Object &&
       own.value.typeOf() !== "movieclip"
     ) {
-      return invoke(own.value, self, [name], version);
+      // Its `super` starts above the object's prototype, wherever it was found (Flash Player 32).
+      return invoke(own.value, self, [name], version, 1);
     }
 
     p = p.protoFor(version);
@@ -819,7 +843,8 @@ export function watched(
   count.calls++;
   try {
     // adl names the property as it was first set, where there is one (`FOO` sets `foo`).
-    return invoke(w.callback, o, [own?.name ?? name, old, value, w.data], version);
+    // The callback's `super` is a method's of the object's prototype.
+    return invoke(w.callback, o, [own?.name ?? name, old, value, w.data], version, 1);
   } finally {
     count.calls--;
   }

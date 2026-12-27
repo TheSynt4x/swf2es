@@ -2140,7 +2140,7 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
           const method = avm1.get(o, name, this.version, o, false);
           result =
             method instanceof avm1.Avm1Function
-              ? avm1.invoke(method, o, args, this.version)
+              ? avm1.invoke(method, o, args, this.version, avm1.methodDepth(this.version))
               : fallback;
           after?.();
         }),

@@ -85,11 +85,13 @@ export function contextMenuClasses(realm: avm1.Realm): ContextMenus {
       // Both read anew for each item, as `this.customItems` and the copy's in a loop.
       const member = (o: avm1.Value, name: string) =>
         o instanceof avm1.Avm1Object ? get(o, name, v) : undefined;
+      const call = (o: avm1.Value, name: string, args: avm1.Value[]) =>
+        o instanceof avm1.Avm1Object ? avm1.callMember(o, name, args, v) : undefined;
       for (let i = 0; avm1.lessThan(i, member(get(self, "customItems", v), "length"), v); i++) {
         const item = member(get(self, "customItems", v), String(i));
         const items = get(copy, "customItems", v);
-        const copied = avm1.invoke(member(item, "copy"), item, [], v);
-        avm1.invoke(member(items, "push"), items, [copied], v);
+        const copied = call(item, "copy", []);
+        call(items, "push", [copied]);
       }
 
       return copy;

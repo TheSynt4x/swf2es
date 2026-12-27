@@ -28,6 +28,7 @@ import {
   Avm1Object,
   arraySet,
   type Boxer,
+  callMember,
   caseSensitive,
   DEPTH,
   DONT_DELETE,
@@ -318,7 +319,7 @@ export class Realm implements Boxer {
   /** `object[name](...args)`, a native calling a handler of its object's as code calls a method. */
   callHandler(object: Avm1Object, name: string, args: Value[], version: number): Value {
     try {
-      return invoke(get(object, name, version), object, args, version);
+      return callMember(object, name, args, version);
     } finally {
       this.called(object, name, args);
     }
@@ -722,7 +723,7 @@ function setPropFlags(realm: Realm, args: Value[], version: number): Value {
  * `__resolve` asked, a method that is no function giving undefined.
  */
 function callMethod(object: Avm1Object, name: string, version: number): Value {
-  return invoke(get(object, name, version, object, false), object, [], version);
+  return callMember(object, name, [], version, false);
 }
 
 objects.valueOf = (object, version) => callMethod(object as Avm1Object, "valueOf", version);
