@@ -4,9 +4,11 @@
 // import map. dist/swf2es.js defines <swf2es-player>; the renderer,
 // Stage3D and the workers' host are chunks it loads as a SWF needs them;
 // dist/worker.js is what a Flash Worker runs; codegen.wasm lies beside
-// them. dist/plugin.js, a classic script of its own, lists Flash's plug-in
-// for a page's detection scripts. Run after `pnpm build`, which builds the
-// packages it bundles:
+// them. Two classic scripts stand alone: dist/polyfill.js, the one tag a
+// page with Flash needs, which loads swf2es.js once there is Flash to play,
+// and dist/plugin.js, which only lists Flash's plug-in for a page's
+// detection scripts. Run after `pnpm build`, which builds the packages it
+// bundles:
 //
 //   node packages/swf2es/build.ts
 import { rmSync } from "node:fs";
@@ -66,11 +68,11 @@ const compiler = rspack([
     performance: { hints: false },
   },
   {
-    // A classic script, which a page's <script src> runs as the page reads it, as no module
-    // runs: one function, all in one file.
+    // Classic scripts, which a page's <script src> runs as the page reads it, as no module
+    // runs: each one function, all in one file.
     mode: "production",
     context: here,
-    entry: { plugin: "./src/plugin.ts" },
+    entry: { plugin: "./src/plugin.ts", polyfill: "./src/polyfill.ts" },
     target: ["web", "es2022"],
     output: { path: dist, filename: "[name].js", iife: true },
     resolve: { extensions: [".ts", ".js"] },

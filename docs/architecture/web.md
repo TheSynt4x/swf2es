@@ -509,6 +509,39 @@ or makes Flash later by setting its src, type, data, classid or a
 it is null, the element is not defined and replaceFlash replaces
 nothing.
 
+What a Flash tag is, and hearing of new ones, is `tags.ts`, and the
+plug-in listed for a page's detection scripts `plugin.ts`. Neither imports
+anything, for the browser build's `dist/polyfill.js`
+(`packages/swf2es/src/polyfill.ts`), the one classic script a page with
+Flash needs. It lists the plug-in as the page reads it, and imports
+`swf2es.js` beside it once the page has a Flash tag or a
+`<swf2es-player>`, to call `watchFlash`. `window.swf2esConfig` reaches
+`configure` before `@swf2es/web` defines the element (`given.ts`), as
+defining it starts the players in the markup.
+
+The script also sees to the frames of the page's origin, from the page: a
+script put into a frame would load only after the frame's own had run.
+
+- As a frame is added it holds an empty document. The browser keeps that
+  document's window for the first page the frame loads, so the plug-in
+  listed in it is there for that page's first script.
+- A later page has a new window. A message posted from the old one's
+  `pagehide` arrives after the new window is made and before its first
+  script runs, in Chrome 159 and in Firefox 159: neither was late once in
+  840 navigations (to new, cached, reloaded, large, `srcdoc` and `blob:`
+  pages, the page idle and busy). A timer was, now and then, in Firefox.
+- Otherwise the frame's `load` event tells of the new page, which is after
+  its scripts: for a frame a script writes as it makes it, and one back
+  from another origin, whose `pagehide` cannot be heard.
+
+Once a frame has a Flash tag the script puts a copy of itself into it, as
+its player runs in the frame's own window. Where a navigation brought the
+page it waits for DOMContentLoaded: if a module of the frame's own has
+defined the element by then, it leaves the frame alone. A symbol on each
+document names the window whose copy of the script has it, so that a frame
+with the tag in its own markup takes itself over and a second tag does
+nothing.
+
 ## Letting go
 
 `destroy()` (or the element's removal from the page, a microtask later,

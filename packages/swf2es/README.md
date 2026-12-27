@@ -40,14 +40,37 @@ database for it, while the page's other players keep theirs.
 <swf2es-player src="movie.swf" width="800" height="600" cache="false"></swf2es-player>
 ```
 
-`watchFlash` also lists Flash Player's plug-in in `navigator.plugins`,
-for the page's scripts that look for Flash before they write its tags
-(`watchFlash(document, { plugin: false })` leaves it out; the
+## Replace a page's Flash
+
+A page that has Flash tags needs one line, at the top of its `<head>`,
+before its own scripts:
+
+```html
+<script src="https://unpkg.com/swf2es@0.1.73/dist/polyfill.js"></script>
+```
+
+The page's scripts then find Flash Player installed, and each Flash
+`<object>` and `<embed>` becomes a player, in the page and in its frames of
+the same origin. `swf2es.js` is loaded only once there is Flash to play.
+Options go in `swf2esConfig`, before that line: `configure`'s, and
+`plugin: false` to not list Flash's plug-in.
+
+```html
+<script>
+  swf2esConfig = { cache: { maxBytes: 256 * 1024 * 1024 } };
+</script>
+<script src="https://unpkg.com/swf2es@0.1.73/dist/polyfill.js"></script>
+```
+
+It is a classic script: no `type="module"`, `async` or `defer`. The
 [guide](https://swf2es.dev/docs/replace-the-flash-tags-on-an-existing-page/)
-says when to). A module runs only once the page has been read, after
-such a script that looks as it loads, as swfobject does; for that one,
-load `dist/plugin.js`, a classic script that lists the plug-in,
-before it in each frame that checks for Flash:
+says what it does in frames, and when to leave the plug-in out.
+
+For more control, call `watchFlash` from a module as above. It lists the
+plug-in too, but a module runs only once the page has been read, after a
+script that looks for Flash as it loads, as swfobject does. For that one,
+load `dist/plugin.js`, a classic script that only lists the plug-in,
+before it, in each frame that checks for Flash:
 
 ```html
 <script src="https://unpkg.com/swf2es@0.1.73/dist/plugin.js" crossorigin></script>
@@ -77,6 +100,7 @@ whatever version the range names by then.
 
 ## What it loads
 
+`polyfill.js` is 5 KB, and loads `swf2es.js` for a page that has Flash.
 `swf2es.js` defines the element. The first player loads the compiler
 (`codegen.wasm`), rendering modules and the worker host. A SWF that
 starts a worker loads `worker.js`. Stage3D's WebGL 2 backend is a chunk
