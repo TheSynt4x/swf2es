@@ -21,6 +21,12 @@ const crossCutting: Record<string, string> = {
     "stream cursors and catch-up across the player, audio hosts, AVM1 and AS3 loaders",
   "playerglobal/natives-coverage.test.ts":
     "the natives the player's libraries declare against the runtime's and playerglobal's",
+  "allow-networking.test.ts":
+    "allowNetworking's modes over everything that asks the network or the page, in both VMs",
+  "avm1/globals/AsBroadcaster.test.ts":
+    "AsBroadcaster is the runtime's; the player's own broadcasters, TextField and MovieClipLoader, on it",
+  "playerglobal/flash/text/default-formats.test.ts":
+    "a field's default format and selection through TextField, TextFormat, textobjects.ts and text.ts",
   "input/avm1-keys.test.ts":
     "keys and focus between an AS3 host and the AVM1 movies it loads: keyboard.ts, avm1.ts and AVM1's focus",
   "input/avm1-focus.test.ts":
