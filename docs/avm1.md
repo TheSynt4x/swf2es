@@ -2717,19 +2717,19 @@ AVM1, so nothing is expected from it.
   `ASconstructor` is left out. Button's prototype has only `enabled`,
   `useHandCursor`, `getDepth` and, from SWF 8, `filters`, `blendMode`
   and `cacheAsBitmap`.
-- **Display.** `duplicateMovieClip` copies no text field's properties. AVM1 does not expose `Stage.displayState`,
-  nor MovieClip's undocumented `beginMeshFill`. What a clip reads of a
-  matrix it got whole differs in small ways: the angle Flash works out
-  is up to 0.0004 degrees from the true one, which is what is read here;
-  a main movie up to SWF 7 rounds the scales to 65536ths, in the clips
-  of its own SWF and of loaded ones up to 7 (Flash Player 32); and a
-  column of no length reads as turned by 90 degrees in a clip a timeline
-  placed. In a SWF 8, setting `transform.matrix` leaves `_xscale`,
-  `_yscale` and `_rotation` as they were, and the next of them set makes
-  the matrix from those; here, as in Flash from SWF 9, they are read from
-  the new matrix.
-  Scale mode, alignment and resize events are shared with the host for
-  AVM1 movies loaded by AS3.
+- **Display.** `duplicateMovieClip` copies no text field's properties.
+  AVM1 does not expose `Stage.displayState`, nor MovieClip's
+  undocumented `beginMeshFill`. What a clip reads of a matrix it got
+  whole differs in small ways: the angle Flash works out is up to 0.0004
+  degrees from the true one, which is what is read here; a main movie up
+  to SWF 7 rounds the scales to 65536ths, in the clips of its own SWF
+  and of loaded ones up to 7 (Flash Player 32); and a column of no
+  length reads as turned by 90 degrees in a clip a timeline placed. In a
+  SWF 8, setting `transform.matrix` leaves `_xscale`, `_yscale` and
+  `_rotation` as they were, and the next of them set makes the matrix
+  from those; here, as in Flash from SWF 9, they are read from the new
+  matrix. Scale mode, alignment and resize events are shared with the
+  host for AVM1 movies loaded by AS3.
 - **Input and text.** Touches reach only an AS3 movie's pointer.
   `asfunction:` links and HTML parsing for SWF 6 and 7 fields still
   differ from Flash. So does `textWidth` in device fonts, whose widths are
