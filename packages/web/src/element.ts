@@ -856,7 +856,7 @@ export class Swf2esPlayerElement extends ElementBase {
       ];
       this.#size();
       if (scripted) {
-        const stage3D = configuration().stage3D;
+        const { stage3D = true } = configuration();
         const [codegen, abcs, stage3DModule] = await Promise.all([
           codegenForPlayer(),
           playerLibraries(session.air !== null || !!configuration().air),

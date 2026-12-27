@@ -101,7 +101,7 @@ and call `load()` after configuration, as in the
 use `cache="false"` on the element.
 
 See [page-wide configuration](#page-wide-configuration) for more options,
-and [Stage3D](#stage3d) to give SWFs a Context3D.
+and [Stage3D](#stage3d) to turn it off or give it a backend of your own.
 
 ### Replace existing Flash embeds
 
@@ -135,8 +135,7 @@ files then load together); on jsDelivr the exact one
 without redirecting, and the files loaded later would follow the range.
 `swf2es.js` defines the element; `codegen.wasm`, the renderer and the
 workers' host load with the first player, `worker.js` for a SWF that uses
-workers, and Stage3D's code only on a page that configures it, its backend
-only once a SWF asks for a context.
+workers, and Stage3D's backend once a SWF asks for a context.
 
 ### Content-Security-Policy
 
@@ -700,33 +699,35 @@ movie.frameListener = (stats) => {
 ```
 
 `movie.wasmMemory` reports compiler/native Wasm memory, and `movie.gl`
-exposes the rendering context. With Stage3D on, a SWF's first context moves
+exposes the rendering context. A SWF's first Stage3D context moves
 the stage onto a new canvas and context, so read `movie.gl` again rather
 than keep it. See the [web embedding reference](architecture/web.md#frame-statistics)
 for timing and memory accounting details.
 
 ### Stage3D
 
-SWFs get no Context3D unless the page turns Stage3D on: without it,
-`requestContext3D` reports ErrorEvent #3702, as Flash did without a GPU.
+SWFs that ask for a Context3D get one, on the built-in WebGL 2 backend.
+Up to 0.1.72 a page had to turn Stage3D on, with
+`configure({ stage3D: true })`.
 
-#### Turn it on
+The backend loads at a SWF's first `requestContext3D`, from the same build
+and version as the element (a chunk of the browser build, or a dynamic
+import of `@swf2es/context3d` for a bundled `@swf2es/web`). A SWF that
+never asks plays exactly as with Stage3D off.
+
+Stage3D needs WebGL 2. A backend that fails to load leaves Stage3D
+unavailable for that movie.
+
+#### Turn it off
 
 ```js
 import { configure } from "https://unpkg.com/swf2es@0.1.72";
 
-configure({ stage3D: true });
+configure({ stage3D: false });
 ```
 
-`true` uses the built-in WebGL 2 backend, and loads no backend until a SWF
-asks for one: the backend loads at the SWF's first `requestContext3D`, from
-the same build and version as the element (a chunk of the browser build, or
-a dynamic import of `@swf2es/context3d` for a bundled `@swf2es/web`), and a
-SWF that never asks plays exactly as with Stage3D off. `false` or `null`
-turns it off again for the SWFs loaded after.
-
-Stage3D needs WebGL 2. A backend that fails to load leaves Stage3D
-unavailable for that movie.
+`requestContext3D` then reports ErrorEvent #3702, as Flash did without a
+GPU, and a SWF that can also draw without Stage3D does so.
 
 #### Create the WebGL2 backend
 
@@ -734,7 +735,7 @@ To configure the canvases or the backend yourself, give `stage3D` a
 surface factory instead. It supplies a canvas and Context3D backend for
 each context; the player releases it on disposal or stop. A bundled page
 that writes its own factory installs the backend alongside the web package
-(`stage3D: true` needs only `@swf2es/web`, which depends on it):
+(the built-in backend needs only `@swf2es/web`, which depends on it):
 
 ```sh
 npm install @swf2es/web @swf2es/context3d

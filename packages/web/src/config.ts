@@ -153,10 +153,11 @@ export interface Configuration {
    */
   apiVersion?: ApiVersionOption;
   /**
-   * Whether SWFs get Stage3D's Context3D: true for the built-in WebGL 2
-   * backend, or a surface factory of the page's own, or a loader of one;
-   * false, null or absent, none, as Flash with no GPU, its requestContext3D
-   * dispatching ErrorEvent #3702 (as does a loader that fails). Dormant till
+   * Whether SWFs get Stage3D's Context3D: true, the default, for the
+   * built-in WebGL 2 backend, or a surface factory of the page's own, or a
+   * loader of one; false or null, none, as Flash with no GPU, its
+   * requestContext3D dispatching ErrorEvent #3702 (as does a loader that
+   * fails). Dormant till
    * a SWF first calls requestContext3D: the backend is loaded then (the
    * built-in one from the same build), and the stage moves onto a
    * transparent canvas above the context's layers; a SWF that never asks
