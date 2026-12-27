@@ -62,7 +62,7 @@ that find one another by relative URL (`packages/swf2es`).
 One script defines the element:
 
 ```html
-<script type="module" src="https://unpkg.com/swf2es@0.1.72"></script>
+<script type="module" src="https://unpkg.com/swf2es@0.1.73"></script>
 
 <swf2es-player src="movie.swf" width="800" height="600"></swf2es-player>
 ```
@@ -80,7 +80,7 @@ has one copy. Load a module beside your HTML:
 Configure the page in `player.js`, then create the player:
 
 ```js title="player.js"
-import { configure } from "https://unpkg.com/swf2es@0.1.72";
+import { configure } from "https://unpkg.com/swf2es@0.1.73";
 
 configure({
   cache: { maxBytes: 128 * 1024 * 1024 },
@@ -111,10 +111,10 @@ page's own scripts:
 
 ```html title="index.html"
 <!-- Makes the page find Flash Player installed -->
-<script src="https://unpkg.com/swf2es@0.1.72/dist/plugin.js" crossorigin></script>
+<script src="https://unpkg.com/swf2es@0.1.73/dist/plugin.js" crossorigin></script>
 
 <script type="module">
-  import { configure, watchFlash } from "https://unpkg.com/swf2es@0.1.72";
+  import { configure, watchFlash } from "https://unpkg.com/swf2es@0.1.73";
 
   configure({ cache: { maxBytes: 128 * 1024 * 1024 } });
 
@@ -131,7 +131,7 @@ for iframes, sockets and other options.
 Until 1.0 a minor release may break a page, so pin a version: on unpkg at least
 the minor one (`swf2es@0.1` redirects to the newest 0.1 release, whose
 files then load together); on jsDelivr the exact one
-(`https://cdn.jsdelivr.net/npm/swf2es@0.1.72`), as it serves a range
+(`https://cdn.jsdelivr.net/npm/swf2es@0.1.73`), as it serves a range
 without redirecting, and the files loaded later would follow the range.
 `swf2es.js` defines the element; `codegen.wasm`, the renderer and the
 workers' host load with the first player, `worker.js` for a SWF that uses
@@ -707,7 +707,7 @@ for timing and memory accounting details.
 ### Stage3D
 
 SWFs that ask for a Context3D get one, on the built-in WebGL 2 backend.
-Up to 0.1.72 a page had to turn Stage3D on, with
+Up to 0.1.73 a page had to turn Stage3D on, with
 `configure({ stage3D: true })`.
 
 The backend loads at a SWF's first `requestContext3D`, from the same build
@@ -721,7 +721,7 @@ unavailable for that movie.
 #### Turn it off
 
 ```js
-import { configure } from "https://unpkg.com/swf2es@0.1.72";
+import { configure } from "https://unpkg.com/swf2es@0.1.73";
 
 configure({ stage3D: false });
 ```
@@ -773,7 +773,7 @@ For a page using the browser build from a CDN, use this import in
 `stage3d.js` instead. Keep its version the same as the browser build's:
 
 ```js
-import { WebGLContext3D } from "https://unpkg.com/@swf2es/context3d@0.1.72/dist/webgl/index.js";
+import { WebGLContext3D } from "https://unpkg.com/@swf2es/context3d@0.1.73/dist/webgl/index.js";
 ```
 
 #### Load the backend on demand
@@ -886,8 +886,8 @@ are for embedders supplying their own services. Ordinary browser pages
 can use the built-in hosts and configure only the settings they need.
 
 The last item of the player's context menu names the swf2es version it
-runs, `About swf2es 0.1.72`. Set `build` to your page's own build, such as
-a short commit, and the item gives it too: `About swf2es 0.1.72 (e33d2e3c5007)`.
+runs, `About swf2es 0.1.73`. Set `build` to your page's own build, such as
+a short commit, and the item gives it too: `About swf2es 0.1.73 (e33d2e3c5007)`.
 
 ## WebAssembly and CSP
 
@@ -928,9 +928,9 @@ pass messages, and sharing throws an error that says so
 Add this at the top of the page's `<head>`, before its own scripts:
 
 ```html
-<script src="https://unpkg.com/swf2es@0.1.72/dist/plugin.js" crossorigin></script>
+<script src="https://unpkg.com/swf2es@0.1.73/dist/plugin.js" crossorigin></script>
 <script type="module">
-  import { configure, watchFlash } from "https://unpkg.com/swf2es@0.1.72";
+  import { configure, watchFlash } from "https://unpkg.com/swf2es@0.1.73";
 
   configure({
     // Only for a SWF that opens sockets: your own WebSocket relay.
