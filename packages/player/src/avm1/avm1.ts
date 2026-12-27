@@ -652,6 +652,7 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
         this.halted = true;
       },
       root: (base) => face(this.rootOf(base as DisplayObject)),
+      heldRoot: () => (this.hosted ? face(this.movieRoot) : undefined),
       main: () => face(this.movieRoot),
       level: (level) => face(this.namedLevel(level) ?? undefined),
       parent: (object) => {

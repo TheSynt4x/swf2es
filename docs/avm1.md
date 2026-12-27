@@ -689,7 +689,11 @@ at its start; the host gives what needs the display list (`root`,
 code runs, a function's the one that defined it, gives its level, or the
 first clip up from it whose `_lockroot` is set (Ruffle's `avm1_root`). A
 name with a `/` and no variable, from SWF 5, is the object the path
-names. A name without a path is read from the first scope object that
+names. In a movie an AS3 Loader holds, whose clips' own paths begin
+`_root`, a step `_root` of a clip's is the movie's root whatever clip
+locks the code's, but after a `this`, whose steps are read as members
+are; `_root` alone, a member `_root` and a leading `/` are the locked
+root (Flash Player 32). A name without a path is read from the first scope object that
 has it on its chain; a name none has is `_root`, `_parent`, `_global`
 (from SWF 6) or `_levelN`, else undefined: a variable is never resolved
 by `__resolve`.
