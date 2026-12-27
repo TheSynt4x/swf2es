@@ -120,7 +120,7 @@ function showIntro(): () => void {
   let playing = false;
   const go = () => {
     intro.classList.add("going");
-    setTimeout(() => intro.remove(), 250);
+    setTimeout(() => intro.remove(), 300);
   };
   intro.hidden = false;
   setTimeout(() => {
