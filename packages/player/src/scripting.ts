@@ -453,6 +453,8 @@ export class Scripting {
   contentsScaleFactor = 1;
   /** Told once contentsScaleFactor changes, as Stage3D's back buffers follow it. */
   readonly contentsScaleListeners = new Set<() => void>();
+  /** The screen's pixels to a stage pixel, as the host shows the stage; `mouseX` is in them. */
+  pixelRatio = 1;
   /** The latest pointer position in stage coordinates. */
   mouseStageX = 0;
   mouseStageY = 0;

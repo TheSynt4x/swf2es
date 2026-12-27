@@ -27,6 +27,8 @@ const crossCutting: Record<string, string> = {
     "AsBroadcaster is the runtime's; the player's own broadcasters, TextField and MovieClipLoader, on it",
   "playerglobal/flash/text/default-formats.test.ts":
     "a field's default format and selection through TextField, TextFormat, textobjects.ts and text.ts",
+  "playerglobal/flash/display/points.test.ts":
+    "globalToLocal and localToGlobal from an AS3 script, apart from DisplayObject.test.ts",
   "playerglobal/flash/display/bitmaps.test.ts":
     "BitmapData's refusals, rects and files from an AS3 script, apart from BitmapData.test.ts's numbers",
   "playerglobal/nulls.test.ts":

@@ -4,7 +4,7 @@
 // Apache-2.0, Copyright (c) 2018-2022 Ruffle LLC and Ruffle contributors.
 import type { Matrix } from "@swf2es/format";
 import type { DisplayObject } from "./display.js";
-import { halfEven, type Rect } from "./geometry.js";
+import { halfEven, invert, type Rect } from "./geometry.js";
 
 /**
  * A matrix as Flash keeps one: a, b, c and d single floats, the
@@ -41,13 +41,16 @@ export function twipsInto(out: TwipsMatrix, m: Matrix): void {
   out.ty = Math.round(m.ty * 20);
 }
 
+/** Added to a double of an int's range and taken off, it leaves the nearest whole, a half to even. */
+const ROUNDER = 1.5 * 2 ** 52;
+
 /** A single float rounded to an int, a half to the even one, out of range -2^31, NaN 0. */
 function roundInt(n: number): number {
-  if (n < 2147483648 && n > -Infinity) {
-    return halfEven(n) | 0;
+  if (n < 2147483648 && n >= -2147483648) {
+    return (n + ROUNDER - ROUNDER) | 0;
   }
 
-  return n < Infinity && n > -Infinity ? -2147483648 : 0;
+  return Number.isNaN(n) ? 0 : -2147483648;
 }
 
 /** `m` then `n`, a child's matrix then its parent's, as Flash concatenates them. */
@@ -78,7 +81,9 @@ const above: TwipsMatrix = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
 
 /** `d`'s matrix to the stage's space, as Flash's local_to_global_matrix. */
 export function toStageTwips(d: DisplayObject, stage: DisplayObject | null): TwipsMatrix {
-  const m = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
+  // Filled below. V8 gives a fraction's field a double at once, where a whole number's changes to
+  // one with the first fraction, which took localToGlobal twice as long.
+  const m = { a: 0.5, b: 0.5, c: 0.5, d: 0.5, tx: 0.5, ty: 0.5 };
   toStageTwipsInto(m, d.placed, d.parent, stage);
   return m;
 }
@@ -136,28 +141,49 @@ export function toStageQuartersInto(
   concatTwipsInto(out, up, above);
 }
 
-/** The inverse of `m`, null for a singular one. */
+/** The least scale a matrix that only scales is inverted at, a single float's least normal number. */
+const MIN_SCALE = 2 ** -126;
+
+/**
+ * The inverse of `m`, null for a singular one: of one that only scales,
+ * each axis by its own reciprocal, however small their product (the
+ * corpus's `displayobject_globaltolocal`, Flash Player's traces).
+ */
 export function invertTwips(m: TwipsMatrix): TwipsMatrix | null {
+  if (m.b === 0 && m.c === 0) {
+    if (Math.abs(m.a) < MIN_SCALE || Math.abs(m.d) < MIN_SCALE) {
+      return null;
+    }
+
+    const a = f32(1 / m.a);
+    const d = f32(1 / m.d);
+    return { a, b: 0, c: 0, d, tx: -roundInt(f32(a * m.tx)), ty: -roundInt(f32(d * m.ty)) };
+  }
+
   const det = f32(f32(m.a * m.d) - f32(m.b * m.c));
-  if (!(Math.abs(det) > 1.1920929e-7)) {
+  if (det === 0) {
     return null;
   }
 
+  const a = f32(m.d / det);
+  const b = f32(-m.b / det);
+  const c = f32(-m.c / det);
+  const d = f32(m.a / det);
   return {
-    a: f32(m.d / det),
-    b: f32(m.b / -det),
-    c: f32(m.c / -det),
-    d: f32(m.a / det),
-    tx: roundInt(f32(f32(f32(m.d * m.tx) - f32(m.c * m.ty)) / -det)),
-    ty: roundInt(f32(f32(f32(m.b * m.tx) - f32(m.a * m.ty)) / det)),
+    a,
+    b,
+    c,
+    d,
+    tx: -roundInt(f32(f32(a * m.tx) + f32(c * m.ty))),
+    ty: -roundInt(f32(f32(b * m.tx) + f32(d * m.ty))),
   };
 }
 
-/** A point in twips through `m`, rounded to twips as Flash's matrices do. */
+/** A point in twips through `m`, rounded to twips as Flash's matrices do, its sums wrapping as ints. */
 export function transformTwips(m: TwipsMatrix, x: number, y: number): [number, number] {
   return [
-    roundInt(f32(f32(m.a * x) + f32(m.c * y))) + m.tx,
-    roundInt(f32(f32(m.b * x) + f32(m.d * y))) + m.ty,
+    (roundInt(f32(f32(m.a * x) + f32(m.c * y))) + m.tx) | 0,
+    (roundInt(f32(f32(m.b * x) + f32(m.d * y))) + m.ty) | 0,
   ];
 }
 
@@ -226,4 +252,33 @@ export function joinTwips(box: Rect, r: Rect, m: TwipsMatrix): void {
   box.yMin = Math.min(box.yMin, y0, y1, y2, y3);
   box.xMax = Math.max(box.xMax, x0, x1, x2, x3);
   box.yMax = Math.max(box.yMax, y0, y1, y2, y3);
+}
+
+/**
+ * The pointer, at (x, y) of the stage, in the space of an object `m` takes
+ * there, as Flash gives it (Ruffle's local_mouse_position): through the
+ * matrix from the object's twips to the screen's pixels (`ratio` of them a stage pixel), whose translation a
+ * matrix keeps whole, so a whole pixel, and back to whole twips, each
+ * rounded half to even; where that matrix cannot be inverted, as for an
+ * object scaled to nothing, the pointer's pixels are taken as twips (the
+ * corpus's `mouse_pos`; AS3's mouseX alike in Flash Player 32).
+ */
+export function pointerIn(m: Matrix, x: number, y: number, ratio: number): [number, number] {
+  const px = x * ratio;
+  const py = y * ratio;
+  const back = invert({
+    a: (m.a * ratio) / 20,
+    b: (m.b * ratio) / 20,
+    c: (m.c * ratio) / 20,
+    d: (m.d * ratio) / 20,
+    tx: halfEven(m.tx * ratio),
+    ty: halfEven(m.ty * ratio),
+  });
+  if (back === null) {
+    return [halfEven(px) / 20, halfEven(py) / 20];
+  }
+
+  const tx = back.a * px + back.c * py + halfEven(back.tx);
+  const ty = back.b * px + back.d * py + halfEven(back.ty);
+  return [halfEven(tx) / 20, halfEven(ty) / 20];
 }

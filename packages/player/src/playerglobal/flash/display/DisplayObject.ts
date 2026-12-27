@@ -34,6 +34,7 @@ import {
 } from "../../../display/geometry.js";
 import { stagePoint3D } from "../../../display/perspective.js";
 import { gridInside, sliceBounds } from "../../../display/scale9.js";
+import { invertTwips, pointerIn, toStageTwips, transformTwips } from "../../../display/twips.js";
 import type { Scripting } from "../../../scripting.js";
 import { filterClassName, filterKindOf, recordOf } from "../filters/BitmapFilter.js";
 import { copyMap } from "../filters/DisplacementMapFilter.js";
@@ -58,11 +59,33 @@ function given(s: Scripting, v: Value, name: string): void {
   }
 }
 
-/** A point of the stage's in `d`'s plane: through a 3D object's in perspective, NaN where the matrices flatten it. */
-function stageToLocal(s: Scripting, d: DisplayObject, p: Value): [number, number] {
+/** A flash.geom.Point's numbers; TypeError 2007 for null. */
+function coordinates(s: Scripting, p: Value): [number, number] {
   given(s, p, "point");
-  const x = Number(s.rt.prop(p as As3<"flash.geom::Point">, "x"));
-  const y = Number(s.rt.prop(p as As3<"flash.geom::Point">, "y"));
+  const o = p as As3<"flash.geom::Point">;
+  return [Number(s.rt.prop(o, "x")), Number(s.rt.prop(o, "y"))];
+}
+
+/** Pixels as whole twips: NaN as 0, and anything past an int's range int's least (Flash Player 32). */
+function pointTwips(v: number): number {
+  const t = v * 20;
+  return t > -2147483649 && t < 2147483648 ? Math.trunc(t) : Number.isNaN(t) ? 0 : -2147483648;
+}
+
+/** Whether `d` or what holds it is turned in 3D. */
+function isTurned(d: DisplayObject, stage: DisplayObject | null): boolean {
+  for (let p: DisplayObject | null = d; p !== null && p !== stage; p = p.parent) {
+    if (p.space) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/** A point of the stage's in `d`'s plane: through a 3D object's in perspective, NaN where the matrices flatten it. */
+function stageToPlane(s: Scripting, d: DisplayObject, p: Value): [number, number] {
+  const [x, y] = coordinates(s, p);
   const up = toStage(d, s.stage);
   const m = invert(up);
   if (m) {
@@ -73,6 +96,17 @@ function stageToLocal(s: Scripting, d: DisplayObject, p: Value): [number, number
   const dx = x - up.tx;
   const dy = y - up.ty;
   return [(up.d * dx - up.c * dy) / 0, (up.a * dy - up.b * dx) / 0];
+}
+
+/** The pointer in `d`'s space, through a 3D object's plane as it is. */
+function mouseIn(s: Scripting, d: DisplayObject): [number, number] {
+  const m = toStage(d, s.stage);
+  if (!isProjective(m)) {
+    return pointerIn(m, s.mouseStageX, s.mouseStageY, s.pixelRatio);
+  }
+
+  const back = invert(m);
+  return back ? apply(back, s.mouseStageX, s.mouseStageY) : [0, 0];
 }
 
 /** Flash keeps positions in twips, so what it reports of bounds is a multiple of a twentieth. */
@@ -486,13 +520,11 @@ export function displayObjectNatives(s: Scripting): avm2.Natives {
     }
 
     get mouseX(): number {
-      const m = invert(toStage(this.$display, s.stage));
-      return m ? apply(m, s.mouseStageX, s.mouseStageY)[0] : 0;
+      return mouseIn(s, this.$display)[0];
     }
 
     get mouseY(): number {
-      const m = invert(toStage(this.$display, s.stage));
-      return m ? apply(m, s.mouseStageX, s.mouseStageY)[1] : 0;
+      return mouseIn(s, this.$display)[1];
     }
 
     /** The bounds through the object's own matrix, in its parent's space. */
@@ -803,28 +835,37 @@ export function displayObjectNatives(s: Scripting): avm2.Natives {
       this.$accessibilityProperties = v;
     }
 
-    /** A point of this object's space in the stage's: through the matrices up to the stage. */
-    /** Through a plane, to a whole pixel, as adl gives it (the `three-d-bounds` case). */
+    /**
+     * A point of this object's space in the stage's: through the matrices up to the stage, in
+     * twips. Through a plane, to a whole pixel, as adl gives it (the `three-d-bounds` case).
+     */
     localToGlobal(p: Value): Value {
-      given(s, p, "point");
-      const m = toStage(this.$display, s.stage);
-      const x = Number(s.rt.prop(p as As3<"flash.geom::Point">, "x"));
-      const y = Number(s.rt.prop(p as As3<"flash.geom::Point">, "y"));
-      const [gx, gy] = apply(m, x, y);
-      return isProjective(m) ? point(s, Math.round(gx) + 0, Math.round(gy) + 0) : point(s, gx, gy);
+      const d = this.$display;
+      const [x, y] = coordinates(s, p);
+      if (isTurned(d, s.stage)) {
+        const [gx, gy] = apply(toStage(d, s.stage), x, y);
+        return point(s, Math.round(gx) + 0, Math.round(gy) + 0);
+      }
+
+      const [tx, ty] = transformTwips(toStageTwips(d, s.stage), pointTwips(x), pointTwips(y));
+      return point(s, tx / 20, ty / 20);
     }
 
     /**
-     * A point of the stage's space in this object's: the inverse of the way up. Through a plane,
-     * to a twip, as adl gives it.
+     * A point of the stage's space in this object's: the inverse of the way up, in twips, and the
+     * point itself where that has none. Through a plane, to a twip, as adl gives it.
      */
     globalToLocal(p: Value): Value {
-      const [x, y] = stageToLocal(s, this.$display, p);
-      if (!isProjective(toStage(this.$display, s.stage))) {
-        return point(s, x, y);
+      const d = this.$display;
+      if (isTurned(d, s.stage)) {
+        const [x, y] = stageToPlane(s, d, p);
+        return point(s, Math.round(x * 20) / 20 + 0, Math.round(y * 20) / 20 + 0);
       }
 
-      return point(s, Math.round(x * 20) / 20 + 0, Math.round(y * 20) / 20 + 0);
+      const [x, y] = coordinates(s, p).map(pointTwips);
+      const m = invertTwips(toStageTwips(d, s.stage));
+      const [tx, ty] = m ? transformTwips(m, x, y) : [x, y];
+      return point(s, tx / 20, ty / 20);
     }
 
     /**
@@ -842,7 +883,7 @@ export function displayObjectNatives(s: Scripting): avm2.Natives {
 
     /** The point of this object's plane, z = 0, under a point of the stage, as a Vector3D. */
     globalToLocal3D(p: Value): Value {
-      const [x, y] = stageToLocal(s, this.$display, p);
+      const [x, y] = stageToPlane(s, this.$display, p);
       return s.rt.construct(s.rt.classNamed("flash.geom::Vector3D"), x, y, 0);
     }
 

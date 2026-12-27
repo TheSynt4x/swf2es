@@ -312,7 +312,10 @@ is new each frame, a pick after a tick takes 0.2 to 0.3 ms, against 0.7.
 Over a still list of 800 rows of buttons (`tests/player/walk-bench.ts
 --list 800`), a tick takes 0.16 ms where it took 2.1, its buttons' bounds
 kept as a container's are.
-`DisplayObject.mouseX` and `mouseY` follow the last pointer position.
+`DisplayObject.mouseX` and `mouseY` follow the last pointer position,
+measured from the object's corner on a whole pixel of the screen and in
+whole twips, as `_xmouse` is ([avm1](../avm1.md)): 96 for a pointer at
+106 on an object at 10.35 (Flash Player 32).
 The pick follows Flash's order, as Ruffle's `mouse_pick_avm2` has it:
 interactive children before artwork, and a hit on what takes no pointer
 goes up only once nothing else under the point has taken it, to the

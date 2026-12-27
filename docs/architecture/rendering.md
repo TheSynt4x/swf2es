@@ -875,8 +875,11 @@ box in a space it shares a plane with is measured only up to where the two
 meet. adl reports a 3D object's `concatenatedMatrix` as null, and that of
 a 2D object in one in the space of the bitmap the 3D object is drawn into:
 up to the 3D object, then two pixels out from its bounds' top left out to
-whole pixels. `localToGlobal` through a plane is to a whole pixel and
-`globalToLocal` to a twip. Before a 3D object is first drawn, adl's bounds,
+whole pixels. In 2D `localToGlobal` and `globalToLocal` cut the point to
+twips and take it through single-float matrices, each product rounded
+(`twips.ts`, as AVM1's do; Flash Player 32): an object scaled to nothing
+gives `globalToLocal`'s point back as it is. `localToGlobal` through a
+plane is to a whole pixel and `globalToLocal` to a twip. Before a 3D object is first drawn, adl's bounds,
 concatenated matrices and points of anything on its list are not yet
 made, its concatenated matrices five times their size, and the cases read
 them a frame later. An object with a
