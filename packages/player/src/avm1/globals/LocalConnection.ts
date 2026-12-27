@@ -12,7 +12,6 @@ import { MessageClasses } from "../amf-classes.js";
 import type { Avm1 } from "../avm1.js";
 import type { Thrown } from "./XMLNode.js";
 
-type Value = avm1.Value;
 type Obj = avm1.Avm1Object;
 
 export function localConnectionClass(movie: Avm1): avm1.Avm1Function {

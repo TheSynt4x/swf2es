@@ -24,7 +24,7 @@ import {
   TextObject,
   TRANSFORM,
 } from "../../display/display.js";
-import { apply, halfEven, invert, type Rect } from "../../display/geometry.js";
+import { apply, type Rect } from "../../display/geometry.js";
 import { qualitySet } from "../../display/picture.js";
 import { cached } from "../../display/shapeobject.js";
 import {
