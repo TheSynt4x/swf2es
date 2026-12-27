@@ -38,8 +38,6 @@ links; how much of AS3 and Flash's behaviour it matches, in
 - **Crowds:** scenes with a hundred animated characters and more, whose
   frames go to the display list's walk and to draw calls; measured on a
   scene of our own first ([renderer.md](renderer.md#measuring)).
-- **Large images off the page's thread,** JPEG XR first, whose decoding
-  holds up the frames of games that load their textures that way.
 - **Tests of AVM1 games in Node** (#1776): a movie played from a script,
   with a fixed clock and seed, its objects read between frames.
 - **Pixel Bender shader lines** (`lineShaderStyle`). Shader filters,
@@ -106,6 +104,8 @@ order:
 - [Pixel Bender](architecture/bitmaps.md#pixel-bender) filters, blends
   and fills on the GPU, with `ShaderJob` on the CPU;
 - the [CPU rasterizer](cpu-raster.md), and stages drawn in Node;
+- large [JPEG XR](architecture/bitmaps.md#jpeg-xr) images decoded on Web
+  Workers (#1802);
 - AIR applications, in the desktop app and in a page;
 - a movie's objects read, called and hooked
   [from the page](guide.md#scripting-a-movie), AS3's and AVM1's;

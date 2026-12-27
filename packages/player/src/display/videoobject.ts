@@ -15,7 +15,7 @@ export class VideoObject extends DisplayObject {
   private stream: VideoCharacter | null = null;
   /** The stream's frame it is at; -1 before the timeline placed it. */
   frame = -1;
-  /** What its frame is deblocked by, as the stream has it (deblockingAt). */
+  /** What its frame is deblocked by, of the stream's own `deblocking` as it went there (goTo). */
   frameDeblocking = 0;
   /** Whether its stream was smoothed as it was made, or a script smoothed this very video since. */
   private smoothable = false;
