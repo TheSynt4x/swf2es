@@ -169,6 +169,7 @@ const CPU_CASES = [
   "embedded-video-frames",
   "embedded-video-gaps",
   "avm1-embedded-video",
+  "avm1-embedded-vp6-alpha-placed",
 ];
 
 /**
@@ -182,6 +183,7 @@ const CHECK_CASES = [
   "avm1-draw-erase",
   "avm1-drawing-swf8",
   "avm1-embedded-video",
+  "avm1-embedded-vp6-alpha-placed",
   "avm1-shape-masks",
   "bitmap-placement",
   "bitmap-rects",

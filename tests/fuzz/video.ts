@@ -62,6 +62,10 @@ const STREAMS = [
   "sorenson-fixed",
   "sorenson-wide",
   "sorenson-droppable",
+  "vp6-simple",
+  "vp6-advanced",
+  "vp6-huffman",
+  "vp6-alpha",
 ];
 const seeds = [...STREAMS, "lit"].map(videoFile);
 
@@ -226,11 +230,13 @@ class Model {
   private frame = -1;
   private readonly file: VideoFile;
   private readonly missing: ReadonlySet<number>;
+  private readonly box: readonly [number, number];
   /** What it showed when last asked, which stays where nothing new is decoded. */
   shown = "none";
 
-  constructor(file: VideoFile, missing: number[]) {
+  constructor(file: VideoFile, missing: number[], box: readonly [number, number]) {
     this.file = file;
+    this.box = box;
     this.missing = new Set(missing);
   }
 
@@ -257,9 +263,7 @@ class Model {
       own = present(i) && decoder.decode(frames[i]) === DECODE_RESULTS.decoded;
     }
 
-    const pictures = [AS_THE_FRAME_SAYS, 1, 2].map(
-      (filter) => `${decoder.width}x${decoder.height} ${digest(decoder.pixels(filter))}`,
-    );
+    const pictures = [AS_THE_FRAME_SAYS, 1, 2].map((filter) => this.picture(decoder, filter));
     decoder.close();
     if (present(frame) && kindOf(codec, frames[frame]) === FRAME_KINDS.broken) {
       return ["none"];
@@ -268,6 +272,26 @@ class Model {
     // With no key frame nothing is decoded.
     return key < 0 ? [this.shown] : own ? [pictures[Math.min(deblocking, 2)]] : pictures;
   }
+
+  /** What `decoder` has, cut to the stream's size where it is VP6; one smaller is empty. */
+  private picture(decoder: VideoDecoder, filter: number): string {
+    const { codec } = this.file;
+    if (codec === VIDEO_CODECS.sorenson) {
+      return `${decoder.width}x${decoder.height} ${digest(decoder.pixels(filter))}`;
+    }
+
+    const [width, height] = this.box;
+    const pixels =
+      width > decoder.width || height > decoder.height
+        ? emptyPicture(width, height, codec === VIDEO_CODECS.vp6 ? 255 : 0)
+        : decoder.pixels(filter, null, width, height);
+    return `${width}x${height} ${digest(pixels)}`;
+  }
+}
+
+/** Bytes of a picture of `width` by `height` with nothing in it. */
+function emptyPicture(width: number, height: number, alpha: number): Uint8Array {
+  return new Uint8Array(width * height * 4).map((_, i) => (i % 4 === 3 ? alpha : 0));
 }
 
 function kindOf(codec: number, frame: Uint8Array): number {
@@ -319,6 +343,15 @@ function longer(file: VideoFile): VideoFile {
   };
 }
 
+/** Sizes of a stream: what VP6 is cut to. */
+const BOXES: readonly [number, number][] = [
+  [80, 48],
+  [64, 48],
+  [61, 45],
+  [33, 64],
+  [17, 1],
+];
+
 const playedCases = Math.ceil(caseCount / 10);
 let pictures = 0;
 const playing = performance.now();
@@ -331,6 +364,7 @@ for (let i = 0; i < playedCases; i++) {
     .map((_, at) => at)
     .filter((at) => below(12) === 0 || brokenKey(codec, frames[at]));
   const deblocking = below(3);
+  const box = pick(BOXES);
   const videos = 1 + below(3);
   const length = 30 + below(60);
   const paths = Array.from({ length: videos }, () => ratios(frames.length, length));
@@ -342,7 +376,7 @@ for (let i = 0; i < playedCases; i++) {
       frameCount: length,
       tags: [
         w.fileAttributes(true),
-        w.videoStream(1, 80, 48, deblocking << 1, codec, frames.length),
+        w.videoStream(1, ...box, deblocking << 1, codec, frames.length),
         ...frames.flatMap((frame, at) =>
           missing.includes(at) ? [] : [w.videoFrame(1, at, frame)],
         ),
@@ -359,7 +393,7 @@ for (let i = 0; i < playedCases; i++) {
     }),
   );
   await player.start();
-  const models = paths.map(() => new Model(file, missing));
+  const models = paths.map(() => new Model(file, missing, box));
   const shown = [...(player.root as MovieClip).children] as VideoObject[];
   check(shown.length === videos, `${shown.length} videos of ${videos}`);
 

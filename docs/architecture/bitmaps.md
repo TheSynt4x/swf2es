@@ -989,9 +989,9 @@ and decodes them through jxrlib's decoder.
 
 A DefineVideoStream's pictures are VideoFrame tags of the SWF's own
 timeline, and a placed Video shows the one its place's `ratio` names, in
-AS3 and AVM1 alike. Sorenson H.263 (codec 2) is decoded; a stream of
-another codec shows nothing. FLV files, `NetStream` and `StageVideo` are
-not played.
+AS3 and AVM1 alike. Sorenson H.263 (codec 2), VP6 (4) and VP6 with alpha
+(5) are decoded; a stream of another codec shows nothing. FLV files,
+`NetStream` and `StageVideo` are not played.
 
 **Reading.** `readLibrary` keeps each stream's frames by number as it reads
 the SWF (`VideoCharacter.frames`), wherever their tags are. Flash has those
@@ -1019,18 +1019,19 @@ frames to decode. `media/embedded-video.ts` picks what to decode:
 
 It runs on the page's own thread, as the picture a script or a hit test
 reads in a frame must be there in that frame, and a worker would show each a
-frame late. What that costs, in ms a Sorenson frame with its colours, in node
-on a 2023 laptop (i9-13900H, 2026-12-27), one after another and at 30 frames
-a second, between which the CPU clocks down:
+frame late. What that costs, in ms a frame with its colours, in node on a
+2023 laptop (i9-13900H, 2026-12-27), one after another / at 30 frames a
+second, between which the CPU clocks down. The VP6 streams' vectors and
+coefficients are random, more work than a film's:
 
-| picture | one after another | at 30 fps |
-| --- | --- | --- |
-| 320 by 240 | 0.8 | 3.5 |
-| 640 by 480 | 2.5 | 8.2 |
-| 1280 by 720 | 6.7 | 15.4 |
+| picture | Sorenson | VP6 | VP6 with alpha |
+| --- | --- | --- | --- |
+| 320 by 240 | 0.8 / 3.5 | 1.1 / 1.3 | 2.8 / 5.8 |
+| 640 by 480 | 2.5 / 8.2 | 4.1 / 10.8 | 6.6 / 15.0 |
+| 1280 by 720 | 6.7 / 15.4 | 13.0 / 16.5 | 19.3 / 20.0 |
 
 In Chrome, at 30 frames a second, a whole frame of a SWF that is a 640 by 480
-video takes 6 ms, and of 1280 by 720 15 ms, with none dropped; the upload is
+Sorenson video takes 6 ms, and of 1280 by 720 15 ms, with none dropped; the upload is
 0.4 ms of the latter.
 
 **Broken streams.** A frame that does not decode leaves the last picture; one
@@ -1064,10 +1065,19 @@ What Flash does, measured in Flash Player 32 and adl, and drawn by the
   `clear()` takes it away until the next frame.
 - A Video put at a fraction of a pixel stays there, where a Bitmap is moved
   onto whole ones.
+- VP6 is coded in whole blocks of 16 pixels: a picture is cut to the stream's
+  size, from its top left, and that is its `videoWidth` and `videoHeight`. One
+  smaller than its stream is black, or with alpha nothing. The size to display
+  that a VP6 key frame has as well, and the levels of deblocking, change
+  nothing.
+- A Video with alpha is hit, and masks, over the whole of its box.
 
 Unsmoothed and enlarged, Flash samples brightness and colour apart, each of
 its own nearest texel, so that a texel's edges are coloured a pixel off;
-here a picture is sampled whole. AVM1's `attachVideo` with a `NetStream`
+here a picture is sampled whole. With alpha, and in the last column of a VP6
+picture without, Flash limits luma to 16 to 235 and chroma to 16 to 240
+before it converts them, which the decoders do not: some dark pixels of a
+video with alpha are up to 12 of 255 brighter there. AVM1's `attachVideo` with a `NetStream`
 empties a stream's Video in Flash and does nothing here.
 
 ## Pixel Bender
