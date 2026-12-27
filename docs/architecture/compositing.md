@@ -576,19 +576,31 @@ them where nothing deeper ends the range, is clipped with them. Removing
 the mask ends the range. `mask` set on an object makes the
 other object its mask: not drawn, wherever it is. On the display list it
 clips through its own place there. Off the list it clips through its own
-matrix, taken in the stage's space. One mask clips one object, so
-setting it on a second takes it off the first, whose `mask` is then
-null. Neither kind changes bounds or `width`, and a shape hit test
-follows `mask` but not a timeline's masks; a mask, a script's or a
+matrix, taken in the stage's space. The two are a pair, and an object
+is in one pair at a time, masked or a mask, as Flash has it
+(`DisplayObject.setMask`, `mask-pairs`): linked to another it leaves the
+pair before, whose other object is then neither, so that of two set to mask
+each other the one set last is masked by the other. An object set to mask
+itself keeps the pair it is in, and AS3's `mask` gives the other of the two
+from either side. Neither kind changes bounds or `width`, and a shape hit test
+follows both; a mask, a script's or a
 timeline's, is never hit by a shape test, nor is what is in it (the
 `scale9-hits` case), and a Bitmap, masking or not, is hit over its whole
-rectangle. The view writes each mask
+rectangle. Such a test goes by a sum of its own (`display/bounds.ts`,
+`turnsIn`): how often the edges of all in the mask run around the point,
+of a SWF's shape those with a fill on one side alone, one way on the screen
+against one the other. So it finds nothing under a contour with its fill on
+both sides, though that covers, and what is in the hole of a mask layer
+placed by itself, though that covers nothing (`shape-masks`). Edges that do
+not join are hit on to the left. In a mask by alpha it is the same sum. The view writes each mask
 into the scene list as a stencil: its drawing between a push and its
 use, then what it masks, then a pop (`scene/masks.ts`, `walkMask`), a
 timeline's range so clipped by its clip-depth child, and a mask's lines
 left out. A text field as a mask is still to come. What would clip a
 mask's own coverage (its own mask, scroll rectangle or a field's gutter)
-is drawn without, and counted (`unsupported.masks`).
+is drawn without, and counted (`unsupported.masks`). Flash leaves the first
+two out as well, and does not move the mask by its scroll rectangle, which
+is done here.
 
 A filtered object's own mask, a script's, clips the object before its
 filters run, as its scroll rectangle does, as adl draws it (the

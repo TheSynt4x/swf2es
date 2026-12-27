@@ -722,16 +722,13 @@ export function displayObjectNatives(s: Scripting): avm2.Natives {
       this.$display.invalidate(TRANSFORM);
     }
 
+    // Of a mask, what it masks, as Flash gives the other of the two either way.
     get mask(): Value {
-      return this.$display.mask?.object ?? null;
+      return (this.$display.mask ?? this.$display.maskOf)?.object ?? null;
     }
 
     set mask(v: Value) {
-      const mask = (v as AsObject | null)?.$display ?? null;
-      // Its own mask it cannot be, and keeps the one it has.
-      if (mask !== this.$display) {
-        this.$display.setMask(mask);
-      }
+      this.$display.setMask((v as AsObject | null)?.$display ?? null);
     }
 
     get metaData(): Value {
