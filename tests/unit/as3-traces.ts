@@ -26,10 +26,16 @@ const wasm = await WebAssembly.compile(
 
 /**
  * The lines the document class `name`, of the .as beside `test` (a test's
- * import.meta.url), traces in a SWF of `version` as it is made, in a
- * debugger's player, whose errors have their texts.
+ * import.meta.url), traces in a SWF of `version` as it is made, and its
+ * first frame run with what the tags `placed` place, in a debugger's
+ * player, whose errors have their texts.
  */
-export async function as3Traces(test: string, name: string, version = 32): Promise<string[]> {
+export async function as3Traces(
+  test: string,
+  name: string,
+  version = 32,
+  placed: Uint8Array[] = [],
+): Promise<string[]> {
   const source = readFileSync(new URL(`./${name}.as`, test), "utf8");
   // Its own: node runs test files at once, and a compile writes its job list into `out`.
   const out = fileURLToPath(new URL(`./out/as3-${name}/`, import.meta.url));
@@ -43,6 +49,7 @@ export async function as3Traces(test: string, name: string, version = 32): Promi
       w.fileAttributes(true),
       w.doAbc(abc, name),
       w.symbolClass([[0, name]]),
+      ...placed,
       w.showFrame(),
       w.end(),
     ],

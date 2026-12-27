@@ -166,6 +166,8 @@ export function movieClipNatives(s: Scripting): avm2.Natives {
       // One call registers once, however many of its pairs name the frame (adl).
       if (current) {
         s.frameScriptRegistered(clip, clip.currentFrame, had);
+      } else if (had && !clip.frameScripts.has(clip.currentFrame)) {
+        s.frameScriptTaken(clip);
       }
     }
 

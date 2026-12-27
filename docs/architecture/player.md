@@ -285,9 +285,9 @@ the frame its clip is on while frame scripts run is not the walk's: the
 clip waits for the walk to end, and its script runs then, with the others
 registered so, in the order they were registered, those they register
 after them. It runs though its frame ran a script already, or the walk
-would have run the one it replaced, which then runs twice; each call
-counts once, however many of its pairs name the frame, and two calls
-twice. A clip made with `new` in a frame script runs its first frame's
+would have run the one it replaced, or one a script took away before it,
+which then runs twice; each call counts once, however many of its pairs
+name the frame, and two calls twice. A clip made with `new` in a frame script runs its first frame's
 this way, after the script, in that order: the timeline children its
 `super()` made register theirs before it does, and run them first. One
 registered outside them, in a constructor or a listener, makes its frame

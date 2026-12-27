@@ -98,7 +98,12 @@ import {
   WeakTargets,
 } from "./scripting/events.js";
 import { gotoCycle, playFrame, throwUncaught } from "./scripting/frame.js";
-import { frameScriptRegistered, lateGoto, runFrameScripts } from "./scripting/frame-scripts.js";
+import {
+  frameScriptRegistered,
+  frameScriptTaken,
+  lateGoto,
+  runFrameScripts,
+} from "./scripting/frame-scripts.js";
 import { FullScreen } from "./scripting/full-screen.js";
 import { type HandedModules, ModuleHandover, ModuleRecorder } from "./scripting/handover.js";
 import { Imports } from "./scripting/imports.js";
@@ -238,6 +243,8 @@ export class Scripting {
   lateTotal = 0;
   /** @internal The clips whose frame a round marked lost (MovieClip.scriptLost), cleared as the passes end. */
   readonly lostScripts: MovieClip[] = [];
+  /** @internal The frame of each clip a frame script took the frame's script from, cleared the same way. */
+  readonly takenScripts = new Map<MovieClip, number>();
   /**
    * Where an error nothing caught goes as it happens, so that the frame
    * goes on, as in Flash and Ruffle; null to have the frame throw them when
@@ -1156,6 +1163,11 @@ export class Scripting {
    */
   frameScriptRegistered(clip: MovieClip, frame: number, had: boolean): void {
     frameScriptRegistered(this, clip, frame, had);
+  }
+
+  /** The script of the frame `clip` is on taken away, which the walk under way goes by still. */
+  frameScriptTaken(clip: MovieClip): void {
+    frameScriptTaken(this, clip);
   }
 
   /**
