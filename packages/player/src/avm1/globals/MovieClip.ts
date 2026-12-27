@@ -1421,10 +1421,10 @@ export function movieClipClass(movie: Movie): {
     const face = clip === null ? null : movie.faceOf(clip);
     return face === null ? undefined : transformOf(movie, face, version);
   });
-  transform.set = realm.method((self, args) => {
+  transform.set = realm.method((self, args, version) => {
     const clip = clipOf(self);
     if (clip !== null) {
-      assignTransform(clip, args[0]);
+      assignTransform(clip, args[0], version);
     }
 
     return undefined;

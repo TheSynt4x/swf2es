@@ -719,10 +719,18 @@ own, the matrix is made from them, and a matrix set whole, by a
 `PlaceObject` or `transform.matrix`, is taken apart into them, the
 scales by the lengths of its columns and the rotation by the angle of
 the first, a skew by the second's. So `scaleX = -0.5` reads back as
--0.5 and halves the width, where a matrix taken apart would read 0.5 at
-a half turn; and `width` sets `scaleX` to the value over the object's
-untransformed width, positive, from a scale of 0 as well as from any
-other, and a negative width changes nothing, as Flash has it (the
+-0.5 and halves the width, where a placed matrix of the same reads 0.5 at
+a half turn. A matrix a script sets that mirrors has a negative `scaleY`, or,
+where `b` and `c` are 0 and `a` or `d` is 1, its `a` and `d` for scales:
+`new Matrix(-1, 0, 0, 1)` is `scaleX` -1 and `rotation` 0. A column of no
+length counts as turned by 90 degrees, which a placed matrix's `rotation`
+reads too. In SWF 8 `transform.matrix` leaves the scales and the rotation as
+they were, and the next of them set to another value makes the matrix from
+those (Flash Player 32 for all of it).
+
+A `width` set makes `scaleX` the value over the object's untransformed
+width, positive, from a scale of 0 as well as from any other, and a
+negative width changes nothing, as Flash has it (the
 corpus's `displayobject_width` and `_height`, 4852 and 6052 lines of
 ramps, in twips: a drawing thinner than one is no width, so `nan_scale`'s
 `Number.MIN_VALUE` square is as good as none).
@@ -734,7 +742,7 @@ and the cosine are rounded, a half up, so 1.5 at 45 degrees is
 69512/65536 and -1.5 is -69511/65536. A scale past the 32768 a matrix
 holds, either way, is -32768. Set to the value it has, neither touches
 the matrix. A scale set to NaN reads back NaN and zeroes its column; a
-NaN rotation reads back NaN and leaves the matrix; a NaN position is 0
+NaN rotation reads back NaN and counts as none; a NaN position is 0
 (`displayobject_invalid_floats`). Rotation is reported in Flash's
 range, -180 to 180, both ends as given. The sine and cosine a rotation
 makes its matrix with are Flash's, whole 65536ths from a table of quarter
@@ -742,22 +750,13 @@ degrees (`tableSine`): between two entries Flash goes only a quarter of
 the way it should, so 33 and 33.25 degrees are right, and at 33.1 a strip
 of 1000 pixels is a pixel too narrow (the `rotation-terms` case, and
 2,400 angles in Flash Player 32). A matrix the timeline places or a
-script sets whole is kept as it is, until a script scales or turns the
-object.
-
-Two things about a matrix set whole differ from Flash. AS3 reads one
-that only mirrors, with no `b` and no `c`, as a negative scale there:
-`new Matrix(-1, 0, 0, 1)` is `scaleX` -1 and `rotation` 0, and here
-`scaleX` 1 and `rotation` 180, as AVM1 has it. A column of no length
-counts as turned by 90 degrees there and by none here, which shows once
-its scale is set again: in a matrix a timeline placed, whatever it is,
-and in one a script set only where it has a `b` or a `c`.
+script sets whole is kept as it is, in single floats and whole twips,
+until a script scales or turns the object.
 
 A rotation of 32768 degrees or more either way is more than 65536ths of
 a degree in 32 bits hold: Flash makes the matrix with -32768 degrees,
 so turned by -8, though the property reads the rest of 360, and NaN for
-an infinite one (AS3 and AVM1 alike). Here the matrix turns as the
-property reads, and by none for an infinite one.
+an infinite one (AS3 and AVM1 alike). With a skew the sum of the two wraps.
 
 The corpus's ramps add to what the getters return, so each step's value
 rests on the one before, and they part from the player where Flash's

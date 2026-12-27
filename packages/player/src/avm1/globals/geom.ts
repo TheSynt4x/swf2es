@@ -5,6 +5,7 @@
 // What a getter makes, a Matrix or a Rectangle, is made by the class
 // `_global.flash.geom` has then, a script's own among them, in doubles
 // where Ruffle works in floats and twips.
+import type { Matrix } from "@swf2es/format";
 import { avm1 } from "@swf2es/runtime";
 import { unscrolledOnStage, unscrolledToStage } from "../../display/bounds.js";
 import { type DisplayObject, TRANSFORM } from "../../display/display.js";
@@ -196,6 +197,15 @@ function colorArgs(d: DisplayObject): number[] {
 /** A place in pixels as a clip keeps it, in whole twips cut toward zero, as `_x` is set. */
 const inTwips = (n: number) => integer(n * 20) / 20;
 
+/** `m` set on `d`: up to SWF 8 past its scales and rotation, which stay as they were. */
+function placeMatrix(d: DisplayObject, m: Matrix, v: number): void {
+  if (v > 8) {
+    d.assignMatrix(m);
+  } else {
+    d.replaceMatrix(m);
+  }
+}
+
 /**
  * `matrix` set on `d` where it has all six fields of its own, as Flash
  * keeps them: the translation in twips, the rest in single precision.
@@ -209,14 +219,18 @@ function setDisplayMatrix(d: DisplayObject, matrix: Value, v: number): void {
   }
 
   const [a, b, c, dd, tx, ty] = MATRIX_NAMES.map((n) => num(avm1.get(matrix, n, v), v));
-  d.setMatrix({
-    a: Math.fround(a),
-    b: Math.fround(b),
-    c: Math.fround(c),
-    d: Math.fround(dd),
-    tx: inTwips(tx),
-    ty: inTwips(ty),
-  });
+  placeMatrix(
+    d,
+    {
+      a: Math.fround(a),
+      b: Math.fround(b),
+      c: Math.fround(c),
+      d: Math.fround(dd),
+      tx: inTwips(tx),
+      ty: inTwips(ty),
+    },
+    v,
+  );
   d.touch();
   d.invalidate(TRANSFORM);
 }
@@ -371,14 +385,14 @@ export function transformOf(host: GeomHost, face: Obj, v: number): Value {
 }
 
 /** `clip.transform = t`: the matrix and colour transform of the clip `t` is a Transform of. */
-export function assignTransform(d: DisplayObject, t: Value): void {
+export function assignTransform(d: DisplayObject, t: Value, v: number): void {
   const from = t instanceof avm1.Avm1Object && transforms.has(t) ? displayOf(t) : null;
   if (from === null) {
     return;
   }
 
   const m = from.matrix;
-  d.setMatrix({ a: m.a, b: m.b, c: m.c, d: m.d, tx: m.tx, ty: m.ty });
+  placeMatrix(d, m, v);
   d.colorTransform = from.colorTransform ? { ...from.colorTransform } : null;
   d.touch();
   d.invalidate(TRANSFORM);

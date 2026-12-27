@@ -6,6 +6,35 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { play, take } from "../network.ts";
 
+test("transform.matrix leaves the scales and the rotation as they were in SWF 8, and sets them from 9", async () => {
+  const source = `
+var c = _root.createEmptyMovieClip("c", 1);
+function show(what) {
+  var m = c.transform.matrix;
+  trace(what + ": " + [m.a, m.b, m.c, m.d] + " | " + c._rotation + " " + c._xscale + " " + c._yscale);
+}
+c.transform.matrix = new flash.geom.Matrix(0, 3, -2, 0, 5, 6); show("set");
+c._xscale = 100; show("the scale it had");
+c._rotation = 90; show("turned");
+c._yscale = 50; c.transform.matrix = new flash.geom.Matrix(2, 0, 0, 2, 5, 6); show("set again");
+var o = _root.createEmptyMovieClip("o", 2); o._rotation = 20;
+c.transform = o.transform; show("transform");`;
+  assert.deepEqual(take(await play(source)), [
+    "set: 0,3,-2,0 | 0 100 100",
+    "the scale it had: 0,3,-2,0 | 0 100 100",
+    "turned: 0,1,-1,0 | 90 100 100",
+    "set again: 2,0,0,2 | 90 100 50",
+    "transform: 0.939697265625,0.342025756835938,-0.342025756835938,0.939697265625 | 90 100 50",
+  ]);
+  assert.deepEqual(take(await play(source, {}, 9)), [
+    "set: 0,3,-2,0 | 90 300 200",
+    "the scale it had: 0,1,-2,0 | 90 100 200",
+    "turned: 0,1,-2,0 | 90 100 200",
+    "set again: 2,0,0,2 | 0 200 200",
+    "transform: 0.939697265625,0.342025756835938,-0.342025756835938,0.939697265625 | 20.0002112107199 100.00062846614 100.00062846614",
+  ]);
+});
+
 test("transform.matrix cuts the translation to twips as _x does, and keeps the rest in single precision", async () => {
   const played = await play(`
 var c = _root.createEmptyMovieClip("c", 1);

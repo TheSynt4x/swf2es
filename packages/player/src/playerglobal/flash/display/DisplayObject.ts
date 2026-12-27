@@ -38,7 +38,7 @@ import { invertTwips, pointerIn, toStageTwips, transformTwips } from "../../../d
 import type { Scripting } from "../../../scripting.js";
 import { filterClassName, filterKindOf, recordOf } from "../filters/BitmapFilter.js";
 import { copyMap } from "../filters/DisplacementMapFilter.js";
-import { colorOf, keptMultiplier, matrixOf } from "../geom/Transform.js";
+import { assignMatrix, colorOf, keptMultiplier, wholeTwips } from "../geom/Transform.js";
 import { blendModeOf } from "./blend-modes.js";
 import { kernelOfShader, shaderUse } from "./shaders.js";
 
@@ -190,16 +190,6 @@ function rectangle(s: Scripting, r: Rect): Value {
  * `at` in pixels moved by `offset` in twips, summed in twips: Flash's
  * positions are whole twips, without a pixel sum's noise.
  */
-/**
- * A position as Flash keeps it, in whole twips: truncated toward zero, and
- * past int's range int's least, as x86 converts it (the bitmap-sampling
- * case's traces, from adl). NaN is 0.
- */
-function wholeTwips(v: number): number {
-  const twips = Math.trunc((v || 0) * 20);
-  return (twips >= -0x80000000 && twips <= 0x7fffffff ? twips : -0x80000000) / 20;
-}
-
 function withOffset(at: number, offset: number): number {
   return offset === 0 ? at : (at * 20 + offset) / 20;
 }
@@ -907,7 +897,7 @@ export function displayObjectNatives(s: Scripting): avm2.Natives {
       if (from.space) {
         this.$display.setMatrix3D(from.space.shown);
       } else {
-        this.$display.setMatrix(matrixOf(s, s.rt.getProperty(t, MATRIX_NAME) as AsObject));
+        assignMatrix(s, this.$display, s.rt.getProperty(t, MATRIX_NAME) as AsObject);
       }
 
       this.$display.colorTransform = colorOf(s, s.rt.getProperty(t, COLOR_NAME) as AsObject);
