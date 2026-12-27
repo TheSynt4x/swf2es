@@ -68,8 +68,14 @@ NaN and the infinities too, -2147483648 as x86 converts them, the first
 64 characters of `font`, `align` one of Flash's or
 ArgumentError 2008, an unknown `display` null. The `text-fields` case
 traces all of this, defaults, HTML and refusals, against adl.
-An `IMG` is dropped, as adl drops it, by class name or URL, and
-`getImageReference` gives null for every id (`text-field-queries`).
+From SWF 7 an `IMG` with a `SRC` is one space of size 2, whose format
+keeps the tag's attributes: `htmlText` writes the tag before the space,
+inside its link from SWF 8, and text put in after it goes on in its
+format (Flash Player 32). Its width, height and margins are whole
+numbers, and one without a `SRC` is dropped, as all are before SWF 7 and
+in AIR's application sandbox. The player does not load images: the
+space alone is laid out, no IOErrorEvent tells of a missing one, and
+`getImageReference` gives null for every id, where Flash gives a Loader.
 `TextField.isFontCompatible` asks the fonts `enumerateFonts` lists, the
 SWF's own before any is registered: the name in any case, no CFF font,
 and the style "bold", "italic" or "boldItalic" as written, any other

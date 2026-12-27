@@ -333,6 +333,7 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
     set htmlText(v: Value) {
       const field = this.$display;
       const html = nonNullText(v, "text");
+      field.model.images = s.sandboxType !== "application";
       if (field.styleSheet) {
         if (html !== field.htmlSource) {
           field.defaultFormatPending = false;
@@ -800,9 +801,8 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
       return paragraphAt(this.$display.model.text, s.rt.toInt(charIndex))[1];
     }
     /**
-     * The object an IMG of this id loaded, or null. The player reads no
-     * IMG, as adl does not: its fields drop the tag and give null for every
-     * id, by class name or URL (Ruffle's is a stub giving null).
+     * The Loader of the IMG of this id, or null. The player loads no IMG
+     * and gives null for every id, as AIR's application sandbox does.
      */
     getImageReference(id: Value): Value {
       if (id === null || id === undefined) {

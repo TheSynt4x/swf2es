@@ -26,6 +26,8 @@ export interface CharFormat {
   bullet: boolean;
   tabStops: number[];
   display: string;
+  /** The IMG whose space this formats, as htmlText writes it. No TextFormat reads or sets it. */
+  image?: string;
 }
 
 /** A TextFormat's values: null where it sets nothing, or where a range's characters differ. */
@@ -120,7 +122,7 @@ function same(a: CharFormat, b: CharFormat): boolean {
   }
 
   // Most neighboring runs already differ in one of these font attributes.
-  if (a.font !== b.font || a.size !== b.size || a.color !== b.color) {
+  if (a.font !== b.font || a.size !== b.size || a.color !== b.color || a.image !== b.image) {
     return false;
   }
 
@@ -169,6 +171,8 @@ function normalize(text: string): string {
 
 export class TextModel {
   condenseWhite = false;
+  /** Whether HTML keeps its images: AIR's application sandbox drops them. */
+  images = true;
 
   constructor(
     private readonly swfVersion = 8,
@@ -179,6 +183,10 @@ export class TextModel {
   // For HTML and scripted replacements a literal CR occupies a layout index
   // but is absent from the text getter. Keep the source only when it contains one.
   private literalReturns: { source: string; visible?: string } | null = null;
+
+  private get takesImages(): boolean {
+    return this.images && this.swfVersion >= 7;
+  }
 
   samePlainText(text: string): boolean {
     return this.literalReturns === null && this.text === text;
@@ -436,11 +444,17 @@ export class TextModel {
           run = `<B>${run}</B>`;
         }
 
+        // From SWF 8 an image is inside its link.
+        const image = format.image ?? "";
+        if (this.swfVersion >= 8) {
+          run = image + run;
+        }
+
         if (format.url) {
           run = `<A HREF="${escapeHtml(format.url)}" TARGET="${escapeHtml(format.target)}">${run}</A>`;
         }
 
-        block.push(run);
+        block.push(this.swfVersion < 8 ? image + run : run);
       }
 
       block.push("</FONT>".repeat(fonts?.stack.length ?? 1));
@@ -459,7 +473,8 @@ export class TextModel {
    * htmlText set: tags read as Flash reads them, each run in the format
    * its tags give over the default; a paragraph's end and a BR end a line
    * only in a multiline field. With `styles`, a style sheet's, each tag
-   * takes its tag's and class's styles.
+   * takes its tag's and class's styles. From SWF 7 an IMG with a SRC is a
+   * space of size 2 that keeps its attributes.
    */
   setHtml(
     html: string,
@@ -568,6 +583,15 @@ export class TextModel {
       if (name === "br") {
         if (!closing) {
           line();
+        }
+
+        continue;
+      }
+
+      if (name === "img") {
+        const image = closing || hidden || !this.takesImages ? null : imageOf(attributesOf(m[3]));
+        if (image) {
+          add(" ", { ...top(), size: 2, image });
         }
 
         continue;
@@ -784,6 +808,7 @@ type FontField =
   | "bold"
   | "italic"
   | "underline"
+  | "image"
   | "url"
   | "target";
 type FontValue = CharFormat[FontField];
@@ -812,7 +837,7 @@ function fontDifference(a: CharFormat, b: CharFormat): FontField | null {
 }
 
 function styleDifference(a: CharFormat, b: CharFormat): FontField | null {
-  for (const key of ["bold", "italic", "underline", "url", "target"] as const) {
+  for (const key of ["bold", "italic", "underline", "url", "target", "image"] as const) {
     if (a[key] !== b[key]) {
       return key;
     }
@@ -822,7 +847,7 @@ function styleDifference(a: CharFormat, b: CharFormat): FontField | null {
 }
 
 /** Each index splits open FONTs by one differing attribute. Even a paragraph
- * with thousands of distinct styles takes at most ten lookups per transition. */
+ * with thousands of distinct styles takes at most eleven lookups per transition. */
 interface FontIndex {
   key: FontField;
   entries: Map<FontValue, number | FontIndex>;
@@ -837,7 +862,7 @@ class OpenFonts {
     this.root = { key, entries: new Map([[first[key], 0]]) };
   }
 
-  /** Reuse an ancestor opened with this font, style and link, or push a new FONT. */
+  /** Reuse an ancestor opened with this font, style, link and image, or push a new FONT. */
   enter(format: CharFormat): number {
     let node = this.root;
     for (;;) {
@@ -1023,6 +1048,43 @@ function unescapeHtml(text: string): string {
     };
     return named[name.toLowerCase()] ?? whole;
   });
+}
+
+/**
+ * An IMG as Flash writes it, or null without a SRC, which drops the tag:
+ * the attributes in this order, nothing in them escaped, and each number
+ * the whole one its attribute begins with.
+ */
+function imageOf(attributes: Record<string, string>): string | null {
+  const { src, id, align } = attributes;
+  if (src === undefined) {
+    return null;
+  }
+
+  const out = [`<IMG SRC="${src}"`];
+  const number = (name: string) => {
+    const value = Number.parseInt(attributes[name.toLowerCase()] ?? "", 10);
+    if (!Number.isNaN(value)) {
+      out.push(`${name}="${value | 0}"`);
+    }
+  };
+  number("WIDTH");
+  number("HEIGHT");
+  if (id !== undefined) {
+    out.push(`ID="${id}"`);
+  }
+
+  if (align !== undefined) {
+    out.push(`ALIGN="${align === "right" ? "right" : "left"}"`);
+  }
+
+  number("VSPACE");
+  number("HSPACE");
+  if (attributes.checkpolicyfile?.toLowerCase() === "true") {
+    out.push('CHECKPOLICYFILE="true"');
+  }
+
+  return `${out.join(" ")}>`;
 }
 
 /** A tag's attributes by lower-case name, the last of each. */
