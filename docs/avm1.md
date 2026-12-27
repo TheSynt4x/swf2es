@@ -1871,6 +1871,10 @@ as Flash writes them in ActionScript: their methods read and write `x`,
 `width`, `a`... by name, so any object with them will do, a constructor
 keeps its arguments as given, NaN and `{}` among them, and what a method
 makes is made by the class `flash.geom` has then, -1 where it has none.
+Methods call each other, the accessors and `Math` by name too, so a
+script's replacements are used, in the order Flash Player 32 calls them;
+and where Flash adds with `+`, a string is joined: the `right` of a
+rectangle from "1", "3" wide, is "13".
 In doubles where Ruffle works in floats: `rotate`,
 `scale` and `translate` apply after the matrix, `concat` applies its
 argument after; `invert` takes each axis alone where neither `b` nor `c`
@@ -1879,7 +1883,8 @@ is, while a singular matrix with either set is the identity;
 `createBox` without a rotation is NaN; `createGradientBox` scales by
 1/1638.4. A rectangle's `topLeft` and `size` are points of its values as
 they are; `contains*` of a NaN is undefined; `union` treats a size not
-above 0 as empty, so NaNs go into it; `equals` asks for a Rectangle.
+above 0 as empty, so NaNs go into it; `equals` asks for an object of the
+class and compares by `==`.
 `normalize` leaves a point of no length as it is.
 
 `ColorTransform` keeps its eight values as given, its accessors defined

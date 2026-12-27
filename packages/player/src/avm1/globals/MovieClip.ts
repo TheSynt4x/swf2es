@@ -42,7 +42,8 @@ import type { Avm1Swf, Handler } from "../swf.js";
 import { blendModeOf, storeOf } from "./BitmapData.js";
 import { drawingMethods } from "./drawing.js";
 import { type FilterFaces, filtersProperty } from "./filters.js";
-import { assignTransform, type GeomHost, makeGeom, transformOf } from "./geom.js";
+import { assignTransform, type GeomHost, transformOf } from "./geom.js";
+import { makeGeom } from "./geometry.js";
 import { formVars } from "./LoadVars.js";
 
 type Value = avm1.Value;

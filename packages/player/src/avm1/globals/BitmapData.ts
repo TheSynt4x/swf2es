@@ -41,7 +41,8 @@ import { BLEND_MODES } from "../../display/displayobject.js";
 import { pictureTaken } from "../../display/picture.js";
 import type { Drawer } from "../../hosts.js";
 import { filterRecordOf } from "./filters.js";
-import { colorValues, type GeomHost, makeGeom } from "./geom.js";
+import { colorValues, type GeomHost } from "./geom.js";
+import { makeGeom } from "./geometry.js";
 
 type Value = avm1.Value;
 type Obj = avm1.Avm1Object;

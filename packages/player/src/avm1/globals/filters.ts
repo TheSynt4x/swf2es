@@ -13,7 +13,7 @@ import { avm1 } from "@swf2es/runtime";
 import type { BitmapStore } from "../../bitmap/bitmap.js";
 import { type DisplayObject, TRANSFORM } from "../../display/display.js";
 import { copyFilter, type Filter, type FilterKind, filterDefaults } from "../../display/filters.js";
-import { makeGeom } from "./geom.js";
+import { makeGeom } from "./geometry.js";
 
 type Value = avm1.Value;
 type Obj = avm1.Avm1Object;

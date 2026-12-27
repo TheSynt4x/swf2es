@@ -259,3 +259,72 @@ function D() { super(2000, 1); super(1999, 5); trace(this.getFullYear()); } D.pr
     "1999",
   ]);
 });
+
+// What follows is as Flash Player 32 traced it for the same scripts, and the corpus's `point`,
+// `rectangle` and `matrix`: Flash wrote these classes in ActionScript.
+test("Point, Rectangle and Matrix join what their `+` finds strings, and count with the rest", async () => {
+  const played = await play(`
+var Point = flash.geom.Point, Rectangle = flash.geom.Rectangle, Matrix = flash.geom.Matrix;
+var r = new Rectangle("1", "2", "3", "4");
+trace(r.right + " " + r.bottom + " " + r.bottomRight + " " + r.contains(5, 6) + " " + r.contains(5, 50));
+r.offset(1, 2); trace(r); r.inflate("1", 1); trace(r); r.left = 5; trace(r);
+trace(new Point("1", 2).add(new Point(3, "4")) + " " + new Point("5", 2).subtract(new Point(3, "4")));
+trace(Point.interpolate(new Point(4, 8), new Point("2", 4), 0.5));
+var m = new Matrix(1, 0, 0, 1, "5", 6); m.translate(1, "2"); trace(m);`);
+  assert.deepEqual(take(played), [
+    "13 24 (x=13, y=24) true false",
+    "(x=11, y=22, w=3, h=4)",
+    "(x=10, y=21, w=32, h=42)",
+    "(x=5, y=21, w=325, h=42)",
+    "(x=13, y=24) (x=2, y=-2)",
+    "(x=21, y=6)",
+    "(a=1, b=0, c=0, d=1, tx=51, ty=62)",
+  ]);
+});
+
+test("equals asks for its own class and compares by ==, and distance for a subtract", async () => {
+  const played = await play(`
+var Point = flash.geom.Point, Rectangle = flash.geom.Rectangle, n = 0 / 0, p = new Point(1, n);
+trace(p.equals(new Point("1", n)) + " " + p.equals({ x: 1, y: n }) + " " + p.equals());
+var r = new Rectangle(1, 2, 3, 4);
+trace(r.equals(new Rectangle("1", "2", true, 4)) + " " + r.equals(new Rectangle("1", "2", "3", 4)) + " " + r.equals({ x: 1, y: 2, width: 3, height: 4 }));
+trace(Point.distance(new Point(0, 0), new Point(3, 4)) + " " + Point.distance({ x: 0, y: 0 }, p));
+trace(Point.distance(new Point(0, 0), { x: 3, y: 4 }));`);
+  assert.deepEqual(take(played), ["true false false", "false true false", "5 undefined", "5"]);
+});
+
+test("the geom classes' methods call each other, their accessors and Math by name", async () => {
+  const played = await play(`
+var Point = flash.geom.Point, Rectangle = flash.geom.Rectangle, Matrix = flash.geom.Matrix;
+function told(o, name) {
+  var kept = o[name];
+  o[name] = function () { trace(name + "(" + arguments + ")"); return kept.apply(this, arguments); };
+}
+ASSetPropFlags(Math, null, 0, 7);
+told(Math, "sqrt"); told(Math, "cos"); told(Math, "max");
+var names = ["identity", "rotate", "scale", "concat", "createBox", "deltaTransformPoint"];
+for (var i = 0; i < names.length; i++) { told(Matrix.prototype, names[i]); }
+told(Rectangle.prototype, "setEmpty"); told(Rectangle.prototype, "isEmpty");
+new Point(3, 4).normalize(10);
+var m = new Matrix(); m.createGradientBox(1638.4, 819.2);
+m = new Matrix(1, 1, 0, 1, 2, 3); m.invert(); trace(m);
+new Rectangle(0, 0, 2, 2).intersection(new Rectangle(1, 1, 2, 2));`);
+  assert.deepEqual(take(played), [
+    "sqrt(25)",
+    "identity()",
+    "createBox(1,0.5,0,819.2,409.6)",
+    "identity()",
+    "rotate(0)",
+    "cos(0)",
+    "concat((a=1, b=0, c=0, d=1, tx=0, ty=0))",
+    "scale(1,0.5)",
+    "concat((a=1, b=0, c=0, d=0.5, tx=0, ty=0))",
+    "deltaTransformPoint((x=2, y=3))",
+    "(a=1, b=-1, c=0, d=1, tx=-2, ty=-1)",
+    "setEmpty()",
+    "isEmpty()",
+    "isEmpty()",
+    "max(0,1)",
+    "max(0,1)",
+  ]);
+});
