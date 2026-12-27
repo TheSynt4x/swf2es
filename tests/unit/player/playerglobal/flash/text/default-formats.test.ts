@@ -147,6 +147,18 @@ test("a script's edits, selections and HTML take and leave the default format as
     "null null",
     "setTextFormat 2,1: ABCD 20,21,22,23 12",
     "2006",
+    "open: ab true 30 16711680 u | true 30 16711680 u",
+    "same html: ab true 30 16711680 u | true 30 16711680 ",
+    "text: c true 30 16711680  | true 30 16711680 ",
+    "html: d true 30 16711680  | true 30 16711680 ",
+    "closed: e true 30 16711680  | true 30 16711680 ",
+    "styled: g true 30 65280  | true 30 65280 ",
+    "open: ab true 30 16711680 u | true 30 16711680 u",
+    "same html: ab true 30 16711680 u | true 30 16711680 ",
+    "text: c true 30 16711680  | true 30 16711680 ",
+    "html: d false 20 255  | false 20 255 ",
+    "closed: e true 20 255  | false 20 255 ",
+    "styled: g false 20 65280  | false 20 65280 ",
   ]);
   scripting.destroy();
 });

@@ -346,6 +346,7 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
       }
 
       if (!field.defaultFormatPending && field.model.sameHtml(html)) {
+        field.model.unlinkDefault();
         return;
       }
 
@@ -901,6 +902,7 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
     // Its private _styles, which StyleSheet's natives keep.
     const styles = ((field.styleSheet as AsObject).$styles as AsObject | null | undefined) ?? null;
     field.htmlSource = html;
+    field.resetHtmlDefault();
     field.model.setHtml(
       html,
       field.multiline,

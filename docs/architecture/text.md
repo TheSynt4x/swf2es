@@ -44,6 +44,10 @@ edits have made of the default since, and goes back to it. This is adl's;
 Flash Player 32 goes back to the format the field was made with. A placed
 field's HTML has its tag's font, size and color, and the tag's layout
 where it has one, whatever a script set.
+The format at the end of a field's HTML is its default from then on, in
+AVM1 too: a tag left open tells the text after it, and the next HTML
+where that does not go back to the tag's (adl and Flash Player 32). Only
+its link ends with any HTML set, the same as before or not.
 AVM1 reads authored HTML with the tag's font, size and color. The HTML
 supplies bold and italic. Before SWF 8 the default alignment resets to left.
 From SWF 8 a tag with layout restores its alignment and margins, while a

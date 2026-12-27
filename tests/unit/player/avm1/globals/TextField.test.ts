@@ -236,3 +236,45 @@ field.setTextFormat({ valueOf: function () { __op("Throw", "refused"); } }, size
     ],
   );
 });
+
+test("tags an HTML leaves open tell the text after it, and from SWF 8 a script's field's HTML too", async () => {
+  const open = (version: number) =>
+    traces(
+      [
+        `mc.createTextField("made", 1, 0, 0, 100, 100); var made = mc.made; made.html = true; t.html = true;
+function tell(field) { var f = field.getTextFormat(0); var d = field.getNewTextFormat(); trace(field.text + " " + f.bold + f.size + f.align + f.url + " " + d.bold + d.size + d.align + d.url); }
+function leave(field) {
+  field.htmlText = "<p align='right'><b><font size='30'><a href='u'>a"; tell(field);
+  field.htmlText = field.htmlText; tell(field);
+  field.text = "b"; tell(field);
+  field.htmlText = "c"; tell(field);
+  field.htmlText = "<b>d</b>"; tell(field);
+}
+leave(made); leave(t);`,
+      ],
+      version,
+    );
+  // The placed field's font, size and colour are its tag's again for each HTML.
+  const placed = [
+    "a true30rightu true30rightu",
+    // The same HTML changes nothing but the link.
+    "a true30rightu true30right",
+    "b true30right true30right",
+  ];
+  assert.deepEqual(await open(8), [
+    ...placed,
+    "c true30right true30right",
+    "d true30right true30right",
+    ...placed,
+    "c false12right false12right",
+    "d true12right false12right",
+  ]);
+  assert.deepEqual(await open(6), [
+    ...placed,
+    "c false12left false12left",
+    "d true12left false12left",
+    ...placed,
+    "c false12left false12left",
+    "d true12left false12left",
+  ]);
+});

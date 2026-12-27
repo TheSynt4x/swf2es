@@ -197,7 +197,8 @@ export class TextObject extends DisplayObject {
   /** A script set the default format, which the next whole text set takes, even the text it has. */
   defaultFormatPending = false;
   /** The default format it was made with. */
-  private readonly initialFormat: CharFormat;
+  /** The default before any HTML: its tag's, or a new field's. */
+  readonly initialFormat: CharFormat;
   /** The default as a script set it, which AS3's HTML goes back to; null where its edits have left it so. */
   private scriptedDefault: CharFormat | null = null;
   /**
@@ -684,9 +685,11 @@ export class TextObject extends DisplayObject {
   }
 
   /**
-   * The default as AS3's htmlText reads HTML in it, and leaves it: as a
-   * script set it, whatever its edits made of it, but a placed field's
-   * font, size and colour, and the layout its tag gives, are the tag's.
+   * The default as AS3's htmlText reads HTML in it: as a script or the
+   * HTML before set it, whatever its edits made of it, but a placed field's
+   * font, size and colour, and the layout its tag gives, are the tag's. The
+   * HTML's end then sets it, with the tags left open there (Flash Player 32
+   * and adl).
    */
   resetHtmlDefault(): void {
     const initial = this.initialFormat;

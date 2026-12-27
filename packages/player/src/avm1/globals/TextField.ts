@@ -39,6 +39,8 @@ export interface FieldState {
   initial: CharFormat;
   /** The default last used to parse HTML. Formats are replaced, never modified in place. */
   htmlDefault: CharFormat | null;
+  /** The default as that HTML left it. */
+  htmlEnd: CharFormat | null;
   variable: string | null;
   /** Its tabIndex, undefined for none. */
   tabIndex: number | undefined;
@@ -57,8 +59,9 @@ export function stateOf(field: TextObject): FieldState {
     const edit = field.definition?.definition;
     state = {
       html: edit?.html ?? false,
-      initial: field.model.defaultFormat,
+      initial: field.initialFormat,
       htmlDefault: null,
+      htmlEnd: null,
       variable: edit?.variable ? edit.variable : null,
       tabIndex: undefined,
       styleSheet: undefined,
@@ -134,14 +137,17 @@ function resetHtmlFormat(field: TextObject): boolean {
  * as htmlText gives it back and a new sheet styles it again.
  */
 function parseHtml(field: TextObject, html: string): void {
-  const styles = stylesOf(stateOf(field).styleSheet);
+  const { model } = field;
+  const state = stateOf(field);
+  const styles = stylesOf(state.styleSheet);
   if (styles === null) {
-    field.model.setHtml(html, field.multiline);
-    return;
+    model.setHtml(html, field.multiline);
+  } else {
+    field.htmlSource = html;
+    model.setHtml(html, field.multiline, false, (selector) => styles.get(selector) ?? null);
   }
 
-  field.htmlSource = html;
-  field.model.setHtml(html, field.multiline, false, (selector) => styles.get(selector) ?? null);
+  state.htmlEnd = model.defaultFormat;
 }
 
 /**
@@ -176,10 +182,20 @@ export function setHtmlText(field: TextObject, html: string): void {
     return;
   }
 
-  const reset = resetHtmlFormat(field);
-  if (!reset && !field.defaultFormatPending && html === htmlTextOf(field)) {
+  const state = stateOf(field);
+  const { model } = field;
+  const asLeft = model.defaultFormat === state.htmlEnd;
+  model.unlinkDefault();
+  if (
+    !field.defaultFormatPending &&
+    html === htmlTextOf(field) &&
+    (asLeft || !resetHtmlFormat(field))
+  ) {
+    state.htmlEnd = model.defaultFormat;
     return;
   }
+
+  resetHtmlFormat(field);
 
   field.defaultFormatPending = false;
   parseHtml(field, html);

@@ -1,6 +1,7 @@
 package
 {
 	import flash.display.MovieClip;
+	import flash.text.StyleSheet;
 	import flash.text.TextField;
 	import flash.text.TextFormat;
 
@@ -19,6 +20,8 @@ package
 			placed("plain");
 			placed("html");
 			ranges();
+			leftOpen(new TextField());
+			leftOpen(this["html"]);
 		}
 
 		private function edits():void
@@ -115,6 +118,37 @@ package
 			{
 				trace(e.errorID);
 			}
+		}
+
+		/** Tags left open at the end of HTML, which tell the text and HTML after them. */
+		private function leftOpen(field:TextField):void
+		{
+			_field = field;
+			_field.defaultTextFormat = new TextFormat("_sans", 12, 0, false, false, false, "", "", "left");
+			_field.htmlText = "<b><font size='30' color='#ff0000'>a<a href='u'>b";
+			look("open");
+			_field.htmlText = _field.htmlText;
+			look("same html");
+			_field.text = "c";
+			look("text");
+			_field.htmlText = "d";
+			look("html");
+			_field.htmlText = "<b>e</b>";
+			look("closed");
+			const sheet:StyleSheet = new StyleSheet();
+			sheet.parseCSS("p{color:#00ff00}");
+			_field.styleSheet = sheet;
+			_field.htmlText = "<p>f";
+			_field.styleSheet = null;
+			_field.text = "g";
+			look("styled");
+		}
+
+		private function look(label:String):void
+		{
+			const last:TextFormat = _field.getTextFormat(_field.length - 1, _field.length);
+			const f:TextFormat = _field.defaultTextFormat;
+			trace(label + ":", _field.text, last.bold, last.size, last.color, last.url, "|", f.bold, f.size, f.color, f.url);
 		}
 
 		private function size(n:int):TextFormat

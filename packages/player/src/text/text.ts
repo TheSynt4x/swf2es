@@ -255,6 +255,13 @@ export class TextModel {
     this.changed?.();
   }
 
+  /** The default without the link an HTML left open, as any HTML set next has it, the same one too. */
+  unlinkDefault(): void {
+    if (this.fallback.url) {
+      this.defaultFormat = { ...this.fallback, url: "", target: "" };
+    }
+  }
+
   /** The default `format`, kept where it is the same, for a layout to stay current. */
   adoptDefault(format: CharFormat): void {
     if (!same(format, this.fallback)) {
@@ -474,7 +481,8 @@ export class TextModel {
    * its tags give over the default; a paragraph's end and a BR end a line
    * only in a multiline field. With `styles`, a style sheet's, each tag
    * takes its tag's and class's styles. From SWF 7 an IMG with a SRC is a
-   * space of size 2 that keeps its attributes.
+   * space of size 2 that keeps its attributes. The format at the HTML's
+   * end, which tags left open still tell, is the default from then on.
    */
   setHtml(
     html: string,
@@ -484,6 +492,7 @@ export class TextModel {
     legacyFontCap: boolean | (() => boolean) = this.legacyHtmlFontCap,
   ): void {
     this.revision++;
+    this.unlinkDefault();
     let text = "";
     const condense = this.condenseWhite;
     const legacy = this.swfVersion < 8;
@@ -795,6 +804,7 @@ export class TextModel {
     this.text = normalize(text);
     this.formats = formats;
     this.mayHaveLinks = links;
+    this.adoptDefault(top());
     this.changed?.();
   }
 }
