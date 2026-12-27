@@ -1210,6 +1210,8 @@ export interface SteppedPage {
   close(): Promise<void>;
   /** The JS heap in use after a full collection, in bytes. */
   heap(): Promise<number>;
+  /** What the page's ArrayBuffers hold after a full collection, in bytes. */
+  buffers(): Promise<number>;
   /** How many WebAssembly memories the page holds, after a full collection. */
   memories(): Promise<number>;
   /** A heap snapshot written to `path`, for DevTools' Memory panel to open. */
@@ -1253,6 +1255,12 @@ export function withSteppedPage<T>(
           await send("HeapProfiler.collectGarbage");
           await send("HeapProfiler.collectGarbage");
           return (await send<{ usedSize: number }>("Runtime.getHeapUsage")).usedSize;
+        },
+        buffers: async () => {
+          await send("HeapProfiler.collectGarbage");
+          await send("HeapProfiler.collectGarbage");
+          return (await send<{ backingStorageSize: number }>("Runtime.getHeapUsage"))
+            .backingStorageSize;
         },
         memories: async () => {
           await send("HeapProfiler.collectGarbage");

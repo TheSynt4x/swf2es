@@ -44,6 +44,7 @@ import {
   captureHost,
   codegenForPlayer,
   configuration,
+  jpegXrDecode,
   moduleCacheOptions,
   playerLibraries,
   socketHost,
@@ -941,6 +942,7 @@ export class Swf2esPlayerElement extends ElementBase {
           navigate: internal ? null : undefined,
           fileHost: configuration().fileHost,
           imageDecoding: configuration().imageDecoding,
+          decodeJpegXr: jpegXrDecode(logWarningOnce),
           externalInterface: this.#externalInterface(session, objectID, allows),
           storage: configuration().storage ?? undefined,
           sandboxType: session.air ? "application" : configuration().sandboxType,
@@ -1164,6 +1166,7 @@ export class Swf2esPlayerElement extends ElementBase {
       navigate: internal ? null : undefined,
       fileHost: configuration().fileHost,
       imageDecoding: configuration().imageDecoding,
+      decodeJpegXr: jpegXrDecode(logWarningOnce),
       sendToUrl: !internal,
       externalInterface: this.#externalInterface(session, objectID, allows),
       fsCommand: (command, args, callers) => {

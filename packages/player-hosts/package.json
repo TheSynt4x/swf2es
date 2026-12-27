@@ -72,6 +72,10 @@
       "types": "./dist/web-raster-thread.d.ts",
       "default": "./dist/web-raster-thread.js"
     },
+    "./web-jpegxr-thread": {
+      "types": "./dist/web-jpegxr-thread.d.ts",
+      "default": "./dist/web-jpegxr-thread.js"
+    },
     "./node-raster-thread": {
       "types": "./dist/node-raster-thread.d.ts",
       "default": "./dist/node-raster-thread.js"

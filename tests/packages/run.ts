@@ -321,7 +321,10 @@ test("the scripts of the web's workers are packed with all they import", () => {
   const hosts = packed.find((p) => p.name === "player-hosts") as Packed;
   const seen = new Set<string>();
   // The desktop app serves them from this package, so one left out would only cost it its threads.
-  const pending = ["dist/thread/player-hosts/web-raster-thread.js"];
+  const pending = [
+    "dist/thread/player-hosts/web-raster-thread.js",
+    "dist/thread/player-hosts/web-jpegxr-thread.js",
+  ];
   for (let file = pending.pop(); file; file = pending.pop()) {
     if (seen.has(file)) {
       continue;
@@ -434,6 +437,7 @@ test("swf2es has the files a CDN serves, and installs alone with nothing else", 
   for (const file of [
     "dist/swf2es.js",
     "dist/worker.js",
+    "dist/jpegxr-worker.js",
     "dist/codegen.wasm",
     "dist/plugin.js",
     "dist/polyfill.js",

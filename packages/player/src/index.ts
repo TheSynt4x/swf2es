@@ -57,6 +57,7 @@ export type {
   FileStat,
   FileSystemHost,
   FullScreenHost,
+  JpegXrDecode,
   MemoryUsage,
   MicrophoneCapture,
   MicrophoneEvents,

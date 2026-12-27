@@ -18,6 +18,7 @@ import type { Swf } from "@swf2es/format";
 import { avm2 } from "@swf2es/runtime";
 import type { As3 } from "./as3/types.js";
 import { type ImageDecode, type ImageDecoding, imageDecoder } from "./bitmap/images.js";
+import { JpegXrThreads } from "./bitmap/jpegxr.js";
 import { walkChecks } from "./display/advance.js";
 import {
   type ButtonObject,
@@ -53,6 +54,7 @@ import {
   type FullScreenHost,
   globalWebSocketHost,
   hostTouchPoints,
+  type JpegXrDecode,
   type MemoryUsage,
   type ModuleCache,
   memoryStore,
@@ -322,6 +324,8 @@ export class Scripting {
   fetch: FetchHost | null = null;
   /** Decodes the images of a SWF's JPEG tags as it is linked; the browser's by default, or Wuffs' where there is none (images.ts' decodeImage), null for none. */
   readonly decodeImage: ImageDecode | null;
+  /** Large JPEG XR files' decoding on the host's threads (the option `decodeJpegXr`). */
+  readonly jpegXr: JpegXrThreads;
   /**
    * How BitmapData.draw renders a display object, set by the host once it
    * has a renderer (a RenderView); null where there is none.
@@ -574,6 +578,13 @@ export class Scripting {
        * `decodeImage` of the host's own it means nothing.
        */
       imageDecoding?: ImageDecoding;
+      /**
+       * Decodes large JPEG XR files on threads of the host's, so that the
+       * movie plays on meanwhile; none by default, and the player then
+       * decodes them itself, as it does small ones. With a `decodeImage`
+       * of null, no image is decoded.
+       */
+      decodeJpegXr?: JpegXrDecode | null;
       screenCapabilities?: Partial<ScreenCapabilities>;
       /**
        * The host's full screen, which Stage.displayState asks for; none by
@@ -628,6 +639,7 @@ export class Scripting {
     this.trimTrailingHtmlBreak = options.trimTrailingHtmlBreak ?? false;
     this.timers = new Timers(this, options);
     this.decodeImage = imageDecoder(options);
+    this.jpegXr = new JpegXrThreads(this.decodeImage && (options.decodeJpegXr ?? null));
     this.externalInterface = options.externalInterface ?? null;
     const socket = options.socket;
     const secure = socket?.secure;

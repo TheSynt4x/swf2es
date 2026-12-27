@@ -17,7 +17,8 @@ import {
   isSharedBitmap,
   type Library,
 } from "../display/timeline.js";
-import { decodeJpegXr, isJpegXr } from "./jpegxr.js";
+import { decodeJpegXr, type JpegXrThreads } from "./jpegxr.js";
+import { isJpegXr, jpegXrArea } from "./jpegxr-file.js";
 
 /**
  * When a SWF's images are decoded: "load", all of them as the SWF loads,
@@ -495,15 +496,20 @@ export function imageFormat(data: Uint8Array): ImageFileFormat | null {
  * The pixels of an image file a load brought, a JPEG opaque and a PNG's or
  * GIF's alpha its own; null where the decoder cannot read it, or there is
  * none. No browser reads JPEG XR: the player decodes it itself, whatever
- * decoder the host has.
+ * decoder the host has, a large one on the host's `threads` where it has some.
  */
 export async function decodeImageFile(
   data: Uint8Array,
   format: ImageFileFormat,
   decode: ImageDecode | null,
+  threads: JpegXrThreads,
 ): Promise<BitmapPixels | null> {
   if (format === "jpegxr") {
-    return decode === null ? null : decodeJpegXr(data);
+    if (decode === null) {
+      return null;
+    }
+
+    return threads.take(jpegXrArea(data)) ? threads.decode(data) : decodeJpegXr(data);
   }
 
   const image = decode === null ? null : await decode(data, format).catch(() => null);
