@@ -94,20 +94,22 @@ export class Avm1Pointer implements Pointer {
       lastX: this.last?.x ?? 0,
       lastY: this.last?.y ?? 0,
     };
-    this.dragged();
+    this.dragged(false);
   }
 
   stopDrag(): void {
-    this.dragged();
+    this.dragged(false);
     this.drag = null;
   }
 
   /**
    * The dragged clip brought to where the pointer is, and its `_droptarget`
    * the topmost clip or button under the pointer, the dragged clip left
-   * out, as Ruffle picks it; a drag of one taken off the stage ends.
+   * out, as Ruffle picks it; a drag of one taken off the stage ends. The
+   * drop target is as after the last move's handlers or the last frame's
+   * scripts, which a drag that starts or stops leaves (Flash Player 32).
    */
-  private dragged(): void {
+  private dragged(drop = true): void {
     const drag = this.drag;
     if (drag === null) {
       return;
@@ -125,7 +127,7 @@ export class Avm1Pointer implements Pointer {
       this.redraws++;
     }
 
-    if (d instanceof MovieClip) {
+    if (drop && d instanceof MovieClip) {
       const visible = d.visible;
       d.visible = false;
       try {
@@ -611,9 +613,10 @@ export class Avm1Pointer implements Pointer {
   }
 
   /**
-   * What `d` picks at (x, y): in drop mode, as `_droptarget` names it, also
-   * a clip whose own drawing is there, the topmost of what is in it
-   * deciding, and one in button mode by its own drawing, not its hitArea.
+   * What `d` picks at (x, y): in drop mode, as `_droptarget` names it, the
+   * innermost clip whose own drawing is there or the text field whose box
+   * is, the topmost deciding, whatever handles the mouse there or has a
+   * hitArea.
    */
   private pickIn(
     d: DisplayObject,
@@ -632,8 +635,12 @@ export class Avm1Pointer implements Pointer {
         : null;
     }
 
-    if (mode === "button" && d instanceof TextObject) {
-      return d.selectable && hitsPoint(d, x, y, false, this.stage) ? d : null;
+    if (d instanceof TextObject) {
+      const hit =
+        mode === "drop"
+          ? hitsOwnPoint(d, x, y, this.stage, this.avm1.quality)
+          : d.selectable && hitsPoint(d, x, y, false, this.stage);
+      return hit ? d : null;
     }
 
     // A button: what is in the state it shows first, a clip in button mode
@@ -654,7 +661,7 @@ export class Avm1Pointer implements Pointer {
       area.parent = d;
       parentage.changes++;
       try {
-        return hitsPoint(area, x, y, true, this.stage, this.avm1.quality, true) ? d : null;
+        return hitsPoint(area, x, y, true, this.stage, this.avm1.quality, "all") ? d : null;
       } finally {
         area.parent = parent;
         parentage.changes++;
@@ -666,18 +673,19 @@ export class Avm1Pointer implements Pointer {
     }
 
     // A clip in button mode takes the pointer itself, its children's
-    // buttons with it, where its hitArea, or else it, is drawn; where it
-    // misses, its children may still be hit.
-    if (mode !== "wheel" && this.avm1.input.buttonMode(d)) {
-      const area = mode === "drop" ? null : this.avm1.input.hitArea(d);
-      if (hitsPoint(area ?? d, x, y, true, this.stage, this.avm1.quality, true)) {
+    // buttons and fields with it, where its hitArea, or else it, is drawn,
+    // a text field in it by its whole box, and what is hidden in the area,
+    // not in the clip, all the same; where it misses, its children may
+    // still be hit.
+    if (mode !== "wheel" && mode !== "drop" && this.avm1.input.buttonMode(d)) {
+      const area = this.avm1.input.hitArea(d);
+      const { quality } = this.avm1;
+      if (hitsPoint(area ?? d, x, y, true, this.stage, quality, area ? "all" : "shown")) {
         return d;
       }
 
       if (mode === "scroll") {
-        // With no explicit hitArea, its visible text counts as button artwork
-        // even in the blank part of a nonselectable field.
-        return !area && this.pickChildren(d, x, y, "wheel") ? d : null;
+        return null;
       }
     }
 
@@ -700,7 +708,7 @@ export class Avm1Pointer implements Pointer {
       if (
         child instanceof MovieClip ||
         child instanceof ButtonObject ||
-        (mode !== "drop" && child instanceof TextObject)
+        child instanceof TextObject
       ) {
         const found = this.pickIn(child, x, y, mode);
         if (found) {
@@ -735,7 +743,7 @@ export class Avm1Pointer implements Pointer {
       d.visible &&
       d.clipDepth === 0 &&
       !d.maskOf &&
-      hitsPoint(d, x, y, true, this.stage, this.avm1.quality, true)
+      hitsPoint(d, x, y, true, this.stage, this.avm1.quality, "shown")
     );
   }
 

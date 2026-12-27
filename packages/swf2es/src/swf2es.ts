@@ -3,6 +3,8 @@
 // wherever it is served from.
 // First, a side effect import that keeps its place: the URL is set before the asset's below is made.
 import "./public-path.ts";
+// And another: what polyfill.js was told, before @swf2es/web defines the element.
+import "./given.ts";
 import codegen from "@swf2es/codegen/codegen.wasm";
 import { configure } from "@swf2es/web";
 

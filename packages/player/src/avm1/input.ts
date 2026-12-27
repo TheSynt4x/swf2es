@@ -384,14 +384,18 @@ export class Avm1Input implements InputState {
       : avm1.toBoolean(value, this.movie.version);
   }
 
-  /** What a clip's `hitArea` names, a clip or button the pointer tests in its place; null for none. */
+  /**
+   * What a clip's `hitArea` names, a clip, a button or a text field the
+   * pointer tests in its place; null for none, as for one removed since,
+   * but where another stands at its path (Flash Player 32).
+   */
   hitArea(clip: MovieClip): DisplayObject | null {
     if (this.movie.version < 6) {
       return null;
     }
 
     const area = this.read(clip, "hitArea");
-    const display = area instanceof avm1.Avm1Object ? area.display : null;
+    const display = area instanceof avm1.Avm1Object ? area.display?.live()?.display : null;
     return display instanceof ClipNative ? display.target : null;
   }
 

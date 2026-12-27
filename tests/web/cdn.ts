@@ -8,7 +8,10 @@
 // Web Workers start on the CDN's worker.js through a blob: module of the
 // page's. An old page's Flash detection, run as its script loads, finds
 // the plug-in that the bundle's classic plugin.js lists, and the <object>
-// it writes plays. On a page that configures nothing, a SWF that asks for
+// it writes plays. A page whose one script is polyfill.js has the same, its
+// options read from swf2esConfig, and so do its frames of its own origin,
+// however they come; a page with no Flash fetches nothing more, and what
+// cannot work says so once. On a page that configures nothing, a SWF that asks for
 // a Stage3D context gets one from the build's own backend chunk, which a SWF that
 // does not ask never fetches; and with imageDecoding: "first-use", the
 // decoders a SWF's images are decoded by come from a chunk that no page
@@ -51,22 +54,41 @@ const TYPES: Record<string, string> = {
   ".wasm": "application/wasm",
   ".map": "application/json",
 };
+/** polyfill.js where swf2es.js is not beside it. */
+const ALONE = "/alone/polyfill.js";
+/** A page of the CDN's origin in a frame, which tells what became of it. */
+const elsewhere = `<!doctype html><object type="application/x-shockwave-flash" data="as3.swf"></object>
+<script>
+addEventListener("load", () => setTimeout(() => console.log("elsewhere " +
+  navigator.plugins.namedItem("Shockwave Flash") + " " + document.querySelectorAll("object").length)));
+</script>`;
 const cdn = createServer((request, response) => {
   const path = new URL(request.url ?? "/", "http://localhost").pathname;
+  if (path === "/elsewhere.html") {
+    response.writeHead(200, { "content-type": "text/html" });
+    response.end(elsewhere);
+    return;
+  }
+
   asked.push(path);
   // jsDelivr serves the main file at the package's URL; every file under its path in the package.
   const file =
     path === `/${VERSION}`
       ? `${dist}swf2es.js`
-      : path.startsWith(`/${VERSION}/dist/`)
-        ? normalize(join(dist, path.slice(`/${VERSION}/dist/`.length)))
-        : null;
+      : path === ALONE
+        ? `${dist}polyfill.js`
+        : path.startsWith(`/${VERSION}/dist/`)
+          ? normalize(join(dist, path.slice(`/${VERSION}/dist/`.length)))
+          : null;
   const headers = {
     "access-control-allow-origin": "*",
     "cross-origin-resource-policy": "cross-origin",
   };
   if (file === null || !file.startsWith(dist) || !existsSync(file)) {
-    missing.push(path);
+    if (path !== new URL("swf2es.js", `http://localhost${ALONE}`).pathname) {
+      missing.push(path);
+    }
+
     response.writeHead(404, headers);
     response.end();
     return;
@@ -191,6 +213,150 @@ document.getElementById("movie").innerHTML = version[0] >= 10
 writeFileSync(
   `${site}replace.js`,
   `import { watchFlash } from "${origin}/${VERSION}/dist/swf2es.js";\nwatchFlash();\n`,
+);
+
+// Pages whose one script of swf2es's is polyfill.js, under the README's policy.
+const POLYFILL = `${origin}/${VERSION}/dist/polyfill.js`;
+const onePage = (head: string, body: string) => `<!doctype html>
+<html>
+<head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' ${origin} 'unsafe-eval' 'wasm-unsafe-eval'; worker-src ${origin} blob:">
+${head}
+</head>
+<body>
+${body}
+</body>
+</html>`;
+const object =
+  '<object type="application/x-shockwave-flash" data="as3.swf" width="100" height="100"></object>';
+// The old page again, its options set before, the script there twice, and a player in the markup
+// beside its Flash: each starts with the options, the one in the markup from its first moment.
+writeFileSync(
+  `${site}one.html`,
+  onePage(
+    `<script src="one-config.js"></script>
+<script src="${POLYFILL}"></script>
+<script src="${POLYFILL}"></script>
+<script src="watchers.js"></script>
+<script src="detect.js"></script>`,
+    `<swf2es-player src="avm1.swf" width="100" height="100"></swf2es-player>
+<div id="movie"></div>
+<script src="embed.js"></script>`,
+  ),
+);
+writeFileSync(
+  `${site}one-config.js`,
+  `window.swf2esConfig = {
+  logger: {
+    info(line) {
+      console.log("page: " + line);
+      dispatchEvent(new Event("played"));
+    },
+  },
+  loadingScreen: () => { console.log("loading"); },
+};
+/** What watches the page for tags, by the time its own scripts run. */
+let watchers = 0;
+window.MutationObserver = class extends MutationObserver {
+  constructor(listener) {
+    super(listener);
+    watchers++;
+  }
+};
+`,
+);
+writeFileSync(`${site}watchers.js`, 'console.log("watchers " + watchers);\n');
+writeFileSync(
+  `${site}one-none.html`,
+  onePage(
+    `<script src="${POLYFILL}"></script>
+<script src="detect.js"></script>`,
+    '<iframe src="none.html"></iframe><object data="picture.svg"></object>',
+  ),
+);
+writeFileSync(`${site}none.html`, "<!doctype html><p>No Flash</p>");
+writeFileSync(`${site}picture.svg`, '<svg xmlns="http://www.w3.org/2000/svg"/>');
+writeFileSync(
+  `${site}one-errors.html`,
+  onePage(
+    `<script type="module" src="${POLYFILL}"></script>
+<script src="${origin}${ALONE}"></script>`,
+    object,
+  ),
+);
+
+// Frames of the page's origin, each of whose first script looks for Flash and writes it, so that
+// the plug-in is there before it or never: one in the markup, which then goes to another page;
+// one in a frame; one a script adds; one a script writes, never closed, as old pages left them.
+// One with swf2es's two scripts of its own keeps to those, and one of another origin is let be.
+const framePage = (name: string) => `<!doctype html>
+<script>
+${detection}
+console.log("${name} " + flashVersion()[0]);
+document.write(flashVersion()[0] >= 10 ? '${object}' : "Flash Player required");
+</script>`;
+for (const name of ["first", "second", "inner", "added"]) {
+  writeFileSync(`${site}frame-${name}.html`, framePage(name));
+}
+writeFileSync(
+  `${site}frame-outer.html`,
+  '<!doctype html><iframe id="inner" src="frame-inner.html"></iframe>',
+);
+writeFileSync(
+  `${site}frame-own.html`,
+  `<!doctype html>
+<script src="${origin}/${VERSION}/dist/plugin.js" crossorigin></script>
+<script type="module">
+  import { configure, watchFlash } from "${origin}/${VERSION}/dist/swf2es.js";
+  configure({ logger: { info: (line) => console.log("own: " + line) } });
+  watchFlash();
+</script>
+<script>
+  // The page read, its module still to run.
+  document.addEventListener("readystatechange", () => {
+    if (document.readyState === "interactive") {
+      document.body.insertAdjacentHTML("beforeend", '${object}');
+    }
+  });
+</script>
+<p></p>`,
+);
+writeFileSync(
+  `${site}one-frames.html`,
+  onePage(
+    `<script src="one-config.js"></script>
+<script src="${POLYFILL}"></script>`,
+    `<iframe id="moving" src="frame-first.html"></iframe>
+<iframe id="outer" src="frame-outer.html"></iframe>
+<iframe id="own" src="frame-own.html"></iframe>
+<iframe id="written"></iframe>
+<iframe src="${origin}/elsewhere.html"></iframe>
+<script src="frames.js"></script>`,
+  ),
+);
+writeFileSync(
+  `${site}frames.js`,
+  `const frame = (id) => document.getElementById(id);
+let played = 0;
+addEventListener("played", () => {
+  // The first and the inner one.
+  if (++played !== 2) {
+    return;
+  }
+
+  frame("moving").src = "frame-second.html";
+  const added = document.createElement("iframe");
+  added.id = "added";
+  added.src = "frame-added.html";
+  document.body.append(added);
+  frame("written").contentDocument.write(${JSON.stringify(object)});
+});
+/** The tags in each frame: players made, Flash's left, and this script's copies. */
+const tagsInFrames = () => ["moving", "inner", "own", "written", "added"].map((id) => {
+  const { contentDocument } = id === "inner" ? frame("outer").contentDocument.getElementById(id) : frame(id);
+  return [id, ...["swf2es-player", "object", "script[src$='polyfill.js']"].map((tag) => contentDocument.querySelectorAll(tag).length)].join(" ");
+});
+`,
 );
 const captureAbc = compileScripts(
   [
@@ -474,6 +640,126 @@ await check("an old page's detection finds Flash from plugin.js and its <object>
     false,
     { page: "cdn-test/detect.html", mounts, isolated: false },
   ),
+);
+
+asked.length = 0;
+await check(
+  "polyfill.js alone lists Flash, plays the page's tags once each and takes its options",
+  () =>
+    withPage(
+      ready,
+      async (evaluate, send, fresh, listen) => {
+        const { traces, errors } = await play(fresh, listen, send, (t) =>
+          [as3Line, avm1Line].every((line) => t.includes(`page: ${line}`)),
+        );
+        assert.deepEqual(errors, []);
+        assert.deepEqual(
+          [...traces].sort(),
+          [
+            "flash 32,0,0",
+            "loading",
+            "loading",
+            `page: ${as3Line}`,
+            `page: ${avm1Line}`,
+            "watchers 1",
+          ].sort(),
+        );
+        assert.equal(
+          (await evaluate<string>("document.getElementById('movie').firstElementChild.localName"))
+            .value,
+          "swf2es-player",
+        );
+      },
+      false,
+      { page: "cdn-test/one.html", mounts, isolated: false },
+    ),
+);
+
+asked.length = 0;
+await check("a page without Flash asks the CDN for polyfill.js alone", () =>
+  withPage(
+    "flashVersion",
+    async (evaluate) => {
+      const loaded = await evaluate<number[]>(`(async () => {
+        if (document.readyState !== "complete") {
+          await new Promise((done) => addEventListener("load", done));
+        }
+
+        await new Promise((done) => setTimeout(done, 100));
+        return flashVersion();
+      })()`);
+      assert.deepEqual(loaded.value, [32, 0, 0], loaded.exception ?? "");
+      assert.deepEqual([...new Set(asked)], [`/${VERSION}/dist/polyfill.js`]);
+    },
+    false,
+    { page: "cdn-test/one-none.html", mounts, isolated: false },
+  ),
+);
+
+await check("polyfill.js plays the Flash in the page's own frames, and lets others be", () =>
+  withPage(
+    // Not the element: the page itself has no Flash, so nothing of the player's.
+    "tagsInFrames",
+    async (evaluate, send, fresh, listen) => {
+      // What a frame's own script found, and the line of each one's SWF.
+      const told = [
+        ...["added", "first", "inner", "second"].map((name) => `${name} 32`),
+        "elsewhere null 1",
+        `own: ${as3Line}`,
+        ...Array(5).fill(`page: ${as3Line}`),
+      ].sort();
+      const { traces, errors } = await play(
+        fresh,
+        listen,
+        send,
+        (t) => t.filter((line) => line !== "loading").length >= told.length,
+      );
+      assert.deepEqual(errors, []);
+      assert.deepEqual(traces.filter((line) => line !== "loading").sort(), told);
+      assert.deepEqual((await evaluate<string[]>("tagsInFrames()")).value, [
+        "moving 1 0 1",
+        "inner 1 0 1",
+        "own 1 0 0",
+        "written 1 0 1",
+        "added 1 0 1",
+      ]);
+    },
+    false,
+    { page: "cdn-test/one-frames.html", mounts, isolated: false },
+  ),
+);
+
+await check(
+  "polyfill.js says once each that a module cannot be it and that swf2es.js is missing",
+  () =>
+    withPage(
+      "Array",
+      async (evaluate, _send, fresh, listen) => {
+        const errors: string[] = [];
+        listen("Runtime.consoleAPICalled", (params) => {
+          errors.push(String((params.args as { value?: unknown }[])[0]?.value));
+        });
+        listen("Runtime.exceptionThrown", (params) => {
+          errors.push(JSON.stringify(params));
+        });
+        await fresh();
+        const start = Date.now();
+        while (errors.length < 2 && Date.now() - start < 60_000) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+
+        assert.deepEqual(errors.sort(), [
+          `swf2es: ${origin}/alone/swf2es.js did not load, so this page's Flash does not play:`,
+          'swf2es: polyfill.js does nothing here: load it with <script src="…/polyfill.js"></script>, without type="module"',
+        ]);
+        assert.equal(
+          (await evaluate<number>("document.querySelectorAll('object').length")).value,
+          1,
+        );
+      },
+      false,
+      { page: "cdn-test/one-errors.html", mounts, isolated: false },
+    ),
 );
 
 asked.length = 0;

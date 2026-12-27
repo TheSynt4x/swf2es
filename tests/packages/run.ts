@@ -440,6 +440,7 @@ test("swf2es has the files a CDN serves, and installs alone with nothing else", 
     "dist/jpegxr-worker.js",
     "dist/codegen.wasm",
     "dist/plugin.js",
+    "dist/polyfill.js",
   ]) {
     assert.ok(p.files.has(`package/${file}`), file);
   }

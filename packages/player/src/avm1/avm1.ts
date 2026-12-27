@@ -563,6 +563,11 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     return this.rate;
   }
 
+  /** The rate its frames are to be played at: its SWF's own, but where a host holds another. */
+  set frameRate(rate: number) {
+    this.rate = rate;
+  }
+
   /** The stage's quality, "LOW" to "BEST": an AS3 player's, which it shares with its loaded movies. */
   get quality(): string {
     return this.sharedQuality?.quality ?? this.ownQuality;
