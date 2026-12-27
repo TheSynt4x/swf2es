@@ -946,7 +946,12 @@ object has no property of its own of the name; for..in lists its
 children last, the highest depth first. `typeof` a clip is `movieclip`, a
 button's or a text field's `object`; any of them converts to its path
 from its level, `_level0.a.b`, and `_target` is its slash path, `/a/b`,
-`_level1/a` below another level and `/` for any level itself. A clip, a
+`_level1/a` below another level and `/` for any level itself. Under a
+clip whose `_lockroot` is set `_target` is from that clip, itself `/`,
+where it is of a SWF 8 or later or a SWF was loaded into it, else from
+the level; `_droptarget` is from the level (Flash Player 32), in a movie
+an AS3 Loader holds too, where Flash's goes through the Loader's own
+parents and so finds nothing. A clip, a
 button, a text field and a video get one as they are made; a shape, a
 morph, a bitmap or static text has none, and its name finds its
 parent's. A clip, a button or a text field without a name is named
@@ -2320,7 +2325,8 @@ asked. Its `_parent` is none, `_root` in its SWF's code is itself, its
 timeline a clip is in; MovieClipLoader's `getProgress` gives the size
 as it came, compressed. `_lockroot`, any value as a boolean, makes a
 clip `_root` for the code in it, a SWF loaded into it among it, and
-stays across a load.
+stays across a load; on a clip of a SWF up to 6 it counts only where a
+SWF was loaded into that clip (Flash Player 32).
 
 `unloadMovie` and `unloadClip` do nothing at the call: once the frame's
 actions have run, the clip's unload events run, its variables still
