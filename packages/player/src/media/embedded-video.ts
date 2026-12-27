@@ -16,8 +16,11 @@ import { VideoSource } from "./video.js";
 
 type Decoders = typeof import("@swf2es/native/video");
 
-/** DefineVideoStream's codecs that are decoded: Sorenson H.263. */
-const CODECS: ReadonlySet<number> = new Set([2]);
+/** DefineVideoStream's codecs that are decoded. */
+const SORENSON = 2;
+const VP6 = 4;
+const VP6_ALPHA = 5;
+const CODECS: ReadonlySet<number> = new Set([SORENSON, VP6, VP6_ALPHA]);
 
 /** The most pixels a frame may have either way, about the largest BitmapData Flash makes. */
 const LARGEST = 4096;
@@ -77,7 +80,7 @@ interface Playback {
   /** Whether the decoder has a picture that `source` has not. */
   newer: boolean;
   source: VideoSource;
-  /** `source`'s pixels, written over for each picture of the same size. */
+  /** `source`'s pixels, written over for each picture of the same size; null while it has an empty one. */
   pixels: Uint8Array | null;
   /** The player's frames since it was last asked for its picture. */
   idle: number;
@@ -121,7 +124,9 @@ export class EmbeddedVideo {
       return this.playbackOf(video)?.source ?? null;
     }
 
-    const { frame, frameDeblocking: deblocking } = video;
+    const { frame } = video;
+    // Flash filters no other codec's pictures, whatever the stream says.
+    const deblocking = this.stream.codec === SORENSON ? video.frameDeblocking : 0;
     let playback = this.playbackOf(video);
     if (playback?.shown !== frame) {
       playback = untimed(() => this.show(playback ?? this.take(video, frame), frame, deblocking));
@@ -329,7 +334,24 @@ export class EmbeddedVideo {
     }
 
     const { decoder } = playback;
-    const pixels = decoder.pixels(deblocking, playback.pixels);
+    const { codec } = this.stream;
+    let { width, height } = decoder;
+    if (codec !== SORENSON) {
+      // VP6 codes whole macroblocks: Flash cuts a picture to the stream's size, and shows
+      // nothing of one that is smaller.
+      const whole = { width, height };
+      ({ width, height } = this.stream);
+      if (width === 0 || height === 0) {
+        return true;
+      }
+
+      if (width > whole.width || height > whole.height) {
+        this.publishEmpty(playback, codec === VP6 ? 255 : 0);
+        return true;
+      }
+    }
+
+    const pixels = decoder.pixels(deblocking, playback.pixels, width, height);
     if (!pixels) {
       if (decoder.ended) {
         this.trapped(frame);
@@ -340,8 +362,27 @@ export class EmbeddedVideo {
 
     playback.pixels = pixels;
     playback.deblocking = deblocking;
-    playback.source.publish({ width: decoder.width, height: decoder.height, pixels });
+    playback.source.publish({ width, height, pixels });
     return true;
+  }
+
+  /** A picture of the stream's size with nothing in it: black, of alpha `alpha`. */
+  private publishEmpty(playback: Playback, alpha: number): void {
+    const { width, height } = this.stream;
+    const shown = playback.pixels === null && playback.source.picture !== null;
+    if (shown || width > LARGEST || height > LARGEST) {
+      return;
+    }
+
+    const pixels = new Uint8Array(width * height * 4);
+    if (alpha > 0) {
+      for (let i = 3; i < pixels.length; i += 4) {
+        pixels[i] = alpha;
+      }
+    }
+
+    playback.pixels = null;
+    playback.source.publish({ width, height, pixels });
   }
 
   /**
