@@ -766,6 +766,10 @@ await check(
       "Array",
       async (evaluate, _send, fresh, listen) => {
         const errors: string[] = [];
+        // Only the fresh document's, as `play` has its traces: the one before may still be telling.
+        listen("Runtime.executionContextsCleared", () => {
+          errors.length = 0;
+        });
         listen("Runtime.consoleAPICalled", (params) => {
           errors.push(String((params.args as { value?: unknown }[])[0]?.value));
         });
