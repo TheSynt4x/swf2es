@@ -38,7 +38,6 @@ export {
   elementIndex,
   find,
   fold,
-  foundDepth,
   get,
   handlersOf,
   has,
