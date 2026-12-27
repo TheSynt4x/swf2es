@@ -193,17 +193,26 @@ if (group === "flash") {
     assert.equal(childRequest()?.path, "/child.swf", "resolved against the page");
     assert.equal(childRequest()?.cookie, "session=secret");
   });
-  await test("swf2es's intro shows without a progress bar, lets clicks through, then goes", async () => {
+  await test("swf2es's splash covers the player until the movie plays, and no longer", async () => {
+    let send = () => {};
+    const held = new Promise<void>((done) => {
+      send = done;
+    });
+    await page.route("**/media/movie.swf", async (route) => {
+      await held;
+      await route.continue();
+    });
     await open("embed");
-    const intro = () => playerFrame()?.locator("#intro");
-    await until("the intro", () => intro()?.isVisible());
-    assert.equal(await intro()?.locator("i").isVisible(), false, "a fast load has a bar");
-    const hit = await playerFrame()?.evaluate(
-      () => document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest("#intro")?.id,
-    );
-    assert.equal(hit, undefined, "it takes the click");
-    await until("it to go", async () => (await intro()?.count()) === 0);
+    const splash = () => playerFrame()?.locator("#splash");
+    await until("the splash", () => splash()?.isVisible());
+    const box = await splash()?.boundingBox();
+    assert.equal(`${box?.width}x${box?.height}`, await size(), "it covers the player");
+    await until("the bar of a long load", () => playerFrame()?.locator("#splash.long").count());
+    assert.equal(await state(), undefined, "the movie is held");
+    send();
     assert.equal(await until("the movie to play", state), "playing");
+    await until("it to go", async () => (await splash()?.count()) === 0, 1000);
+    await page.unroute("**/media/movie.swf");
   });
   await test("a saved game is there on the next visit", async () => {
     const before = await until("a save", async () => (await saves())[0]);

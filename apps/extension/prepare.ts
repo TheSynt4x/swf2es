@@ -28,6 +28,12 @@ export function prepare(): string {
     cpSync(swf2es + licence, `${to}swf2es/${licence}`);
   }
 
+  // For the splash: a frame of no origin of its own takes files, not what Vite bundles.
+  cpSync(
+    path("./node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"),
+    `${to}player/inter.woff2`,
+  );
+
   for (const script of ["player/player", "page/ruffle"]) {
     mkdirSync(path(`./dist/public/${script}/..`), { recursive: true });
     const source = readFileSync(path(`./src/${script}.ts`), "utf8");

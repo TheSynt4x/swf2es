@@ -106,43 +106,30 @@ function socketEvent({ id, event, bytes }: Extract<Told, { kind: "socket" }>): v
   }
 }
 
-/** How long swf2es's intro takes, in ms. The game does not wait for it: it starts underneath. */
-const INTRO = 1000;
+/** How long a load goes, in ms, before the splash has a bar to say that it goes on. */
+const LONG = 1000;
 
-/** Shows the intro as a movie loads; gives what lets it go, once it is over, as the movie plays. */
-function showIntro(): () => void {
-  const intro = document.getElementById("intro");
-  if (!intro) {
+/** Covers `player` with swf2es's splash; gives what fades it out, for when the movie plays. */
+function showSplash(player: Swf2esPlayerElement): () => void {
+  const splash = document.getElementById("splash");
+  if (!splash) {
     return () => {};
   }
 
-  let over = false;
-  let playing = false;
-  const go = () => {
-    intro.classList.add("going");
-    setTimeout(() => intro.remove(), 300);
-  };
-  intro.hidden = false;
-  setTimeout(() => {
-    over = true;
-    if (playing) {
-      go();
-    } else {
-      // A long load: a bar tells that it goes on.
-      intro.classList.add("loading");
-    }
-  }, INTRO);
+  const wmode = player.getAttribute("wmode")?.trim().toLowerCase();
+  splash.classList.toggle("transparent", wmode === "transparent");
+  splash.hidden = false;
+  const long = setTimeout(() => splash.classList.add("long"), LONG);
   return () => {
-    playing = true;
-    if (over) {
-      go();
-    }
+    clearTimeout(long);
+    splash.classList.add("going");
+    setTimeout(() => splash.remove(), 300);
   };
 }
 
 configure({
-  // Only its backdrop, in the stage's colour: the intro is shown instead, on fast loads too.
-  loadingScreen: () => undefined,
+  // It waits before it shows, so a fast load has none; the splash is there from the start.
+  loadingScreen: false,
   sockets,
   cache: false,
   storage,
@@ -160,14 +147,14 @@ async function start(attributes: Record<string, string>): Promise<void> {
   // The page is out of reach from here, so ExternalInterface must not say it is there.
   player.setAttribute("allowscriptaccess", "never");
   document.body.append(player);
-  const endIntro = showIntro();
+  const endSplash = showSplash(player);
   try {
     await player.load(src);
     document.documentElement.dataset.state = "playing";
-    endIntro();
+    endSplash();
   } catch (error) {
     document.documentElement.dataset.state = "failed";
-    document.getElementById("intro")?.remove();
+    document.getElementById("splash")?.remove();
     const message = document.createElement("p");
     message.textContent = `swf2es could not play ${src}: ${error instanceof Error ? error.message : error}`;
     player.replaceWith(message);
