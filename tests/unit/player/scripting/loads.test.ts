@@ -570,6 +570,57 @@ test("URLRequest data reaches the host as a query or a copied body", { skip }, a
   await scripting.settled();
 });
 
+test("a POST with nothing to send is a GET in Flash Player, and a POST in AIR", {
+  skip,
+}, async () => {
+  const codegen = await createCodegen(wasm);
+  const libraries = libraryAbcs(`${out}libraries/`);
+  const asked = async (air: boolean) => {
+    const requests: string[] = [];
+    const scripting = new Scripting(codegen, {
+      print: () => {},
+      url: "http://example.test/outer.swf",
+      air,
+      fetch: async ({ method, headers, body }) => {
+        const names = headers.map(([name]) => name).join();
+        requests.push(`${method} ${names || "-"} ${body === null ? "none" : body.length}`);
+        return { bytes: new Uint8Array(0), status: 200, headers: [] };
+      },
+    });
+    await scripting.loadLibraries(libraries);
+    const rt = scripting.rt;
+    const make = (name: string, ...args: string[]) => rt.construct(rt.classNamed(name), ...args);
+    const post = make("flash.net::URLRequest", "/api") as avm2.AsObject;
+    const set = (name: string, value: unknown) =>
+      rt.setProperty(post, rt.publicName(name), value as avm2.Value);
+    set("method", "POST");
+    set("requestHeaders", rt.array([make("flash.net::URLRequestHeader", "X-Test", "one")]));
+    const none = [null, "", make("flash.utils::ByteArray"), make("flash.net::URLVariables")];
+    for (const data of [...none, "a=1"]) {
+      set("data", data);
+      scripting.loads.requestBytes(post, new AbortController().signal, () => {});
+    }
+
+    await scripting.settled();
+    return requests;
+  };
+
+  assert.deepEqual(await asked(false), [
+    "GET - none",
+    "GET X-Test,Content-Type none",
+    "GET X-Test,Content-Type none",
+    "GET X-Test,Content-Type none",
+    "POST X-Test,Content-Type 3",
+  ]);
+  assert.deepEqual(await asked(true), [
+    "POST X-Test none",
+    "POST X-Test,Content-Type 0",
+    "POST X-Test,Content-Type 0",
+    "POST X-Test,Content-Type 0",
+    "POST X-Test,Content-Type 3",
+  ]);
+});
+
 test("a base resolves every relative URL a SWF asks for, as a page's base parameter does", {
   skip,
 }, async () => {
