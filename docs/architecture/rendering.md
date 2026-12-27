@@ -777,12 +777,16 @@ too, with ArgumentError 2004 before writing anything. Its arithmetic
 (`display/matrix3d.ts`) is Flash's float32, to the last bit where adl was asked:
 products and sums each rounded, `recompose`'s Euler angles through float32
 sines and cosines, `appendRotation` with the axis made a unit one in
-float32 and the pivot multiplied on, `invert` by Gauss-Jordan elimination
+float32 and the pivot multiplied on (an axis of no length leaves the
+cosine alone), `invert` by Gauss-Jordan elimination
 with partial pivoting in float32, and `decompose` making the columns
 orthonormal one after another, so a skew goes and a mirror is the z
-scale's sign. `interpolate` lerps the translations and scales and slerps
-the rotations, and applies the scale after the rotation, as adl does;
-Ruffle's corpus drops the scale. Before SWF 13 Flash had the determinant
+scale's sign. `interpolate` is Flash Player 32's: it lerps the
+translations, slerps the quaternions it reads off the matrices as they
+are and leaves the scale out, the percent held to 0 to 1; two whose dot
+is over 0.99 it lerps, and leaves as short as that makes them. AIR's,
+under `air`, lerps the scales too and applies them after the rotation.
+Before SWF 13 Flash had the determinant
 of the other sign and turned about an axis as given, not a unit one, and
 the player does so for such SWFs (`matrix3d-swf12`, `matrix3d-swf13`).
 `pointAt`, a stub in Ruffle and Shumway, is adl's to a float32 rounding

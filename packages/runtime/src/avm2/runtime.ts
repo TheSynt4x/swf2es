@@ -306,6 +306,8 @@ export class Runtime {
    * Player and AIR do of no version.
    */
   sealsArrays: boolean;
+  /** What AMF names the elements of a Vector.<*>: Flash Player and AIR nothing, so that it reads as an Object's. */
+  anyVectorAlias = "*";
   /** See RuntimeOptions.apiVersion. */
   readonly apiVersion: number;
   /** The versions of a name user code makes from a string (publicQname): the one list, made once. */

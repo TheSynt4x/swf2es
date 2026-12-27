@@ -74,17 +74,24 @@ function accessor(
   }
 }
 
+/** What a constructor given nothing does: its class's own method, or a subclass's in its place, none on a plain object. */
+function reset(self: Obj, name: string, version: number): void {
+  avm1.invoke(avm1.get(self, name, version), self, [], version);
+}
+
 function pointClass(realm: avm1.Realm): Obj {
   const proto = new avm1.Avm1Object(realm.objectProto);
-  const constr = realm.classOf(
-    proto,
-    (self, args, v) => {
-      avm1.set(self, "x", args.length === 0 ? 0 : args[0], v);
-      avm1.set(self, "y", args.length === 0 ? 0 : args[1], v);
-      return self;
-    },
-    () => undefined,
-  );
+  const constr = realm.classOf(proto, (self, args, v) => {
+    if (args.length === 0) {
+      avm1.set(self, "y", 0, v);
+      avm1.set(self, "x", 0, v);
+    } else {
+      avm1.set(self, "x", args[0], v);
+      avm1.set(self, "y", args[1], v);
+    }
+
+    return self;
+  });
   const point = (x: number, y: number, v: number) => makeGeom(realm, "Point", [x, y], v);
   const method = (name: string, f: avm1.Native) => proto.define(name, realm.method(f), 0);
 
@@ -162,17 +169,17 @@ function pointClass(realm: avm1.Realm): Obj {
 function rectangleClass(realm: avm1.Realm): Obj {
   const proto = new avm1.Avm1Object(realm.objectProto);
   const NAMES = ["x", "y", "width", "height"];
-  const constr = realm.classOf(
-    proto,
-    (self, args, v) => {
+  const constr = realm.classOf(proto, (self, args, v) => {
+    if (args.length === 0) {
+      reset(self, "setEmpty", v);
+    } else {
       for (const [i, n] of NAMES.entries()) {
-        avm1.set(self, n, args.length === 0 ? 0 : args[i], v);
+        avm1.set(self, n, args[i], v);
       }
+    }
 
-      return self;
-    },
-    () => undefined,
-  );
+    return self;
+  });
   const f = (o: Value, n: string, v: number) => field(o, n, v);
   const put = (o: Obj, n: string, value: Value, v: number) => avm1.set(o, n, value, v);
   const make = (x: Value, y: Value, w: Value, h: Value, v: number) =>
@@ -401,21 +408,17 @@ function setMatrix(o: Obj, m: readonly number[], v: number): undefined {
 
 function matrixClass(realm: avm1.Realm): Obj {
   const proto = new avm1.Avm1Object(realm.objectProto);
-  const constr = realm.classOf(
-    proto,
-    (self, args, v) => {
-      if (args.length === 0) {
-        setMatrix(self, [1, 0, 0, 1, 0, 0], v);
-      } else {
-        for (const [i, n] of MATRIX_NAMES.entries()) {
-          avm1.set(self, n, args[i], v);
-        }
+  const constr = realm.classOf(proto, (self, args, v) => {
+    if (args.length === 0) {
+      reset(self, "identity", v);
+    } else {
+      for (const [i, n] of MATRIX_NAMES.entries()) {
+        avm1.set(self, n, args[i], v);
       }
+    }
 
-      return self;
-    },
-    () => undefined,
-  );
+    return self;
+  });
   const method = (name: string, fn: avm1.Native) => proto.define(name, realm.method(fn), 0);
   const point = (x: number, y: number, v: number) => makeGeom(realm, "Point", [x, y], v);
 
@@ -574,7 +577,11 @@ function colorTransformClass(realm: avm1.Realm): Obj {
         }
       }
 
-      colors.set(self, values);
+      // A second super() leaves it as the first made it.
+      if (!colors.has(self)) {
+        colors.set(self, values);
+      }
+
       return self;
     },
     () => undefined,

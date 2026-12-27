@@ -68,6 +68,8 @@ export class Avm1Pointer implements Pointer {
    * between the two.
    */
   private beforePress: { target: DisplayObject | null; at: Spot | null } | null = null;
+  /** Whether the focus moved the hover since the pointer's last input, which alone picks again. */
+  private byFocus = false;
 
   constructor(
     private readonly stage: Container,
@@ -276,6 +278,11 @@ export class Avm1Pointer implements Pointer {
     }
 
     this.last = p;
+    // A press elsewhere with no move there first, a finger's, is a move of the pointer too.
+    if (at === null || at.x !== p.x || at.y !== p.y) {
+      this.leaveFocus([]);
+    }
+
     const left = (p.button ?? 0) === 0;
     // Every clip's clip event first, and what they queue runs, before the
     // pick, which a press weighs against the one before them.
@@ -295,19 +302,27 @@ export class Avm1Pointer implements Pointer {
     const before = this.beforePress;
     this.beforePress = null;
     const events: ButtonEvent[] = [];
+    const byFocus = this.leaveFocus(events);
     // A press reaches only what was under the pointer before its handlers ran
     // and still is after them, as Flash Player 32 has it: what they took from
     // under it rolls out, as with the button up, and what they brought under
     // it takes nothing, not even a drag over while the button stays down,
     // until the release rolls it over. One a goto made again in its place, at
-    // its depth, of its character, is still the one it was, and pressed.
+    // its depth, of its character, is still the one it was, and pressed. Nor
+    // does a press reach a button or a clip once the focus has moved the
+    // hover, before it or in its handlers, and the pointer not since.
     const changed =
       left &&
       type === "down" &&
-      before !== null &&
-      target !== (before.target && this.again(before.target, before.at));
+      ((byFocus && !(target instanceof TextObject)) ||
+        (before !== null && target !== (before.target && this.again(before.target, before.at))));
     if (changed) {
       this.hoverTo(null, events);
+    }
+
+    // What a release's handlers moved the focus off is dragged over again before it is released.
+    if (byFocus && type === "up") {
+      this.hoverTo(target, events);
     }
 
     // The button's state first, which the hover's events follow, as Ruffle has it.
@@ -383,6 +398,7 @@ export class Avm1Pointer implements Pointer {
       this.send(events);
     }
 
+    this.settle(p, left && type === "down");
     this.hovered(hovered);
 
     // After the input and what it ran, as Ruffle resets the focus's highlight; a rectangle
@@ -405,14 +421,15 @@ export class Avm1Pointer implements Pointer {
    * After a frame: what is under a pointer that has not moved, picked
    * again where nothing was or the hover was hidden or removed, as
    * Ruffle's update does, so a button that comes under an idle pointer
-   * gets its roll over, and one hidden from under it its roll out.
+   * gets its roll over, and one hidden from under it its roll out. Not
+   * where the focus moved the hover, which stays till the pointer moves.
    */
   frameEnded(repick = false): void {
     this.replaced();
     this.dragged();
     const p = this.last;
     const hover = this.hover;
-    if (p === null || (!repick && hover?.visible && this.onStage(hover))) {
+    if (p === null || (!repick && (this.byFocus || (hover?.visible && this.onStage(hover))))) {
       return;
     }
 
@@ -487,6 +504,78 @@ export class Avm1Pointer implements Pointer {
   }
 
   /**
+   * The focus moved to `d`, a button or a clip, or to a field or nothing,
+   * null: the hover goes with it, though the pointer is elsewhere, until its
+   * next input. What it was over rolls out and `d` over, `d` itself where it
+   * was over it, and where a script asks for the focus it has. With the
+   * button down on an object that one is dragged out of, and let go of
+   * outside where the focus goes to another (Flash Player 32). Handlers run
+   * once the script that asked has, or `now`, for Tab, whose move they come
+   * before.
+   */
+  focusMoved(d: DisplayObject | null, now: boolean): void {
+    this.replaced();
+    const { hover, pressed } = this;
+    const events: ButtonEvent[] = [];
+    if (hover) {
+      events.push([hover, hover === pressed ? ClipEvent.dragOut : ClipEvent.rollOut]);
+    }
+
+    if (d && d === pressed) {
+      events.push([d, ClipEvent.dragOver]);
+    } else if (d) {
+      if (pressed) {
+        events.push([pressed, ClipEvent.releaseOutside]);
+        this.pressed = null;
+        this.pressedAt = null;
+      }
+
+      events.push([d, ClipEvent.rollOver]);
+    }
+
+    this.hover = d;
+    this.hoverAt = d && spotOf(d);
+    this.byFocus = true;
+    this.send(events, now);
+  }
+
+  /**
+   * After the pointer's input, whose handlers may have moved the focus and
+   * the hover with it: back to what is under it, as many times as Flash
+   * Player 32 does it for a clip whose onRollOver moves the focus. A field a
+   * press's handlers gave it loses it so, as the press is on something else.
+   */
+  private settle(p: PointerState, press: boolean): void {
+    const events: ButtonEvent[] = [];
+    for (let i = 0; i < FOCUS_PICKS && this.leaveFocus(events); i++) {
+      const target = this.pick(p.x, p.y);
+      const { focused } = this.avm1;
+      if (press && !this.keepFocus && focused instanceof TextObject && target !== focused) {
+        this.avm1.focus(target instanceof TextObject ? target : null, true);
+      }
+
+      this.send(this.hoverTo(target, events));
+      events.length = 0;
+    }
+  }
+
+  /**
+   * The hover the pointer's again, where the focus moved it. One it was
+   * moved onto with the button down rolls out, as with it up.
+   */
+  private leaveFocus(events: ButtonEvent[]): boolean {
+    const { byFocus, hover } = this;
+    this.byFocus = false;
+    if (byFocus && this.held && hover && hover !== this.pressed) {
+      events.push([hover, ClipEvent.rollOut]);
+      this.hover = null;
+      this.hoverAt = null;
+    }
+
+    return byFocus;
+  }
+
+  /**
    * A hover or a pressed object taken off the stage, a goto having made it
    * again at its depth, is the one made again, in its state, as Ruffle has
    * it: a button a press's goto remakes still takes the release.
@@ -524,7 +613,7 @@ export class Avm1Pointer implements Pointer {
    * gets its roll over (Avm1Button's). Then the cursor follows what is
    * under it.
    */
-  private send(events: ButtonEvent[]): void {
+  private send(events: ButtonEvent[], now = true): void {
     const kept: ButtonEvent[] = [];
     for (const event of events) {
       const [d, e] = event;
@@ -546,7 +635,7 @@ export class Avm1Pointer implements Pointer {
 
     if (kept.length > 0) {
       this.redraws++;
-      this.avm1.input.buttonEvents(kept);
+      this.avm1.input.buttonEvents(kept, now);
     }
 
     this.updateCursor();
@@ -788,6 +877,9 @@ export class Avm1Pointer implements Pointer {
     return this.avm1.input.flag(d, "useHandCursor") && this.avm1.input.flag(d, "enabled");
   }
 }
+
+/** How often a handler may move the focus as the pointer's input is handled, the hover picked again after each. */
+const FOCUS_PICKS = 5;
 
 /** The events of the pointer leaving a clip, which it gets hidden too. */
 const LEAVING: ReadonlySet<number> = new Set([

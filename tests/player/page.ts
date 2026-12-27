@@ -983,49 +983,58 @@ async function runSwf(
     const replay = input ? new Replay(player, input, viewport) : null;
     let drawn = -1;
     const rounds = corpusHost ? LOAD_ROUNDS : 1;
-    await playFrames(player, scripting, frames, stopOnUncaught, collections, rounds, (frame) => {
-      // Ruffle plays a frame's input after the frame, before it draws.
-      if (replay) {
-        replay.frame();
-        stopOnUncaught();
-      }
-
-      // As the web host draws: a frame that changed nothing drawn is left as it shows.
-      let rendered = false;
-      if (draw && player.changes !== drawn && !surface.unchanged(player.stage)) {
-        rendered = true;
-        drawn = player.changes;
-        surface.render(player.stage);
-        // Chrome's finish returns before the GPU process has drawn; a read waits for it.
-        const gl = surface.gl;
-        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-      }
-
-      if (timing) {
-        timing.frames.push(performance.now() - previous);
-      }
-      if (capture.includes(frame)) {
-        rendered = true;
-        surface.render(player.stage);
-        // A call GL refused drew nothing, which the picture may not show.
-        const glError = surface.gl.getError();
-        if (glError) {
-          throw new Error(`GL error 0x${glError.toString(16)} drawing frame ${frame}`);
+    await playFrames(
+      player,
+      scripting,
+      frames,
+      stopOnUncaught,
+      collections,
+      rounds,
+      (frame) => {
+        // Ruffle plays a frame's input after the frame, before it draws.
+        if (replay) {
+          replay.frame();
+          stopOnUncaught();
         }
 
-        samples.getContext("2d")?.drawImage(surface.canvas, 0, 0);
-        downsample(samples, output, n);
-        images[frame] = output.toDataURL("image/png");
-      }
+        // As the web host draws: a frame that changed nothing drawn is left as it shows.
+        let rendered = false;
+        if (draw && player.changes !== drawn && !surface.unchanged(player.stage)) {
+          rendered = true;
+          drawn = player.changes;
+          surface.render(player.stage);
+          // Chrome's finish returns before the GPU process has drawn; a read waits for it.
+          const gl = surface.gl;
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+        }
 
-      // As the web host does with a frame it plays and does not draw.
-      if (!rendered) {
-        player.undrawn();
-      }
-      if (timing) {
-        previous = performance.now();
-      }
-    });
+        if (timing) {
+          timing.frames.push(performance.now() - previous);
+        }
+        if (capture.includes(frame)) {
+          rendered = true;
+          surface.render(player.stage);
+          // A call GL refused drew nothing, which the picture may not show.
+          const glError = surface.gl.getError();
+          if (glError) {
+            throw new Error(`GL error 0x${glError.toString(16)} drawing frame ${frame}`);
+          }
+
+          samples.getContext("2d")?.drawImage(surface.canvas, 0, 0);
+          downsample(samples, output, n);
+          images[frame] = output.toDataURL("image/png");
+        }
+
+        // As the web host does with a frame it plays and does not draw.
+        if (!rendered) {
+          player.undrawn();
+        }
+        if (timing) {
+          previous = performance.now();
+        }
+      },
+      replay !== null && corpusHost,
+    );
     const automatic = surface.drawerCounts;
     if (automatic) {
       checking.checks.automatic = automatic;

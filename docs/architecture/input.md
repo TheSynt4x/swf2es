@@ -317,13 +317,14 @@ The pick follows Flash's order, as Ruffle's `mouse_pick_avm2` has it:
 interactive children before artwork, and a hit on what takes no pointer
 goes up only once nothing else under the point has taken it, to the
 nearest ancestor whose `mouseEnabled` is true, past any number that are
-false. The main SWF's root is never the target, as Flash Player 32
-traced it (the `MouseGaps` probe of the same test file): its own art, a
-hit passed up to it, and all of it with its `mouseChildren` false go to
-the stage, while it stays over as an ancestor; a sprite a script puts on
-the stage beside it takes its hits as any other; a loaded SWF's root a
-script puts on the stage itself is taken for the main root, which no
-probe has measured. What a
+false. A SWF's root is never the target, as Flash Player 32 traced it
+(the `MouseGaps` probe of the same test file, and the corpus's
+`loader_try_click_root`): its own art, a hit passed up to it, and all of
+it with its `mouseChildren` false go on to what holds it, the stage for
+the main one, the Loader or what a script moved it to for a loaded one,
+whatever its `mouseEnabled` and `buttonMode`; it stays over as an
+ancestor of what is hit in it. A sprite a script puts on the stage beside
+the main root takes its hits as any other. What a
 mask, a scroll rect or a timeline's mask layer hides takes no pointer
 (`mouse_pick_masking`): a list scrolled under a mask layer is clicked
 only where it shows. `hitTestPoint` asks no mask layer above the object

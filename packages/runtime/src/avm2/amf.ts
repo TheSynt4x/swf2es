@@ -695,7 +695,7 @@ export class Writer implements ExternalStream {
       }
     } else {
       const param = v.$traits.cls.$param;
-      this.string(param ? this.rt.aliasOf(this.rt.classOf(param).$it) : "*");
+      this.string(param ? this.rt.aliasOf(this.rt.classOf(param).$it) : this.rt.anyVectorAlias);
       for (const e of elements) {
         this.value(e);
       }

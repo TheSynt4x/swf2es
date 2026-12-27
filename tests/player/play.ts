@@ -151,7 +151,8 @@ export function avm1Options(
  * error nothing caught: a run ends after the frame it came in. A frame
  * whose System.gc asked for a collection (`collections`) has it before
  * the next. The last frame's loads are answered `loadRounds` times over,
- * what the ones before them asked for among them.
+ * what the ones before them asked for among them; with `eachFrame`, for
+ * a run whose frames play recorded input, every frame's are, before it.
  */
 export async function playFrames(
   player: Player,
@@ -161,7 +162,19 @@ export async function playFrames(
   collections: Collections,
   loadRounds: number,
   frameDone: (frame: number) => void,
+  eachFrame = false,
 ): Promise<void> {
+  const answerLoads = async () => {
+    for (let round = 0; scripting && round < loadRounds; round++) {
+      await scripting.settled();
+      for (const end of scripting.loads.completeLoads()) {
+        end();
+      }
+
+      stop();
+    }
+  };
+
   for (let frame = 1; frame <= frames; frame++) {
     if (frame > 1) {
       // What a frame asked to load is linked between frames, as in a browser's.
@@ -182,19 +195,16 @@ export async function playFrames(
       stop();
     }
 
+    if (eachFrame) {
+      await answerLoads();
+    }
+
     frameDone(frame);
   }
 
   // What the last frame asked to load comes after it, as Ruffle's test runner runs a tick's
   // loads before the tick ends; the frames before had theirs as the next began.
-  for (let round = 0; scripting && round < loadRounds; round++) {
-    await scripting.settled();
-    for (const end of scripting.loads.completeLoads()) {
-      end();
-    }
-
-    stop();
-  }
+  await answerLoads();
 
   // An AVM1 movie's last frame had its first answers above.
   for (let round = 1; player.avm1 && round < loadRounds; round++) {
