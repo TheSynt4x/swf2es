@@ -180,8 +180,8 @@ export function initializeBroadcaster(
 
 /**
  * `o`'s own `_listeners`, itself the first where it `hears` what it tells,
- * as the constructors of TextField and MovieClipLoader make them, their
- * prototypes the broadcasters (Flash Player 32).
+ * as TextField's constructor makes them, its prototype the broadcaster
+ * (Flash Player 32).
  */
 export function ownListeners(o: Avm1Object, realm: Realm, version: number, hears = true): void {
   o.define("_listeners", realm.newArray(hears ? [o] : [], version), HIDDEN);
