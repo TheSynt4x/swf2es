@@ -377,7 +377,8 @@ function classInfoOf(rt: Runtime, traits: Traits): ClassInfo {
   return {
     name: rt.aliasOf(traits),
     sealed: sealedReadersOf(rt, traits),
-    dynamic: traits.dynamic,
+    // An XMLList is dynamic, but has no table of properties for avmplus to write.
+    dynamic: traits.dynamic && traits.name !== "XMLList",
     externalizable: false,
   };
 }
