@@ -71,6 +71,23 @@ export function graphicsNatives(s: Scripting): avm2.Natives {
     const n = Number(v);
     return Number.isNaN(n) ? fallback : n;
   };
+  /** A gradient's type, checked with its colours as Flash checks them: null ones TypeError 2007, then the type 2008. */
+  const gradientType = (type: Value, colors: Value): "linear" | "radial" => {
+    if (type === null || type === undefined) {
+      throw s.rt.error("TypeError", 2007, "type");
+    }
+
+    if (colors === null || colors === undefined) {
+      throw s.rt.error("TypeError", 2007, "colors");
+    }
+
+    const kind = s.rt.toString(type);
+    if (kind !== "linear" && kind !== "radial") {
+      throw s.rt.error("ArgumentError", 2008, "type");
+    }
+
+    return kind;
+  };
   /** A shader as a fill takes it: TypeError 2007 for null, 2171 for no kernel, its inputs set (2164). */
   const shaderOf = (shader: Value, how = COPY) => {
     if (shader === null || shader === undefined) {
@@ -286,15 +303,7 @@ export function graphicsNatives(s: Scripting): avm2.Natives {
       interpolationMethod: Value = "rgb",
       focalPointRatio: Value = 0,
     ): void {
-      const kind = s.rt.toString(type);
-      if (kind !== "linear" && kind !== "radial") {
-        throw s.rt.error("ArgumentError", 2008, "type");
-      }
-
-      if (colors === null || colors === undefined) {
-        throw s.rt.error("TypeError", 2007, "colors");
-      }
-
+      const kind = gradientType(type, colors);
       const fill = gradientOf(
         kind,
         colors,
@@ -401,15 +410,7 @@ export function graphicsNatives(s: Scripting): avm2.Natives {
       interpolationMethod: Value = "rgb",
       focalPointRatio: Value = 0,
     ): void {
-      if (colors === null || colors === undefined) {
-        throw s.rt.error("TypeError", 2007, "colors");
-      }
-
-      const kind = s.rt.toString(type);
-      if (kind !== "linear" && kind !== "radial") {
-        throw s.rt.error("ArgumentError", 2008, "type");
-      }
-
+      const kind = gradientType(type, colors);
       const gradient = gradientOf(
         kind,
         colors,
@@ -514,8 +515,12 @@ export function graphicsNatives(s: Scripting): avm2.Natives {
       drawing(this).cubicCurveTo(num(c1x), num(c1y), num(c2x), num(c2y), num(x), num(y));
     }
 
-    /** As Flash checks: the winding one of its two, and the data's count even when there are commands (ArgumentError #2008, #2004). */
+    /**
+     * As Flash checks: the winding one of its two, null the first, and the
+     * data's count even when there are commands (ArgumentError #2008, #2004).
+     */
     drawPath(commands: Value, data: Value, winding: Value = "evenOdd"): void {
+      winding ??= "evenOdd";
       if (winding !== "evenOdd" && winding !== "nonZero") {
         throw s.rt.error("ArgumentError", 2008, "winding");
       }
@@ -534,7 +539,8 @@ export function graphicsNatives(s: Scripting): avm2.Natives {
     /**
      * As Flash checks: the vertices in pairs, three of them a triangle
      * without indices, indices in threes, and uvtData two or three a vertex,
-     * each ArgumentError #2004; then the culling one of its three, #2008.
+     * each ArgumentError #2004; then the culling one of its three, null
+     * none, #2008.
      * Null vertices draw nothing, and an index past the vertices ends the
      * triangles there, without an error.
      */
@@ -576,6 +582,7 @@ export function graphicsNatives(s: Scripting): avm2.Natives {
         throw s.rt.error("ArgumentError", 2004);
       }
 
+      culling ??= "none";
       const cull =
         typeof culling === "string" && Object.hasOwn(CULLING, culling)
           ? CULLING[culling]

@@ -36,16 +36,25 @@ export function displacementMapFilterNatives(s: Scripting): avm2.Natives {
     mapBitmap: [
       (f) => copyMap(s, f.mapBitmap),
       (f, v) => {
-        f.mapBitmap = (v as AsObject | null) ?? null;
+        if (v === null || v === undefined) {
+          throw s.rt.error("TypeError", 2007, "mapBitmap");
+        }
+
+        f.mapBitmap = v as AsObject;
       },
     ],
     mapPoint: [
       (f) => s.rt.construct(s.rt.classNamed("flash.geom::Point"), f.mapPoint[0], f.mapPoint[1]),
       (f, v) => {
         const p = v as As3<"flash.geom::Point"> | null;
-        f.mapPoint = p
-          ? [Math.trunc(num(s.rt.prop(p, "x"))) || 0, Math.trunc(num(s.rt.prop(p, "y"))) || 0]
-          : [0, 0];
+        if (!p) {
+          throw s.rt.error("TypeError", 2007, "mapPoint");
+        }
+
+        f.mapPoint = [
+          Math.trunc(num(s.rt.prop(p, "x"))) || 0,
+          Math.trunc(num(s.rt.prop(p, "y"))) || 0,
+        ];
       },
     ],
     mode: [

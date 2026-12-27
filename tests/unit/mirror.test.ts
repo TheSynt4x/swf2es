@@ -27,6 +27,8 @@ const crossCutting: Record<string, string> = {
     "AsBroadcaster is the runtime's; the player's own broadcasters, TextField and MovieClipLoader, on it",
   "playerglobal/flash/text/default-formats.test.ts":
     "a field's default format and selection through TextField, TextFormat, textobjects.ts and text.ts",
+  "playerglobal/nulls.test.ts":
+    "what setters and methods that take strings and arrays say of null, over many of playerglobal's classes",
   "input/avm1-keys.test.ts":
     "keys and focus between an AS3 host and the AVM1 movies it loads: keyboard.ts, avm1.ts and AVM1's focus",
   "input/avm1-focus.test.ts":
