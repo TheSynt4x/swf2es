@@ -475,7 +475,9 @@ and without them (`edgeBounds`, where the shape has one) for `getRect`,
 as Flash reports the recorded rectangles even where the shape's edges
 disagree with them (the corpus's `displayobject_getrect`); for a
 drawing, the extent of its paths, curves at their true extremes, with
-the lines' half widths and square caps for the bounds with lines; for a
+the lines' half widths and square caps for the bounds with lines, each
+width a whole number of pixels as Flash rounds it for scripts, half to
+even, so that a hairline adds nothing (adl and Flash Player 32); for a
 container, the union of its children's bounds, each through the child's
 matrix, with its own drawing's. `width` and `height` are the bounds
 through the object's own matrix, in its parent's space, or what that
@@ -585,8 +587,8 @@ cases in node, `pnpm test:checked`), and
 
 Not reproduced: what a scaled object with a `scrollRect` shows is moved in
 Flash by whole pixels of the stage, so what is in one is up to a pixel
-off; a line under a pixel wide, which Flash's AS3 bounds take as of no
-width, counts with half a pixel around it; and what is in a 3D object is
+off; a line under a pixel wide is hit with half a pixel around it, where
+Flash tells which pixel it colours; and what is in a 3D object is
 hit in Flash at the stage's origin alone. `width`, `height` and
 `getBounds` still box a turned child's box again, where Flash joins the
 corners for them too. The corpus's `displayobject_getrect`,
