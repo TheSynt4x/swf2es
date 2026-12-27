@@ -2,7 +2,7 @@
 // drawing (display/drawing.ts), and readGraphicsData reads it back
 // (display/graphicsdata.ts). drawCircle and drawEllipse are playerglobal's
 // own, over curveTo.
-import type { Line, Matrix } from "@swf2es/format";
+import type { GradientStop, Line, Matrix } from "@swf2es/format";
 import { avm2 } from "@swf2es/runtime";
 import { BitmapStore } from "../../../bitmap/bitmap.js";
 import type { DisplayObject } from "../../../display/display.js";
@@ -136,15 +136,31 @@ export function graphicsNatives(s: Scripting): avm2.Natives {
     interpolationMethod: Value,
     focalPointRatio: Value,
   ): GradientFill | null => {
-    // Null alphas are opaque, and null ratios spread evenly, floor(255 k / (n - 1)), as adl draws them.
+    // Null alphas are opaque, and null ratios spread evenly, floor(255 k / (n - 1)), as adl
+    // draws them. A stop's colour, alpha and ratio become numbers before the next stop's do.
     const array = (v: Value) => ((v as AsObject).$a as Value[] | undefined) ?? [];
     const c = array(colors);
     const a = alphas === null || alphas === undefined ? c.map(() => 1) : array(alphas);
     const r =
       ratios === null || ratios === undefined
         ? c.map((_, k) => (c.length > 1 ? Math.floor((255 * k) / (c.length - 1)) : 0))
-        : array(ratios).map((v) => Math.trunc(s.rt.toNumber(v)));
-    if (a.length !== c.length || r.length !== c.length || r.some((v) => !(v >= 0 && v <= 255))) {
+        : array(ratios);
+    if (a.length !== c.length || r.length !== c.length) {
+      return null;
+    }
+
+    const stops: GradientStop[] = [];
+    let placed = true;
+    for (let i = 0; i < c.length; i++) {
+      const color = argb(s.rt.toNumber(c[i]), s.rt.toNumber(a[i]));
+      const ratio = Math.trunc(s.rt.toNumber(r[i]));
+      placed &&= ratio >= 0 && ratio <= 255;
+      if (i < 16) {
+        stops.push({ ratio, color });
+      }
+    }
+
+    if (!placed) {
       return null;
     }
 
@@ -153,7 +169,7 @@ export function graphicsNatives(s: Scripting): avm2.Natives {
       type: "gradient",
       radial: kind === "radial",
       focal: kind === "radial" ? focalOf(Number(focalPointRatio)) : 0,
-      stops: c.slice(0, 16).map((color, i) => ({ ratio: r[i], color: argb(color, a[i]) })),
+      stops: stops,
       spread: spread === "reflect" ? 1 : spread === "repeat" ? 2 : 0,
       linearRgb: s.rt.toString(interpolationMethod) === "linearRGB",
       matrix: matrixFrom(matrix),
