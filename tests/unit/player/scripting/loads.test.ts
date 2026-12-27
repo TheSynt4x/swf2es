@@ -8,6 +8,7 @@ import { relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { type Codegen, createCodegen } from "@swf2es/codegen";
+import { JXR_444, jxrEncode } from "@swf2es/native/atf";
 import { avm2 } from "@swf2es/runtime";
 import { containerEngine, runOracle } from "../../../../oracle/oracle.ts";
 import type { DecodedImage } from "../../../../packages/player/dist/bitmap/images.js";
@@ -2001,6 +2002,36 @@ test("image URL loads sniff bytes and publish Bitmap metadata after progress", {
   }
 
   assert.deepEqual(formats, ["png", "jpeg", "gif"]);
+  assert.deepEqual(errors, []);
+});
+
+test("a loaded JPEG XR is the player's own to decode, not the host's", { skip }, async (t) => {
+  const errors: unknown[] = [];
+  const s = new Scripting(await createCodegen(wasm), {
+    print: () => {},
+    onUncaught: (error) => errors.push(error),
+    decodeImage: async () => assert.fail("the host's decoder was asked"),
+  });
+  t.after(() => s.destroy());
+  await s.loadLibraries(libraryAbcs());
+
+  const file = jxrEncode(Uint32Array.of(0x80402010, 0xff336699), 2, 1, {
+    alpha: true,
+    quantization: 0,
+    subsampling: JXR_444,
+    trimFlexBits: 0,
+  });
+  const { loader, info, get, events } = loaderOf(s);
+  s.loads.requestLoad(loader, file);
+  await deliver(s);
+  assert.ok(events.includes("complete"), `${events}`);
+  assert.equal(get(info, "contentType"), "image/jpegxr");
+  const data = get(get(loader, "content"), "bitmapData");
+  assert.deepEqual(
+    [get(data, "width"), get(data, "height"), get(data, "transparent")],
+    [2, 1, true],
+  );
+  assert.equal(s.rt.callProperty(data, s.rt.publicName("getPixel32"), 1, 0) >>> 0, 0xff336699);
   assert.deepEqual(errors, []);
 });
 
