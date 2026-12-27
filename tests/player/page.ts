@@ -458,7 +458,7 @@ async function scriptingFor(
     screenCapabilities: url?.startsWith("/corpus/")
       ? { screenResolutionX: 1536, screenResolutionY: 864, pixelAspectRatio: 1, screenDPI: 72 }
       : undefined,
-    fetch: allowNetworking === "none" ? noFetch : testFetch(swfUrl?.href, trace, logFetch, true),
+    fetch: allowNetworking === "none" ? noFetch : testFetch(swfUrl?.href, trace, logFetch),
     // Only for a test that scripts its server: one without fails to connect, as it did before.
     socket:
       socket === null || allowNetworking === "none"
@@ -504,16 +504,11 @@ const noFetch: FetchHost = () => Promise.reject(new Error("allowNetworking is no
  * A test's fetch: logged as Ruffle's test navigator logs it where the test
  * asks (log_fetch), and a test's server at localhost:8000 answering from
  * its localhost/ directory, as that navigator has it; a path it has no
- * file for fails. `later` logs it once the script that asked returns, as
- * Ruffle's AS3 loads start: after the script's own traces. The corpus's
+ * file for fails. It is logged once the script that asked returns, as
+ * Ruffle's loads start: after the script's own traces. The corpus's
  * files are answered in the order they were asked (pageFetch).
  */
-function testFetch(
-  swfUrl: string | undefined,
-  trace: string[],
-  logFetch: boolean,
-  later = false,
-): FetchHost {
+function testFetch(swfUrl: string | undefined, trace: string[], logFetch: boolean): FetchHost {
   let earlier: Promise<unknown> = Promise.resolve();
   const inTurn = (request: FetchRequest, signal: AbortSignal, progress?: FetchProgress) => {
     if (!isCorpusFile(request.url)) {
@@ -526,11 +521,7 @@ function testFetch(
   };
   return (request, signal, progress) => {
     if (logFetch) {
-      if (later) {
-        queueMicrotask(() => logRequest(request, swfUrl, trace));
-      } else {
-        logRequest(request, swfUrl, trace);
-      }
+      queueMicrotask(() => logRequest(request, swfUrl, trace));
     }
 
     const served = new URL(request.url);

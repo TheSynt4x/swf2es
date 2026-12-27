@@ -3,7 +3,16 @@
 // both: what its scripts are given, the order of a frame's steps and the
 // end of a run. Neither the DOM nor node is used here, so that both can
 // import it.
-import { definesInput, fileAttributes, isAs3, readActions, type Swf, tags } from "@swf2es/format";
+import {
+  definesImports,
+  definesInput,
+  definesSound,
+  fileAttributes,
+  isAs3,
+  readActions,
+  type Swf,
+  tags,
+} from "@swf2es/format";
 import type { Avm1Options, Player, Scripting } from "@swf2es/player";
 
 type ScriptingOptions = NonNullable<ConstructorParameters<typeof Scripting>[1]>;
@@ -51,16 +60,20 @@ async function collect(): Promise<void> {
 /**
  * Whether `swf` is played with a Scripting, as the web element decides: an
  * AS3 SWF with code, or with no code but buttons or fields that need its
- * VM for their input.
+ * VM for their input, or sounds or imports, which a movie plays and loads.
  */
 export function playsAvm2(swf: Swf): boolean {
   const code = swf.tags.some((t) => t.code === tags.DoABC || t.code === tags.DoABC2);
-  return isAs3(swf) && (code || definesInput(swf));
+  return isAs3(swf) && (code || needsMovie(swf));
 }
 
-/** Whether `swf` is played with an Avm1: an AVM1 SWF with actions, or with buttons or fields. */
+/** Whether `swf` is played with an Avm1: an AVM1 SWF with actions, or with what needs its movie. */
 export function playsAvm1(swf: Swf): boolean {
-  return !isAs3(swf) && (readActions(swf).blocks.length > 0 || definesInput(swf));
+  return !isAs3(swf) && (readActions(swf).blocks.length > 0 || needsMovie(swf));
+}
+
+function needsMovie(swf: Swf): boolean {
+  return definesInput(swf) || definesSound(swf) || definesImports(swf);
 }
 
 /**
