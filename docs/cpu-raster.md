@@ -36,10 +36,12 @@ frame. A host can now supply `cpuDrawer()` for both script engines.
 The CPU `Drawer` draws display objects into BitmapData and captures
 stage frames in node using wasm SIMD.
 
-- To the pixel with the GPU path, which is the one oracle (section 7,
-  decision 1). Filtered draws are the exception: they run on the native
-  `applyFilter` kernels, and differ from the GPU's within a stated
-  tolerance (section 5).
+- To the pixel with the GPU path of BitmapData's draws, which is the one
+  oracle (section 7, decision 1). Filtered draws are the exception: they
+  run on the native `applyFilter` kernels, and differ from the GPU's
+  within a stated tolerance (section 5). A stage on a page is another: its
+  driver averages the samples of an edge, rounding as it likes, so a
+  partly covered pixel can be a level off the CPU's.
 - Available without a GPU or a canvas in node and Deno. A WebGL host
   can use the CPU for draws whose pixels the script reads back. Browser
   and desktop stages use WebGL.
