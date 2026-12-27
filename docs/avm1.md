@@ -397,6 +397,13 @@ cases), where it is not what Ruffle does:
   `Function.call` and `apply` take null or undefined as the global
   object, a primitive boxed, and `apply` an array or anything with a
   `length`; `Function()` of nothing is an object without a prototype.
+  Flash's classes written in ActionScript (Error, Color, ContextMenu,
+  ContextMenuItem and `flash.geom`'s Point, Rectangle and Matrix) do to
+  `this` what they do to a new object when they are called as functions,
+  as one that is an object's method is, and return nothing. A second `super()` leaves a
+  ColorTransform, a TextFormat, a filter, a Number and an Array as the
+  first made it. FileReference, FileReferenceList and NetConnection
+  called as functions still differ from Flash's.
 - A SWF up to 6 runs no getter, setter or watcher of a property inside
   another of the same property: the getter gives the stored value, the
   setter and watcher are skipped. From SWF 7, 65 run one inside another,
@@ -577,8 +584,11 @@ hand for the walks up its chain. A walk takes `__proto__` only where its
 version sees it: a function's `__proto__` has the bit that hides it from
 SWF 5, so a SWF 5 finds nothing on a function's prototype, not even
 `toString` (adl: `Object.toString()` is undefined in a SWF 5, and
-`trace(Object)` writes `[type Function]`). A walk stops after 255
-prototypes, as Ruffle's does.
+`trace(Object)` writes `[type Function]`). A lookup goes up 256
+prototypes; where there is one more, as on a chain that comes back to
+itself, it disables the movie's actions, as too deep a recursion does: a
+read, a set, `for..in`, `instanceof`, a conversion's `valueOf`, but no
+`delete` (Flash Player 32).
 
 `get` takes the first property the version sees along the chain, calling
 its getter with the receiver as `this`; where none has it, the first
@@ -915,10 +925,13 @@ which adl agrees with, `parseFloat` the conversions' own; `isNaN` and
 call: 4 ASSetNative and ASSetNativeAccessor, 100 escape, unescape,
 parseInt, parseFloat and trace, 101 Object's methods, 103 Date's, 200
 Math's, 250 the timers', 252 Array's. An index past a table's natives
-gives a function of none, returning undefined (Math's NaN), and so does
-any index of Flash's other categories (1 to 5, 9, 11 to 15, 102 to 107,
-110 to 113, 251, 253, the display, text, sound and I/O classes' up to
-2401, as adl has them); any other category gives undefined.
+gives a function of none, returning undefined (Math's NaN). Category 2's
+tells the function that calls it whether `new` called that one, whatever
+the index, and not for a `super()` (Flash Player 32). Any index of
+Flash's other categories gives a function of none too (1, 3, 5, 9, 11 to
+15, 102 to 107, 110 to 113, 251, 253, the display, text, sound and I/O
+classes' up to 2401, as adl has them); any other category gives
+undefined.
 `ASSetNative` and `ASSetNativeAccessor` set methods and accessors from it
 as Ruffle has them, a version before a name hiding it from earlier SWFs.
 
@@ -1224,8 +1237,14 @@ the corpus, where it is not what Ruffle does:
   (GetProperty, SetProperty, tellTarget, Delete2) writes `Parameters of
   primitive types are no longer coerced into the required type -
   Object.` to the log from SWF 5.
-- A SWF 4's GetVariable gives no clip, undefined in its place, as Ruffle
-  has it, and a SWF 4's functions run as a SWF 5's (`V5`).
+- A SWF 4's variables are apart from what a clip is: `_x`, `_quality` or a
+  child's name as a variable is undefined until it is set, and then what it
+  was set to, where GetProperty and SetProperty take the property. A
+  string SetProperty is given is a number as SWF 5 reads one, and changes
+  nothing where it is none. A SWF 4's functions run as a SWF 5's (`V5`).
+- Up to SWF 5 a button or a text field, by its name, a path or a clip's
+  `_parent`, is the clip it is in, whose properties are then read and set
+  (both Flash Player 32).
 - A clip compares as NaN with anything, Less2 and Greater giving
   undefined, and a clip as `__resolve` is skipped as a primitive is.
   Equals2 and StrictEquals compare two references to clips, buttons or
@@ -1360,7 +1379,7 @@ and no clip actions with a test of a bit. What a page listens for is
 asked only of the clips it listens to. Differences:
 
 - Flash Player is said to walk a cycle of prototypes for good as it
-  looks for handlers; here a walk ends after 255, as any lookup's.
+  looks for handlers; here that walk ends after 256.
 - A press whose `onMouseDown` makes a clip a button above the one under
   the pointer still presses that one in Flash; here it presses neither.
 

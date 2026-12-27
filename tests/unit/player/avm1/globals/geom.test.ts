@@ -204,3 +204,58 @@ var t = new CT(0.5, 0.5, 0.5, 0.5, 1, 2, 3, 4); t.rgb = -1; trace(t.rgb + " " + 
     "16777215 (redMultiplier=0, greenMultiplier=0, blueMultiplier=0, alphaMultiplier=0.5, redOffset=255, greenOffset=255, blueOffset=255, alphaOffset=4)",
   ]);
 });
+
+test("a class written in ActionScript fills `this` in as a function too, and one given nothing calls its own method", async () => {
+  const played = await play(`
+function show(n, o) { var s = n + ":"; for (var k in o) { s += " " + k + "=" + o[k]; } trace(s); }
+var m = {}; trace(flash.geom.Matrix.call(m, 1, 2, 3, 4, 5, 6)); show("matrix", m);
+m = {}; flash.geom.Matrix.call(m); show("no matrix", m);
+m = {}; flash.geom.Point.call(m, 1, 2); show("point", m);
+m = {}; flash.geom.Point.call(m); show("point of nothing", m);
+m = {}; flash.geom.Rectangle.call(m, 1, 2, 3, 4); show("rectangle", m);
+m = {}; flash.geom.Rectangle.call(m); show("no rectangle", m);
+m = {}; flash.geom.ColorTransform.call(m, 1, 2, 3, 4, 5, 6, 7, 8); show("native", m);
+m = {}; Error.call(m, "why"); show("error", m);
+m = {}; ContextMenuItem.call(m, "x"); trace(m.caption + " " + m.enabled);
+function M() { super(); trace(this.a); }
+M.prototype = new flash.geom.Matrix(); M.prototype.identity = function () { this.a = 9; }; new M();`);
+  assert.deepEqual(take(played), [
+    "undefined",
+    "matrix: ty=6 tx=5 d=4 c=3 b=2 a=1",
+    "no matrix:",
+    "point: y=2 x=1",
+    "point of nothing: x=0 y=0",
+    "rectangle: height=4 width=3 y=2 x=1",
+    "no rectangle:",
+    "native:",
+    "error: message=why",
+    "x true",
+    "9",
+  ]);
+});
+
+test("a second super() leaves a native object as the first made it", async () => {
+  const played = await play(`
+function show(o, f) { var s = ""; for (var i = 0; i < f.length; i++) { s += " " + o[f[i]]; } trace(s); }
+var five = {}; five.valueOf = function () { trace("asked"); return 5; };
+function T() { super(10, 20, 3); super(20, 10, five); show(this, ["blurX", "blurY", "quality"]); }
+T.prototype = new flash.filters.BlurFilter(1, 2, 1); new T();
+function N() { super(1); super(2); trace(this.valueOf()); } N.prototype = new Number(0); new N();
+function A() { super(1, 2); super(3, 4, 5); trace(this); } A.prototype = new Array(); new A();
+function C() { super(1, 1, 1, 1, 9, 8, 7, 6); super(0, 0, 0, 0, 1, 2, 3, 4); show(this, ["redMultiplier", "redOffset"]); }
+C.prototype = new flash.geom.ColorTransform(); new C();
+function F() { super("Arial", 12); super("Times", 13); show(this, ["font", "size"]); } F.prototype = new TextFormat(); new F();
+function S() { super("one"); super("two"); trace(this.valueOf()); } S.prototype = new String(""); new S();
+function D() { super(2000, 1); super(1999, 5); trace(this.getFullYear()); } D.prototype = new Date(0); new D();`);
+  // A String and a Date take the second's.
+  assert.deepEqual(take(played), [
+    "asked",
+    " 10 20 3",
+    "1",
+    "1,2",
+    " 1 9",
+    " Arial 12",
+    "two",
+    "1999",
+  ]);
+});

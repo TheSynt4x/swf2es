@@ -181,7 +181,11 @@ export function textFormatClass(host: TextFormatHost): {
         }
       }
 
-      formats.set(self, format);
+      // A second super() leaves it as the first made it.
+      if (!formats.has(self)) {
+        formats.set(self, format);
+      }
+
       return self;
     },
     () => undefined,

@@ -109,6 +109,7 @@ import {
   movieClipClass,
   NO_SCROLL,
   nativeOf,
+  scriptedAs,
   targetOf,
 } from "./globals/MovieClip.js";
 import { movieClipLoaderClass } from "./globals/MovieClipLoader.js";
@@ -656,19 +657,19 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
       heldRoot: () => (this.hosted ? face(this.movieRoot) : undefined),
       main: () => face(this.movieRoot),
       level: (level) => face(this.namedLevel(level) ?? undefined),
-      parent: (object) => {
+      parent: (object, version) => {
         const d = display(object);
         if (d === undefined || d.parent === null || this.levelNumbers.has(d)) {
           return undefined;
         }
 
-        return give(d.parent) ?? undefined;
+        return give(scriptedAs(d.parent, version)) ?? undefined;
       },
-      child: (object, name, caseSensitive) => {
+      child: (object, name, version) => {
         const d = display(object);
-        const child = d === undefined ? null : childByName(d, name, caseSensitive);
+        const child = d === undefined ? null : childByName(d, name, version > 6);
         // An object without an AVM1 object of its own, a shape's, is its parent's.
-        return child === null ? undefined : (face(child) ?? face(d));
+        return child === null ? undefined : (face(scriptedAs(child, version)) ?? face(d));
       },
       clipOf: display,
       objectOf: (target) => (target as DisplayObject).avm1 ?? this.rt.newObject(),

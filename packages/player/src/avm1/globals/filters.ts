@@ -657,8 +657,12 @@ export function filtersPackage(host: FiltersHost, filters: Obj): FilterFaces {
         constructConvolution(state, given, version);
       }
 
-      states.set(self, state);
-      avm1.nativeObjects.add(self);
+      // A second super() leaves it as the first made it, its arguments converted all the same.
+      if (!states.has(self)) {
+        states.set(self, state);
+        avm1.nativeObjects.add(self);
+      }
+
       return self;
     });
     for (const prop of props) {
