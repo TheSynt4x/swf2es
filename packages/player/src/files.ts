@@ -381,31 +381,52 @@ export class FileReference {
         read: async () => this.services.error(2037),
       };
       this.data = null;
-      if (!this.emit(operation, "select") || !this.emit(operation, "open")) {
+      if (
+        !this.emit(operation, "select") ||
+        (bytes instanceof Uint8Array && !this.emit(operation, "open"))
+      ) {
         return;
       }
 
       const transfer = async () => {
-        const result =
+        const answer =
           bytes instanceof Uint8Array
-            ? bytes
-            : (await this.services.fetch(bytes, operation.signal)).bytes;
-        if (result === null) {
+            ? { bytes, status: 0 }
+            : await this.services.fetch(bytes, operation.signal);
+        const result = answer.bytes ?? new Uint8Array();
+        if (answer.bytes === null && !answer.status) {
           throw new Error("download failed");
         }
 
+        // An HTTP error and an empty file are written nowhere: the download fails as it opens.
         operation.signal.throwIfAborted();
+        if (bytes !== result && result.length === 0) {
+          return result;
+        }
+
         await destination.write(result, operation.signal);
         return result;
       };
-      this.after(operation, transfer(), (bytes) => {
-        if (this.file) {
-          this.file.size = bytes.length;
-          this.file.modificationDate = Date.now();
-          this.file.read = async () => bytes.slice();
+      this.after(operation, transfer(), (saved) => {
+        // A download opens as its answer comes, and fails where that has nothing (Flash Player 32).
+        if (saved !== bytes) {
+          if (!this.emit(operation, "open")) {
+            return;
+          }
+
+          if (saved.length === 0) {
+            this.fail(operation);
+            return;
+          }
         }
 
-        if (this.emit(operation, "progress", bytes.length, bytes.length)) {
+        if (this.file) {
+          this.file.size = saved.length;
+          this.file.modificationDate = Date.now();
+          this.file.read = async () => saved.slice();
+        }
+
+        if (this.emit(operation, "progress", saved.length, saved.length)) {
           this.finish(operation);
           this.emit(operation, "complete");
         }
@@ -433,11 +454,16 @@ export class FileReference {
         }
       }
 
-      const result = await this.services.fetch(outgoing, operation.signal);
-      return { result, size: bytes.length };
+      const answer = this.services.fetch(outgoing, operation.signal);
+      this.services.defer(() => this.emit(operation, "open"));
+      return { result: await answer, size: bytes.length };
     };
-    this.services.defer(() => this.emit(operation, "open"));
     this.after(operation, transfer(), ({ result, size }) => {
+      if (result.bytes === null && !result.status) {
+        this.fail(operation);
+        return;
+      }
+
       if (!this.emit(operation, "progress", size, size)) {
         return;
       }
@@ -481,13 +507,14 @@ async function multipart(
   bytes: Uint8Array,
 ): Promise<FetchRequest> {
   const form = new FormData();
+  // In Flash's order: the file's name, the request's variables, the file.
+  form.append("Filename", name);
   if (request.body) {
     for (const [key, value] of new URLSearchParams(textDecoder.decode(request.body))) {
       form.append(key, value);
     }
   }
 
-  form.append("Filename", name);
   form.append(field, new Blob([bytes.slice().buffer], { type: "application/octet-stream" }), name);
   form.append("Upload", "Submit Query");
   const encoded = new Response(form);

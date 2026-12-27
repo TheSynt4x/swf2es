@@ -565,7 +565,12 @@ Both pass through the existing host fetch as `data` requests, retaining
 CORS or the host's sandbox and policy checks. Completion and errors cross
 into player frames. Cancellation and player destruction suppress stale
 callbacks and abort transfers; progress reports the complete byte count,
-not streaming increments. The browser has no creation timestamp and uses
+not streaming increments. A download opens as its answer comes and fails
+where that has no bytes. AS2's differ from AS3's as Flash Player 32 has
+them: an upload the server refuses tells `onHTTPError` alone, where AS3
+dispatches `httpStatus` and then `ioError`; `download` takes only an HTTP
+URL; and `postData`, kept as text, which null and "" leave as it was, goes
+with every request after, a download's then a POST. The browser has no creation timestamp and uses
 the file's modification timestamp for creationDate as well.
 
 The desktop host uses Electron's native dialogs. The main process checks
