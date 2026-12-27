@@ -8,18 +8,14 @@ import {
   localMethodAllowed,
 } from "../../localconnection.js";
 import { Reader, Writer } from "../amf.js";
+import { MessageClasses } from "../amf-classes.js";
 import type { Avm1 } from "../avm1.js";
-import type { XmlNodes } from "./XMLNode.js";
-import { serialize } from "./XMLNode.js";
+import type { Thrown } from "./XMLNode.js";
 
 type Value = avm1.Value;
 type Obj = avm1.Avm1Object;
 
-export function localConnectionClass(
-  movie: Avm1,
-  xml: avm1.Avm1Function,
-  nodes: XmlNodes,
-): avm1.Avm1Function {
+export function localConnectionClass(movie: Avm1): avm1.Avm1Function {
   const realm = movie.realm;
   const states = new WeakMap<Obj, LocalEndpoint>();
   const proto = new avm1.Avm1Object(realm.objectProto);
@@ -55,19 +51,16 @@ export function localConnectionClass(
         },
         receive: (method, message) => {
           const bytes = message.encoding === 0 ? message.bytes : message.legacy();
-          const v = movie.version;
-          const values = new Reader(bytes, realm, v, false, undefined, (text) =>
-            realm.construct(xml, [text], v),
-          ).value();
-          const args: Value[] = [];
-          if (values instanceof avm1.Avm1Object) {
-            const count = avm1.toNumber(avm1.get(values, "length", v), v) >>> 0;
-            for (let i = 0; i < count; i++) {
-              args.push(avm1.get(values, String(i), v));
-            }
-          }
-
-          movie.localInvoke(self, method, args);
+          const classes = new MessageClasses(movie);
+          const args = new Reader(
+            bytes,
+            realm,
+            movie.version,
+            false,
+            undefined,
+            classes,
+          ).arguments();
+          movie.localInvoke(self, method, args, undefined, () => classes.construct());
         },
       };
       states.set(self, endpoint);
@@ -104,6 +97,7 @@ export function localConnectionClass(
       return false;
     }
 
+    const thrown: Thrown = { error: null };
     let bytes: Uint8Array<ArrayBuffer>;
     try {
       const writer = new Writer(
@@ -113,14 +107,12 @@ export function localConnectionClass(
         {
           first: 1,
           local: true,
-          xmlText: (o) => {
-            const node = nodes.nodeOf(o);
-            return node === null ? null : serialize(node, v);
-          },
+          xmlText: (o) => movie.xmlText(o, thrown),
         },
         LOCAL_MESSAGE_LIMIT,
       );
-      writer.arguments(args.slice(2));
+      // The last first, as Flash writes them.
+      writer.arguments(args.slice(2).reverse());
       bytes = writer.finish();
     } catch (error) {
       if (error instanceof RangeError) {
@@ -131,6 +123,9 @@ export function localConnectionClass(
     }
 
     movie.localConnections.send(state, name, target, { encoding: 0, bytes });
+    if (thrown.error !== null) {
+      throw thrown.error;
+    }
 
     return true;
   });

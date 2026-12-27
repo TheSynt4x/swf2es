@@ -1797,7 +1797,13 @@ BitmapData, a filter, an XMLNode that is no document, a String, Number or
 Boolean object and the like, which the runtime's `nativeObjects` holds)
 unsupported, outside them; a typed object read back as the class
 Object.registerClass gave its name, its properties set, then its
-constructor called with no arguments once the save is read and open.
+constructor called with no arguments once the save is read and open. A
+save's dates are of the class `_global.Date` gives, asked once and by a
+save with a date alone; where that is a script's, `getLocal` gives
+undefined, and reads the save again the next time. A secure save is one
+asked for with `true` itself, and what the toString of an XML's attribute
+throws goes on from `flush` once the file is written (the corpus's
+`shared_object_*`).
 
 ### Sounds loaded by URL
 
@@ -2224,13 +2230,24 @@ headers (`addHeader`, one of a name, its case aside); an answer's
 failed request tells nothing. The values are AMF0 as a .sol file's, but
 a call's arguments share one table of references, the arguments' array
 its first and a header's value its own first (adl, through a server it
-POSTed to), an array of indices alone is a strict array, an XML node its
-text, which takes a place among the references below an object alone,
-not as an argument or in an array of them (Flash Player 32, for
-LocalConnection's messages too, whose AVM1 reader counts none, so that a
-reference after an XML property lands an object on, as in Flash), a
+POSTed to), an array of indices alone is a strict array, an XML document
+its text, which takes a place among the references below an object alone,
+not as an argument or in an array of them, any other XMLNode unsupported,
+a function in an array undefined, a
 date's zone 0, and a typed object goes by the name
-Object.registerClass last gave its constructor. A value writes at most
+Object.registerClass last gave its constructor. What the toString of an
+XML's attribute throws is thrown once the call is queued: its text is
+then `[type Object]`, as is that of each attribute after it whose
+toString is a script's, which is not called.
+
+The dates and XML documents of an answer, and of a LocalConnection's
+message, are of the classes `_global` names (`avm1/amf-classes.ts`, the
+corpus's `netconnection_deserialize_amf0` and
+`localconnection_deserialize_*`). Each date looks `_global.Date` up: a
+script's class is not called at once but after the method that takes the
+message has returned, without a throw, the last date read first; another
+native class makes its object of nothing, and what is no function gives
+undefined. An XML is Flash's own, of the `prototype` `_global.XML` has. A value writes at most
 2^20 values and cuts nesting at the reader's depth limit of 1,024, so a
 script's length of 2^31 - 1 or a long chain cannot hang the page.
 
@@ -2497,7 +2514,11 @@ Loader.
 `LocalConnection` carries messages from AVM1 to AVM1 and between AVM1
 and AVM2 within a player. Names are case-insensitive; a leading
 underscore opts out of the domain prefix. `send` copies its arguments
-into AMF0, keeping references and cycles, and queues the delivery;
+into AMF0, the last first as Flash does, keeping references and cycles,
+and queues the delivery; every XML takes a place among the references,
+which AVM1's reader does not count, so that a reference after one lands an
+object on, and one to nothing read is undefined, or as an argument what
+is in the argument after it (Flash Player 32);
 arguments over 40 KiB give false. An array goes by what for..in lists of
 it and its length, as Flash writes every one (a full one is written as a
 strict array here, which reads back the same), so its holes, hidden

@@ -251,19 +251,23 @@ export class Realm implements Boxer {
       return undefined;
     }
 
-    const prototype = constr.own("prototype", version);
-    const self = new Avm1Object(prototype?.value);
-    if (version < 7) {
-      self.define("constructor", constr, DONT_ENUM);
-    }
-
-    self.define("__constructor__", constr, DONT_ENUM);
-
+    const self = this.allocate(constr, version);
     if (constr.construct !== null) {
       return constr.construct(self, args, version);
     }
 
     constr.initialize(self, args, version, on);
+    return self;
+  }
+
+  /** What `new constr` gives its constructor: an object of its `prototype` that knows it. */
+  allocate(constr: Avm1Function, version: number): Avm1Object {
+    const self = new Avm1Object(constr.own("prototype", version)?.value);
+    if (version < 7) {
+      self.define("constructor", constr, DONT_ENUM);
+    }
+
+    self.define("__constructor__", constr, DONT_ENUM);
     return self;
   }
 

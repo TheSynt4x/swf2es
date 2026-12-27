@@ -128,7 +128,12 @@ import { textPackage } from "./globals/TextRenderer.js";
 import { textSnapshotClass } from "./globals/TextSnapshot.js";
 import { videoPrototype } from "./globals/Video.js";
 import { xmlClass } from "./globals/XML.js";
-import { type XmlNodes, xmlNodeClass, serialize as xmlString } from "./globals/XMLNode.js";
+import {
+  type Thrown,
+  type XmlNodes,
+  xmlNodeClass,
+  serialize as xmlString,
+} from "./globals/XMLNode.js";
 import { xmlSocketClass } from "./globals/XMLSocket.js";
 import { ClipHandlers, METHODS, ON_CONSTRUCT, ON_DATA, ON_UNLOAD } from "./handlers.js";
 import { type Avm1Imported, Avm1Imports, type Gathered } from "./imports.js";
@@ -810,11 +815,7 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     const xml = xmlClass(this, xmlNodes);
     this.xmlConstr = xml;
     realm.global.define("XML", xml, avm1.DONT_ENUM);
-    realm.global.define(
-      "LocalConnection",
-      localConnectionClass(this, xml, xmlNodes),
-      avm1.DONT_ENUM,
-    );
+    realm.global.define("LocalConnection", localConnectionClass(this), avm1.DONT_ENUM);
     realm.global.define("LoadVars", loadVarsClass(this), avm1.DONT_ENUM);
     realm.global.define("XMLSocket", xmlSocketClass(this, xml), avm1.DONT_ENUM);
     realm.global.define("NetConnection", netConnectionClass(this, this.remoting), avm1.DONT_ENUM);
@@ -1797,10 +1798,18 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     }
   }
 
-  /** An XML node's text, as its toString gives it, which a remoting call writes; null for anything else. */
-  xmlText(o: avm1.Avm1Object): string | null {
+  /**
+   * An XML document's text, which a message writes it as: its toString's,
+   * but for what `thrown` keeps; undefined for an XMLNode that is none, null
+   * for anything else.
+   */
+  xmlText(o: avm1.Avm1Object, thrown: Thrown): string | null | undefined {
     const node = this.xmlNodes?.nodeOf(o) ?? null;
-    return node === null ? null : xmlString(node, this.swfVersion);
+    if (node === null) {
+      return null;
+    }
+
+    return this.xmlNodes?.documents.has(o) ? xmlString(node, this.swfVersion, thrown) : undefined;
   }
 
   /** The name Object.registerClass gave `constr`, as SharedObject's AMF0 types an object; null for none. */
@@ -1813,9 +1822,9 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     return this.classes.registeredClass(name, version);
   }
 
-  /** An XML document's text, as its toString gives it, which a .sol file writes; null for anything else. */
-  xmlDocumentText(o: avm1.Avm1Object): string | null {
-    return this.xmlNodes?.documents.has(o) ? this.xmlText(o) : null;
+  /** `self` made an XML document of `text` by the player's own XML class. */
+  documentOf(self: avm1.Avm1Object, text: string, version: number): Value {
+    return this.xmlConstr?.callConstructor(self, [text], version, 0);
   }
 
   /** An XML document of `text`, of the player's own XML class whatever a script made `_global.XML`. */
@@ -1969,17 +1978,43 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     }
   }
 
-  /** `o[name](...args)` in the root's activation, as a network callback between frames runs it. */
+  /**
+   * `o[name](...args)` in the root's activation, as a network callback
+   * between frames runs it: whether it ran, and ended without a throw.
+   */
   callback(
     o: avm1.Avm1Object,
     name: string,
     args: Value[],
     accept?: (method: Value) => boolean,
-  ): void {
+  ): boolean {
     const cx = this.movieRoot === null || this.halted ? null : this.activationOf(this.movieRoot);
+    let ended = false;
     if (cx !== null) {
-      this.unqueued(() => this.rt.callMethod(cx, o, name, args, this.swfVersion, accept));
+      this.unqueued(() => {
+        ended = this.rt.callMethod(cx, o, name, args, this.swfVersion, accept);
+      });
     }
+
+    return ended;
+  }
+
+  /**
+   * `body`'s value, run in the root's activation as a callback is: undefined
+   * where it throws, which is told as a callback's.
+   */
+  guarded(body: () => Value): Value {
+    const cx = this.movieRoot === null || this.halted ? null : this.activationOf(this.movieRoot);
+    let value: Value;
+    if (cx !== null) {
+      this.unqueued(() =>
+        this.rt.call(cx, () => {
+          value = body();
+        }),
+      );
+    }
+
+    return value;
   }
 
   /**
@@ -2059,9 +2094,16 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
    * script budget. What the call queued runs after it, as a frame's
    * script a gotoAndStop in a handler enters runs before the next frame in
    * adl and Flash Player 32; for an unloaded movie that is its removed
-   * clips' unloads at most.
+   * clips' unloads at most. `after` runs where the method ends without a
+   * throw, as a part of its call.
    */
-  localInvoke(o: avm1.Avm1Object, name: string, args: Value[], fallback: Value = undefined): Value {
+  localInvoke(
+    o: avm1.Avm1Object,
+    name: string,
+    args: Value[],
+    fallback: Value = undefined,
+    after?: () => void,
+  ): Value {
     const cx =
       this.movieRoot === null || this.halted || this.muted
         ? null
@@ -2080,6 +2122,7 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
             method instanceof avm1.Avm1Function
               ? avm1.invoke(method, o, args, this.version)
               : fallback;
+          after?.();
         }),
       );
       this.realm.called(o, name, args);
