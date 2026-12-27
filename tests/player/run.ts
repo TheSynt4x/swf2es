@@ -138,6 +138,7 @@ const CPU_CASES = [
   "text-snapshot-selection",
   "shape-masks",
   "avm1-shape-masks",
+  "mask-pairs",
   // Slice 4a, blend layers.
   "draw-root-blend",
   "blend-nested-invert",
@@ -200,6 +201,7 @@ const CHECK_CASES = [
   "line-close",
   "line-close-probes",
   "line-order",
+  "mask-pairs",
   "no-fill-colour",
   "scale9-changes",
   "script-collapsed-gradients",

@@ -576,9 +576,13 @@ them where nothing deeper ends the range, is clipped with them. Removing
 the mask ends the range. `mask` set on an object makes the
 other object its mask: not drawn, wherever it is. On the display list it
 clips through its own place there. Off the list it clips through its own
-matrix, taken in the stage's space. One mask clips one object, so
-setting it on a second takes it off the first, whose `mask` is then
-null. Neither kind changes bounds or `width`, and a shape hit test
+matrix, taken in the stage's space. The two are a pair, and an object
+is in one pair at a time, masked or a mask, as Flash has it
+(`DisplayObject.setMask`, `mask-pairs`): linked to another it leaves the
+pair before, whose other object is then neither, so that of two set to mask
+each other the one set last is masked by the other. An object set to mask
+itself keeps the pair it is in, and AS3's `mask` gives the other of the two
+from either side. Neither kind changes bounds or `width`, and a shape hit test
 follows both; a mask, a script's or a
 timeline's, is never hit by a shape test, nor is what is in it (the
 `scale9-hits` case), and a Bitmap, masking or not, is hit over its whole

@@ -733,7 +733,7 @@ function clippedAbove(d: DisplayObject, probe: Probe): boolean {
 /** Whether a mask or a scroll on `first` or above it leaves the probe out. */
 function clippedFrom(first: DisplayObject | null, probe: Probe): boolean {
   for (let p = first; p; p = p.parent) {
-    if (p.mask && !p.maskOf && !p.mask.encloses(p) && !inMask(p.mask, probe)) {
+    if (p.mask && !p.mask.encloses(p) && !inMask(p.mask, probe)) {
       return true;
     }
 
@@ -961,7 +961,7 @@ function askedAt(
     return false;
   }
 
-  if (d.mask && !d.maskOf && !d.mask.encloses(d) && !inMask(d.mask, probe)) {
+  if (d.mask && !d.mask.encloses(d) && !inMask(d.mask, probe)) {
     return false;
   }
 
@@ -1435,7 +1435,7 @@ function drawnAt(d: DisplayObject, x: number, y: number, probe: Probe, children 
     return false;
   }
 
-  if (d.mask && !d.maskOf && !d.mask.encloses(d) && !inMask(d.mask, probe)) {
+  if (d.mask && !d.mask.encloses(d) && !inMask(d.mask, probe)) {
     return false;
   }
 

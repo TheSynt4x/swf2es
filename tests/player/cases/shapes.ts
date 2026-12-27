@@ -1712,6 +1712,18 @@ export const shapeCases: PlayerCase[] = [
     maxOutliers: 12,
   },
   {
+    // Two objects set to mask each other, one itself, and a mask set on another
+    // (scripts/MaskPairs.as): each is in one pair at a time.
+    name: "mask-pairs",
+    swf: (abc) => bare(abc, 1, "MaskPairs"),
+    script: "MaskPairs",
+    traced: true,
+    frames: 1,
+    capture: [],
+    tolerance: 0,
+    maxOutliers: 0,
+  },
+  {
     name: "crossing-cones",
     swf: (abc) => bare(abc, 2, "Main", 256, 192),
     script: "CrossingCones",
