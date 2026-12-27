@@ -1754,9 +1754,10 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
   }
 
   /**
-   * A text field's AVM1 object made: a broadcaster, itself its first
-   * listener, so that its own onChanged and onScroller come before the
-   * others' (Ruffle's initialize_as_broadcaster).
+   * A text field's AVM1 object made: a listener of its own, the first, so
+   * that its onChanged and onScroller come before the others'. A constructor
+   * a script put in TextField's place runs for a field of a script's, which
+   * then has no listeners but the prototype's (Flash Player 32).
    */
   private madeField(field: TextObject, face: avm1.Avm1Object): void {
     this.bindings.made(field);
@@ -1766,17 +1767,20 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
       field.toldScroll = field.scrollState();
     }
 
-    const version = avm1.broadcastVersion(this.swfVersion);
-    avm1.initializeBroadcaster(face, this.rt.realm, version);
-    // A SWF 5 field hears none of its own changes or scrolls in Flash.
-    if (this.swfOf(field).version < 6) {
+    const { realm } = this.rt;
+    const { version } = this.swfOf(field);
+    const constr = realm.global.exact("TextField")?.value;
+    if (
+      field === this.scriptClips.scripted &&
+      constr instanceof avm1.Avm1Function &&
+      constr !== this.textFieldClass?.constr
+    ) {
+      avm1.invoke(constr, face, [], version);
       return;
     }
 
-    const listeners = avm1.get(face, "_listeners", version);
-    if (listeners instanceof avm1.Avm1Object) {
-      avm1.set(listeners, "0", face, version);
-    }
+    // A SWF 5 field hears none of its own changes or scrolls in Flash.
+    avm1.ownListeners(face, realm, avm1.broadcastVersion(this.swfVersion), version >= 6);
   }
 
   /** Whether `d`'s character has an export name, which a class may be registered by. */

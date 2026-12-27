@@ -239,8 +239,9 @@ export function textFieldClass(host: TextFieldHost): {
   // A SWF 5 sees no TextField.prototype, though its fields have it (adl).
   const constr = realm.classOf(
     proto,
-    (self) => {
+    (self, _, version) => {
       fillPrototype(self.proto, fill);
+      avm1.ownListeners(self, realm, version);
       return self;
     },
     () => undefined,
@@ -390,6 +391,7 @@ export function textFieldClass(host: TextFieldHost): {
     changed(field);
     return undefined;
   });
+  avm1.initializeBroadcaster(proto, realm, avm1.broadcastVersion(host.version));
 
   // An unknown one is left as it was.
   property(

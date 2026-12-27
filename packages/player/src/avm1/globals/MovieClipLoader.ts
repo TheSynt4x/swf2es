@@ -55,7 +55,7 @@ export function movieClipLoaderClass(host: LoaderHost, version: number): avm1.Av
   const constr = realm.nativeClassOf(
     proto,
     (self, _, v) => {
-      self.define("_listeners", realm.newArray([self], v), avm1.DONT_ENUM);
+      avm1.ownListeners(self, realm, v);
       return self;
     },
     () => undefined,

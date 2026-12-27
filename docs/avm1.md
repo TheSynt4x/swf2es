@@ -881,13 +881,19 @@ TypeScript as adl runs it: `addListener` calls the object's
 comes last (Ruffle keeps its place); `removeListener` splices out the
 first listener equal to it by `==`; `broadcastMessage` calls each
 listener's method of the name, or the listener itself for an empty name,
-with the listener as `this`, and gives true, or undefined without
-listeners or a name. From SWF 7 it calls the listeners as they were when
+with the listener as `this`, a string or a number as an object of its
+class, and gives true, or undefined without a name or a listener that is
+not null. From SWF 7 it calls the listeners as they were when
 it was called; up to SWF 6 the array as it is by then, so that a
 listener another removes is not called (Ruffle: by index, a removed
 one's place skipped). `initialize` sets a new `broadcastMessage` each
-time and AsBroadcaster's own `addListener` and `removeListener` on the
-object, and a new `_listeners`, each hidden from SWF 5 but there: the
+time and the `addListener` and `removeListener` that
+`_global.AsBroadcaster` has by then on the
+object, and a new `_listeners`, each hidden from SWF 5 but there. The
+prototypes of TextField, MovieClipLoader, FileReference and
+FileReferenceList are initialized so, and their constructors give each
+object only a `_listeners` of its own, a TextField and a MovieClipLoader
+first in theirs (Flash Player 32). The
 player's Key, Mouse, Selection, Stage and `System.IME`, made for a SWF 5
 main movie, have them for the SWF 6 movies it loads, and for a SWF 5
 script that clears their flags; what the player sends, Key's and
