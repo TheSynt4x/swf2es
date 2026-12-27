@@ -15,7 +15,8 @@
 // a Stage3D context gets one from the build's own backend chunk, which a SWF that
 // does not ask never fetches; and with imageDecoding: "first-use", the
 // decoders a SWF's images are decoded by come from a chunk that no page
-// without the option fetches, nor one with it whose SWF has no image. A
+// without the option fetches, nor one with it whose SWF has no image. Those
+// of video come from a chunk fetched for a SWF that holds some alone. A
 // SWF's large JPEG XR images are decoded on the build's own jpegxr-worker.js,
 // which a page fetches with the first of them alone.
 // Nothing is reported as an error, and nothing asked of the CDN is missing.
@@ -29,10 +30,12 @@ import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { binary } from "../../packages/native/dist/image/binary.js";
 import { decodeImage } from "../../packages/native/dist/image/index.js";
+import { binary as videoBinary } from "../../packages/native/dist/video/binary.js";
 import { flashAssembler, script } from "../avm1-script.ts";
 import { bare } from "../player/cases.ts";
 import { withPage } from "../player/chrome.ts";
 import { compileScripts } from "../player/scripts.ts";
+import { videoFile, videoTags } from "../player/videos.ts";
 import * as w from "../swf-writer.ts";
 import { abc, tables, u30 } from "../unit/codegen/abc-builder.ts";
 import { detection } from "./detection.ts";
@@ -498,6 +501,33 @@ writeFileSync(`${site}image.html`, page(`${origin}/${VERSION}`, ["image.swf"]));
 /** The decoders' chunk, by a run from the middle of their binary. */
 const decodersChunk = chunkOf(binary.slice(50_000, 50_064));
 
+// An AVM1 SWF that draws its own video into a bitmap: the first frame has a white corner.
+const drawing = script(
+  `var b = new flash.display.BitmapData(80, 48, false, 0x336699);
+   b.draw(this);
+   trace("video " + ((b.getPixel(8, 8) & 255) > 200) + " " + ((b.getPixel(40, 8) & 255) > 200));
+   stop();`,
+  8,
+);
+writeFileSync(
+  `${site}video.swf`,
+  w.swf({
+    version: 8,
+    width: 100,
+    height: 100,
+    frameCount: 1,
+    tags: [
+      ...videoTags(1, videoFile("lit"), 80, 48),
+      w.place({ depth: 1, character: 1, ratio: 0 }),
+      w.doAction([...drawing(flashAssembler()).end().bytes()]),
+      w.showFrame(),
+      w.end(),
+    ],
+  }),
+);
+writeFileSync(`${site}video.html`, page(`${origin}/${VERSION}`, ["video.swf"]));
+const videoChunk = chunkOf(videoBinary.slice(50_000, 50_064));
+
 /**
  * Load the page again, with the console and exceptions listened to from
  * its start, until `done` holds of its traces; its traces and errors.
@@ -871,15 +901,16 @@ for (const [name, file, line, fetched] of [
     "imageDecoding: first-use decodes images with the decoders' own chunk",
     "first-use",
     imageLine,
-    true,
+    [decodersChunk],
   ],
   [
     "a page without the option decodes the same and leaves the chunk unfetched",
     "image",
     imageLine,
-    false,
+    [],
   ],
-  ["nor does a page with it fetch it for a SWF of no image", "first-use-none", as3Line, false],
+  ["nor does a page with it fetch it for a SWF of no image", "first-use-none", as3Line, []],
+  ["a SWF's own video is decoded by a chunk of its own", "video", "video true false", [videoChunk]],
 ] as const) {
   asked.length = 0;
   await check(name, () =>
@@ -889,7 +920,8 @@ for (const [name, file, line, fetched] of [
         const { traces, errors } = await play(fresh, listen, send, (t) => t.includes(line));
         assert.deepEqual(errors, []);
         assert.deepEqual(traces, [line]);
-        assert.equal(asked.includes(decodersChunk), fetched, asked.join(" "));
+        const decoders = [decodersChunk, videoChunk].filter((chunk) => asked.includes(chunk));
+        assert.deepEqual(decoders, fetched, asked.join(" "));
       },
       false,
       { page: `cdn-test/${file}.html`, mounts, isolated: false },
