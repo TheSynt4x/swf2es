@@ -20,7 +20,7 @@ package
 	{
 		private static const CELL_WIDTH:int = 46;
 		private static const CELL_HEIGHT:int = 42;
-		private static const BLURS:Array = [[2, 2], [4, 4], [5, 5], [6, 6], [8, 8], [6, 3]];
+		private static const BLURS:Array = [[2, 2], [4, 4], [5, 5], [6, 6], [8, 8], [6, 3], [3.3, 3.3]];
 
 		public function FilteredDraws()
 		{

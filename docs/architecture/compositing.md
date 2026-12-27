@@ -256,7 +256,8 @@ Either way, the blurred words keep their alpha on an opaque bitmap.
 Flash runs a display object's blur in the same order, on the stage and
 in `BitmapData.draw`: with three passes or two, each truncated, going
 across and down in turn leaves other bytes, so a draw's faintest pixels
-and its `hitTest` differed (`filtered-draws`). The native bitmap
+and its `hitTest` differed (`filtered-draws`). Its box is as wide too
+(`blurBox`). The native bitmap
 kernel (`blur.zig`) keeps two lines of scratch and sums the four
 channels in parallel. For small integer divisors, multiplying by a
 rounded-up reciprocal gives exactly the truncated quotient. Other

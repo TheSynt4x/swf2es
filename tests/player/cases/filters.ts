@@ -638,10 +638,10 @@ export const filterCases: PlayerCase[] = [
   },
   {
     // Blurs and glows of one to three passes, on the stage and read back from a draw: all passes
-    // across run before those down, each truncated to bytes, as applyFilter runs them. An inner
-    // glow blurs 255 less the alpha so.
+    // across run before those down, each truncated to bytes, as applyFilter runs them, and a box
+    // 3.3 wide is 3.25. An inner glow blurs 255 less the alpha so.
     name: "filtered-draws",
-    swf: (abc) => bare(abc, 1, "FilteredDraws", 828, 168),
+    swf: (abc) => bare(abc, 1, "FilteredDraws", 966, 168),
     script: "FilteredDraws",
     traced: true,
     frames: 1,

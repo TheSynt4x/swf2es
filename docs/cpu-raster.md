@@ -1708,17 +1708,17 @@ round differently. Two comparisons keep these differences visible.
 
 `tests/player/raster-filters.ts` separately exercises random chains of
 one to three filters, including nested filtered layers. These are the
-600 draws on SwiftShader with the current filter boxes. None was
+600 draws on SwiftShader with the current filters. None was
 refused. The rate is the highest number of channels past 3 per 1,000
 filtered **pixels** in a single draw. The maximum difference can
 come from a different draw.
 
 | Chain | Draws | Filtered pixels | Channels past 3 | Highest rate | Maximum difference |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| No straight colour, ordinary blend | 217 | 297,629 | 188 | 31.703 | 35 |
-| Straight colour read by the first filter alone | 122 | 100,410 | 85 | 33.462 | 254 |
-| Straight colour read after a filter | 198 | 240,673 | 223 | 46.951 | 65 |
-| No straight colour, `ALPHA` or `ERASE` blend | 63 | 73,815 | 28 | 7.168 | 254 |
+| No straight colour, ordinary blend | 217 | 297,629 | 62 | 27.594 | 35 |
+| Straight colour read by the first filter alone | 122 | 100,410 | 31 | 9.404 | 254 |
+| Straight colour read after a filter | 198 | 240,673 | 237 | 46.341 | 65 |
+| No straight colour, `ALPHA` or `ERASE` blend | 63 | 73,815 | 48 | 11.429 | 254 |
 
 In the first group a strong shadow can amplify a one-level difference
 between a floating-point blur and integer steps. A gradient filter
