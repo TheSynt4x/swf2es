@@ -11,12 +11,17 @@ type AsObject = avm2.AsObject;
 /**
  * A copy of a displacement map's BitmapData, made as Flash makes it: a
  * plain BitmapData of the same pixels, not through the object's own
- * clone, which a script may override. Null for none, or one disposed.
+ * clone, which a script may override. Null for none; one disposed as it
+ * is, still a BitmapData, whose size throws.
  */
 export function copyMap(s: Scripting, map: object | null): AsObject | null {
   const store = (map as { $store?: BitmapStore } | null)?.$store;
-  if (!store || store.disposed) {
+  if (!store) {
     return null;
+  }
+
+  if (store.disposed) {
+    return map as AsObject;
   }
 
   const o = s.rt.construct(
