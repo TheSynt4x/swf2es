@@ -137,14 +137,23 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
 
     const b = from === -1 ? 0 : from;
     const e = to === -1 ? b + 1 : to;
-    if (b < 0 || b >= length || e <= 0 || e < b || e > length) {
+    if (b < 0 || b >= length || e <= 0 || e > length) {
       throw s.rt.error("RangeError", 2006);
     }
 
-    return [b, e];
+    // One that ends before it begins is empty (Flash Player 32).
+    return [b, Math.max(b, e)];
+  };
+  /** A string a setter or method takes: null is TypeError 2007 (Flash Player 32). */
+  const nonNullText = (v: Value, name: string): string => {
+    if (v === null || v === undefined) {
+      throw s.rt.error("TypeError", 2007, name);
+    }
+
+    return s.rt.toString(v);
   };
   const choice = (v: Value, allowed: string[], name: string): string => {
-    const value = s.rt.toString(v);
+    const value = nonNullText(v, name);
     if (!allowed.includes(value)) {
       throw s.rt.error("ArgumentError", 2008, name);
     }
@@ -295,13 +304,9 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
       return this.$display.model.visibleText;
     }
     set text(v: Value) {
-      if (v === null || v === undefined) {
-        throw s.rt.error("TypeError", 2007, "value");
-      }
-
       const field = this.$display;
-      const text = s.rt.toString(v);
-      if (!field.defaultFormatPending && field.model.samePlainText(text)) {
+      const text = nonNullText(v, "text");
+      if (!field.retakesDefault && field.model.samePlainText(text)) {
         return;
       }
 
@@ -311,8 +316,8 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
         htmlMoves(field);
       } else {
         field.model.setText(text);
-        // An input field keeps its selection, as in Flash Player's avm2/selection.
-        if (field.type !== "input") {
+        // One with the focus keeps its selection (Flash Player 32).
+        if (!field.focused) {
           field.select(0, 0, null);
         }
       }
@@ -326,12 +331,9 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
         : field.model.toHtml();
     }
     set htmlText(v: Value) {
-      if (v === null || v === undefined) {
-        throw s.rt.error("TypeError", 2007, "value");
-      }
-
       const field = this.$display;
-      const html = s.rt.toString(v);
+      const html = nonNullText(v, "text");
+      field.model.images = s.sandboxType !== "application";
       if (field.styleSheet) {
         if (html !== field.htmlSource) {
           field.defaultFormatPending = false;
@@ -344,10 +346,12 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
       }
 
       if (!field.defaultFormatPending && field.model.sameHtml(html)) {
+        field.model.unlinkDefault();
         return;
       }
 
       field.defaultFormatPending = false;
+      field.resetHtmlDefault();
       field.model.setHtml(html, field.multiline, s.trimTrailingHtmlBreak, null, legacyFontCap);
       htmlMoves(field);
       changed(this);
@@ -359,10 +363,14 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
       return this.$display.model.visibleText.replaceAll("\r", "\n");
     }
     appendText(v: Value): void {
+      if (this.$display.styleSheet) {
+        throw s.rt.error("Error", 2009);
+      }
+
       const model = this.$display.model;
-      model.replace(model.text.length, model.text.length, s.rt.toString(v), true);
-      // An input field keeps its selection; another's caret follows the text.
-      if (this.$display.type !== "input") {
+      this.$display.replaceText(model.text.length, model.text.length, nonNullText(v, "text"));
+      // A field with the focus keeps its selection; another's caret follows the text.
+      if (!this.$display.focused) {
         caretAtEnd(this.$display);
       }
 
@@ -376,14 +384,14 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
       const model = this.$display.model;
       const b = Math.max(0, Math.min(model.text.length, s.rt.toInt(begin)));
       const e = Math.max(b, Math.min(model.text.length, s.rt.toInt(end)));
-      const text = s.rt.toString(v);
-      model.replace(b, e, text, true);
-      // An input field keeps its selection; another's caret follows what came
-      // in. Either is scrolled to where it went in (adl).
-      if (this.$display.type !== "input") {
-        this.$display.select(b + text.length, b + text.length, b);
-      } else if (this.$display.focused) {
+      const text = nonNullText(v, "text");
+      this.$display.replaceText(b, e, text);
+      // A field with the focus keeps its selection; another's caret follows what
+      // came in. Either is scrolled to where it went in (adl).
+      if (this.$display.focused) {
         this.$display.scrollTo(b);
+      } else {
+        this.$display.select(b + text.length, b + text.length, b);
       }
 
       changed(this);
@@ -414,9 +422,8 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
         throw s.rt.error("Error", 2009);
       }
 
-      const model = this.$display.model;
-      model.defaultFormat = applied(model.defaultFormat, fieldFormat(v as AsObject));
-      this.$display.defaultFormatPending = true;
+      const field = this.$display;
+      field.setDefault(applied(field.model.defaultFormat, fieldFormat(v as AsObject)));
     }
     getTextFormat(begin: Value = -1, end: Value = -1): Value {
       const field = this.$display;
@@ -456,7 +463,7 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
     }
     // An unknown one is left as it was, as adl leaves it.
     set antiAliasType(v: Value) {
-      const value = s.rt.toString(v);
+      const value = nonNullText(v, "antiAliasType");
       if ((value === "normal" || value === "advanced") && value !== this.$display.antiAliasType) {
         this.$display.antiAliasType = value;
         changed(this);
@@ -467,7 +474,7 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
     }
     // An unknown one is none, as adl makes it.
     set gridFitType(v: Value) {
-      const value = s.rt.toString(v);
+      const value = nonNullText(v, "gridFitType");
       this.$display.gridFitType = value === "pixel" || value === "subpixel" ? value : "none";
       this.$display.invalidate(CONTENT);
     }
@@ -743,7 +750,7 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
       return this.$display.caret;
     }
     setSelection(begin: Value, end: Value): void {
-      this.$display.select(s.rt.toInt(begin), s.rt.toInt(end));
+      this.$display.selectByScript(s.rt.toInt(begin), s.rt.toInt(end));
     }
     /** The selection replaced, as typing would, and the caret after what came in. */
     replaceSelectedText(v: Value): void {
@@ -752,11 +759,19 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
       }
 
       const field = this.$display;
-      const [begin, end] = field.selection;
-      const text = s.rt.toString(v);
-      field.model.replace(begin, end, text, true);
+      const text = nonNullText(v, "text");
+      const begin = field.replaceSelected(text, field.focused);
+      if (begin === null) {
+        return;
+      }
+
       // Scrolled to where it went in, not to the caret after it (adl).
-      field.select(begin + text.length, begin + text.length, begin);
+      if (field.selectionStays) {
+        field.scrollTo(begin);
+      } else {
+        field.select(begin + text.length, begin + text.length, begin);
+      }
+
       changed(this);
     }
     /** The runs of [begin, end) in one format each, as TextRuns. */
@@ -787,9 +802,8 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
       return paragraphAt(this.$display.model.text, s.rt.toInt(charIndex))[1];
     }
     /**
-     * The object an IMG of this id loaded, or null. The player reads no
-     * IMG, as adl does not: its fields drop the tag and give null for every
-     * id, by class name or URL (Ruffle's is a stub giving null).
+     * The Loader of the IMG of this id, or null. The player loads no IMG
+     * and gives null for every id, as AIR's application sandbox does.
      */
     getImageReference(id: Value): Value {
       if (id === null || id === undefined) {
@@ -874,12 +888,11 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
   };
 
   /**
-   * After htmlText, a field not of type input has its caret after the text.
-   * adl does the same to an input field, which here keeps its selection, as
-   * for text (no Flash Player trace says otherwise).
+   * After htmlText, a field without the focus has its caret after the text,
+   * and one with it keeps its selection, as for text (Flash Player 32).
    */
   const htmlMoves = (field: TextObject): void => {
-    if (field.type !== "input") {
+    if (!field.focused) {
       caretAtEnd(field);
     }
   };
@@ -889,6 +902,7 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
     // Its private _styles, which StyleSheet's natives keep.
     const styles = ((field.styleSheet as AsObject).$styles as AsObject | null | undefined) ?? null;
     field.htmlSource = html;
+    field.resetHtmlDefault();
     field.model.setHtml(
       html,
       field.multiline,

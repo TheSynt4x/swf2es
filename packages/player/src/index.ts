@@ -35,6 +35,7 @@ export type {
   AirApplication,
   AirScreen,
   AirWindow,
+  AllowNetworking,
   CachedModule,
   CameraCapture,
   CameraEvents,

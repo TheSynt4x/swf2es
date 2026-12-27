@@ -75,7 +75,7 @@ import {
   walkCensus,
 } from "./census.ts";
 import { CheckingDrawer, type CpuCounts, type DrawChecks } from "./check-drawer.ts";
-import { corpusFiles, corpusNavigate } from "./corpus-host.ts";
+import { corpusAnswer, corpusFiles, corpusNavigate } from "./corpus-host.ts";
 import { type GlObjects, watchGlObjects } from "./gl-objects.ts";
 import {
   avm1Options,
@@ -461,13 +461,14 @@ async function scriptingFor(
     screenCapabilities: url?.startsWith("/corpus/")
       ? { screenResolutionX: 1536, screenResolutionY: 864, pixelAspectRatio: 1, screenDPI: 72 }
       : undefined,
-    fetch: allowNetworking === "none" ? noFetch : testFetch(swfUrl?.href, trace, logFetch, true),
+    fetch:
+      allowNetworking === "none" ? noFetch : testFetch(swfUrl?.href, trace, logFetch, corpusHost),
     // Only for a test that scripts its server: one without fails to connect, as it did before.
     socket:
       socket === null || allowNetworking === "none"
         ? undefined
         : scriptedSockets(socket, trace, logFetch, uncaught),
-    sendToUrl: allowNetworking === "all",
+    allowNetworking,
     storage,
     deviceFonts,
     ...(corpusHost
@@ -510,15 +511,16 @@ const noFetch: FetchHost = () => Promise.reject(new Error("allowNetworking is no
  * A test's fetch: logged as Ruffle's test navigator logs it where the test
  * asks (log_fetch), and a test's server at localhost:8000 answering from
  * its localhost/ directory, as that navigator has it; a path it has no
- * file for fails. `later` logs it once the script that asked returns, as
- * Ruffle's AS3 loads start: after the script's own traces. The corpus's
+ * file for fails, but what its query names of Ruffle's debug servers
+ * (`corpusHost`, corpusAnswer) is answered as they do. It is logged once the script that asked returns, as
+ * Ruffle's loads start: after the script's own traces. The corpus's
  * files are answered in the order they were asked (pageFetch).
  */
 function testFetch(
   swfUrl: string | undefined,
   trace: string[],
   logFetch: boolean,
-  later = false,
+  corpusHost: boolean,
 ): FetchHost {
   let earlier: Promise<unknown> = Promise.resolve();
   const inTurn = (request: FetchRequest, signal: AbortSignal, progress?: FetchProgress) => {
@@ -532,14 +534,15 @@ function testFetch(
   };
   return (request, signal, progress) => {
     if (logFetch) {
-      if (later) {
-        queueMicrotask(() => logRequest(request, swfUrl, trace));
-      } else {
-        logRequest(request, swfUrl, trace);
-      }
+      queueMicrotask(() => logRequest(request, swfUrl, trace));
     }
 
     const served = new URL(request.url);
+    const answer = corpusHost ? corpusAnswer(served) : null;
+    if (answer !== null) {
+      return Promise.resolve(answer);
+    }
+
     if (swfUrl && served.host === "localhost:8000") {
       const local = new URL(`localhost${served.pathname}`, swfUrl).href;
       return inTurn({ ...request, url: local }, signal, progress);
@@ -734,10 +737,10 @@ async function avm1For(
   const fileName = swfUrl ? new URL(swfUrl).pathname.split("/").pop() : undefined;
   const avm1 = new Avm1(await avm1Codegen, {
     ...avm1Options(bytes, trace, uncaught, fileName),
-    fetch: allowNetworking === "none" ? noFetch : testFetch(swfUrl, trace, logFetch),
+    fetch: allowNetworking === "none" ? noFetch : testFetch(swfUrl, trace, logFetch, corpusHost),
     socket:
       allowNetworking === "none" ? undefined : scriptedSockets(socket, trace, logFetch, uncaught),
-    sendToUrl: allowNetworking === "all",
+    allowNetworking,
     storage,
     warnings: debugLog,
     ...(corpusHost ? { fileHost: corpusFiles() } : {}),

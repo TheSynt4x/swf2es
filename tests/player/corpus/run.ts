@@ -145,11 +145,15 @@ function storedFiles(objects: SolFile[], swf: Uint8Array): Record<string, Uint8A
 /**
  * How the first SharedObject of `checks` whose file is not Flash's differs, or null for none.
  * Ruffle's keys have localhost where a local SWF's are kept, the player's none, or
- * #localWithNet for one in that sandbox, as Flash keeps them; an AMF3 file's key ends in
- * #amf3.
+ * #localWithNet for one in that sandbox, as Flash keeps them, and #localhost, Flash's
+ * directory, where the player has the host and port of a server on this machine; an AMF3
+ * file's key ends in #amf3.
  */
 function solError(checks: SolFile[], files: Record<string, Uint8Array>): string | null {
-  const local = (key: string) => key.replace(/^(localhost|#localWithNet)(?=\/)/, "");
+  const local = (key: string) =>
+    key
+      .replace(/^(localhost|#localWithNet)(?=\/)/, "")
+      .replace(/^localhost:\d+(?=\/)/, "#localhost");
   for (const check of checks) {
     if (check.expected === null) {
       continue;

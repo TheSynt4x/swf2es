@@ -68,7 +68,8 @@ export function colorClass(host: ColorHost): avm1.Avm1Object {
 
     return undefined;
   });
-  // The multipliers as percentages, ra to aa, then the offsets, rb to ab.
+  // Each colour's multiplier as a percentage, then its offset, the object's own whatever a
+  // script put on Object.prototype (Flash Player 32).
   method("getTransform", (self, _, v) => {
     const d = target(self, v);
     if (d === null) {
@@ -79,16 +80,16 @@ export function colorClass(host: ColorHost): avm1.Avm1Object {
     const out = new avm1.Avm1Object(realm.objectProto);
     const values: [string, number][] = [
       ["ra", c.rMul * 100],
-      ["ga", c.gMul * 100],
-      ["ba", c.bMul * 100],
-      ["aa", c.aMul * 100],
       ["rb", c.rAdd],
+      ["ga", c.gMul * 100],
       ["gb", c.gAdd],
+      ["ba", c.bMul * 100],
       ["bb", c.bAdd],
+      ["aa", c.aMul * 100],
       ["ab", c.aAdd],
     ];
     for (const [name, value] of values) {
-      avm1.set(out, name, value, v);
+      out.define(name, value, 0);
     }
 
     return out;

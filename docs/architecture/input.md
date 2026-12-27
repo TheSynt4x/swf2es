@@ -312,7 +312,10 @@ is new each frame, a pick after a tick takes 0.2 to 0.3 ms, against 0.7.
 Over a still list of 800 rows of buttons (`tests/player/walk-bench.ts
 --list 800`), a tick takes 0.16 ms where it took 2.1, its buttons' bounds
 kept as a container's are.
-`DisplayObject.mouseX` and `mouseY` follow the last pointer position.
+`DisplayObject.mouseX` and `mouseY` follow the last pointer position,
+measured from the object's corner on a whole pixel of the screen and in
+whole twips, as `_xmouse` is ([avm1](../avm1.md)): 96 for a pointer at
+106 on an object at 10.35 (Flash Player 32).
 The pick follows Flash's order, as Ruffle's `mouse_pick_avm2` has it:
 interactive children before artwork, and a hit on what takes no pointer
 goes up only once nothing else under the point has taken it, to the
@@ -803,10 +806,11 @@ built-in actions remain unimplemented. The model is renderer-independent.
 
 AVM1's `ContextMenu` and `ContextMenuItem` (`avm1/globals/ContextMenu.ts`)
 are adl's: a menu's `onSelect`, its `builtInItems`, which `hideBuiltInItems`
-turns all false and a copy shares, and its `customItems`, which a copy
-copies one by one with each item's `copy`; an item's caption and
-`onSelect` kept as given, its `separatorBefore`, `enabled` and `visible`
-made booleans; their methods SWF 7's. A right click on an AVM1 movie,
+replaces by ones all false and a copy shares, and its `customItems`, which a copy
+copies one by one with each item's `copy`, menus and items made by what
+the globals of their names are by then; an item keeps all it is given as
+it is, null and undefined `separatorBefore`, `enabled` and `visible` the
+defaults; their methods are SWF 7's. A right click on an AVM1 movie,
 played alone or loaded by AS3, shows the menu of the nearest of the clip
 whose own drawing is under it and that clip's parents whose `menu` is an
 object, a ContextMenu or not, a child clip named `menu` too, which shows

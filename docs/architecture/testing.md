@@ -164,10 +164,9 @@
   moves focus with Tab, and only the recorded text and editing keys edit
   a field, as Ruffle's input keeps them apart; a press is a first click
   unless its `index` counts it as a second, as Ruffle's runner has it.
-  Where a test gives `allow_networking`, the player is given what the web
-  element gives it for that value: no pages opened and nothing sent
-  without an answer for "internal", no loads or connections either for
-  "none".
+  Where a test gives `allow_networking`, the player is given it as the web
+  element gives it: Scripting's and Avm1's `allowNetworking`, and for
+  "none" no fetches or sockets either.
   A test that gives its window (`viewport_dimensions`) recorded its
   positions in it, the stage shown whole and centred: they are scaled
   back to the stage's, and an AVM1 movie told the window's pixels to a

@@ -1607,6 +1607,7 @@ export class Loads {
         navigate: getUrlNavigate(s.navigate, s.base ?? load.url ?? s.url),
         fsCommand: s.fsCommand ?? undefined,
         sendToUrl: s.sendToUrl,
+        allowNetworking: s.allowNetworking,
         localConnections: s.localConnections,
         deferLocal: (deliver) => this.deferLocal(deliver),
         realTime: s.timers.realTime,

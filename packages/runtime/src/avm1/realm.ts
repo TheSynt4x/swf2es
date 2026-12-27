@@ -16,7 +16,7 @@ import type { Activation, Region, Units } from "./activation.js";
 import { TimedOut } from "./errors.js";
 import { pendingLocal, ScriptFunction } from "./functions.js";
 import { arrayClass } from "./globals/array.js";
-import { broadcasterClass } from "./globals/broadcaster.js";
+import { broadcast, broadcasterClass } from "./globals/broadcaster.js";
 import { DateCell, dateClass } from "./globals/date.js";
 import { asnative, globalFunctions } from "./globals/global.js";
 import { mathNative, mathObject } from "./globals/math.js";
@@ -28,6 +28,7 @@ import {
   Avm1Object,
   arraySet,
   type Boxer,
+  callMember,
   caseSensitive,
   DEPTH,
   DONT_DELETE,
@@ -251,19 +252,23 @@ export class Realm implements Boxer {
       return undefined;
     }
 
-    const prototype = constr.own("prototype", version);
-    const self = new Avm1Object(prototype?.value);
-    if (version < 7) {
-      self.define("constructor", constr, DONT_ENUM);
-    }
-
-    self.define("__constructor__", constr, DONT_ENUM);
-
+    const self = this.allocate(constr, version);
     if (constr.construct !== null) {
       return constr.construct(self, args, version);
     }
 
     constr.initialize(self, args, version, on);
+    return self;
+  }
+
+  /** What `new constr` gives its constructor: an object of its `prototype` that knows it. */
+  allocate(constr: Avm1Function, version: number): Avm1Object {
+    const self = new Avm1Object(constr.own("prototype", version)?.value);
+    if (version < 7) {
+      self.define("constructor", constr, DONT_ENUM);
+    }
+
+    self.define("__constructor__", constr, DONT_ENUM);
     return self;
   }
 
@@ -314,7 +319,7 @@ export class Realm implements Boxer {
   /** `object[name](...args)`, a native calling a handler of its object's as code calls a method. */
   callHandler(object: Avm1Object, name: string, args: Value[], version: number): Value {
     try {
-      return invoke(get(object, name, version), object, args, version);
+      return callMember(object, name, args, version);
     } finally {
       this.called(object, name, args);
     }
@@ -521,7 +526,8 @@ export class Realm implements Boxer {
   private objectPrototype(): void {
     const proto = this.objectProto;
     const v6 = DONT_ENUM | DONT_DELETE | VERSION_6;
-    // ASnative(101, i): the methods in the order defined, then registerClass (the player's) and Object.
+    // ASnative(101, i): the methods in the order defined, then registerClass (the player's), Object
+    // and, at 12, AsBroadcaster.broadcastMessage.
     const table: (Native | null)[] = [];
     const define = (name: string, flags: number, native: Native) => {
       if (name !== "toLocaleString") {
@@ -530,9 +536,18 @@ export class Realm implements Boxer {
 
       proto.define(name, this.method(native), flags);
     };
-    this.natives.set(101, (i) =>
-      i === 9 ? (this.Object.construct as Native) : i === 8 ? () => undefined : (table[i] ?? null),
-    );
+    this.natives.set(101, (i) => {
+      switch (i) {
+        case 8:
+          return () => undefined;
+        case 9:
+          return this.Object.construct as Native;
+        case 12:
+          return broadcast(this);
+        default:
+          return table[i] ?? null;
+      }
+    });
 
     define("watch", v6, (self, args, version) => {
       if (args.length === 0) {
@@ -708,7 +723,7 @@ function setPropFlags(realm: Realm, args: Value[], version: number): Value {
  * `__resolve` asked, a method that is no function giving undefined.
  */
 function callMethod(object: Avm1Object, name: string, version: number): Value {
-  return invoke(get(object, name, version, object, false), object, [], version);
+  return callMember(object, name, [], version, false);
 }
 
 objects.valueOf = (object, version) => callMethod(object as Avm1Object, "valueOf", version);

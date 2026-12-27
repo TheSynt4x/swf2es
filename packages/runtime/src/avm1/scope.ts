@@ -501,12 +501,14 @@ export function targetPath(
         slash = true;
       }
 
+      const first = i === 0;
       i += 3;
       prev = c2;
       value = cx.host.parent?.(object as Avm1Object, version);
-      // A level's parent is the level, but where a slash follows (the corpus's `target_paths`).
+      // A level's parent is the level, but first or where a slash follows (the corpus's
+      // `target_paths`, `bitmap_data_draw_string_target`).
       if (value === undefined) {
-        if (c2 === 0x2f) {
+        if (first || c2 === 0x2f) {
           return null;
         }
 
