@@ -136,6 +136,8 @@ const CPU_CASES = [
   "draw-clips",
   "hidden-render-groups",
   "text-snapshot-selection",
+  "shape-masks",
+  "avm1-shape-masks",
   // Slice 4a, blend layers.
   "draw-root-blend",
   "blend-nested-invert",
@@ -170,6 +172,7 @@ const CPU_CASES = [
 const CHECK_CASES = [
   "avm1-draw-erase",
   "avm1-drawing-swf8",
+  "avm1-shape-masks",
   "bitmap-placement",
   "bitmap-rects",
   "blend-nested-invert",
@@ -200,6 +203,7 @@ const CHECK_CASES = [
   "no-fill-colour",
   "scale9-changes",
   "script-collapsed-gradients",
+  "shape-masks",
   "short-text-field",
   "text-advanced-draw",
   "text-direction",

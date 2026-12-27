@@ -891,6 +891,7 @@ export function walkObject(
           tx,
           ty,
           false,
+          true,
         );
         view.masks.maskUse(view.scene, first);
         open++;

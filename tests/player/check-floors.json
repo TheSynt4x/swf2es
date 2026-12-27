@@ -1,6 +1,7 @@
 {
   "avm1-draw-erase": 11,
   "avm1-drawing-swf8": 33,
+  "avm1-shape-masks": 1,
   "bitmap-placement": 1,
   "bitmap-rects": 230,
   "blend-nested-invert": 4,
@@ -31,6 +32,7 @@
   "scale9-changes": 3,
   "script-collapsed-gradients": 12,
   "scroll-bounds": 4,
+  "shape-masks": 1,
   "short-text-field": 28,
   "text-advanced-draw": 1,
   "text-autosize-text-later": 2,

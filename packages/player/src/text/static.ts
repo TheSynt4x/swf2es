@@ -4,7 +4,7 @@
 // text that uses it (the corpus's statictext_text).
 import type { Font, Glyph } from "@swf2es/format";
 import type { Rect } from "../display/geometry.js";
-import { flatten, inside, type Path, pointsOf, shapeLayers } from "../display/shapes.js";
+import { flatten, inside, type Path, pointsOf, shapeLayers, windingAt } from "../display/shapes.js";
 import type { Character, StaticTextCharacter } from "../display/timeline.js";
 
 /** A glyph of static text: its font and glyph, its baseline origin and height in twips, its colour 0xAARRGGBB. */
@@ -139,20 +139,43 @@ export function textExtent(character: StaticTextCharacter, glyphs: PlacedGlyph[]
 /**
  * Whether the point (x, y), in the text's own pixels, is on one of its
  * glyphs: Flash hits static text by its glyphs' outlines, not its bounds,
- * and a glyph it draws transparent not at all, but as a mask, which clips
- * by its fills whatever their colour.
+ * and a glyph it draws transparent not at all.
  */
 export function hitsGlyph(
   character: StaticTextCharacter,
   glyphs: PlacedGlyph[],
   x: number,
   y: number,
-  mask = false,
 ): boolean {
+  return glyphsAt(character, glyphs, x, y, false) !== 0;
+}
+
+/**
+ * How often the text's glyphs, whatever their colour, run around the point
+ * (x, y), in the text's own pixels, one way against one the other: what
+ * the text adds to a mask (display/mask-shapes.ts).
+ */
+export function glyphTurns(
+  character: StaticTextCharacter,
+  glyphs: PlacedGlyph[],
+  x: number,
+  y: number,
+): number {
+  return glyphsAt(character, glyphs, x, y, true);
+}
+
+/** glyphTurns' sum with `mask`, else 1 or 0 for whether a glyph shown holds the point. */
+function glyphsAt(
+  character: StaticTextCharacter,
+  glyphs: PlacedGlyph[],
+  x: number,
+  y: number,
+  mask: boolean,
+): number {
   const m = character.definition.matrix;
   const det = m.a * m.d - m.b * m.c;
   if (det === 0) {
-    return false;
+    return 0;
   }
 
   // Into the text's space, in twips, through the inverse of its matrix.
@@ -160,6 +183,7 @@ export function hitsGlyph(
   const py = y * 20 - m.ty;
   const tx = (m.d * px - m.c * py) / det;
   const ty = (m.a * py - m.b * px) / det;
+  let turns = 0;
   for (const g of glyphs) {
     if ((!mask && g.color >>> 24 === 0) || g.height === 0) {
       continue;
@@ -171,15 +195,18 @@ export function hitsGlyph(
     const gy = (ty - g.y) / scale / 20;
     let crossings = 0;
     for (const contour of outlineOf(g.glyph)) {
-      if (inside(flatten(contour), gx, gy)) {
+      const points = flatten(contour);
+      if (mask) {
+        turns += windingAt(points, gx, gy);
+      } else if (inside(points, gx, gy)) {
         crossings++;
       }
     }
 
     if (crossings % 2) {
-      return true;
+      return 1;
     }
   }
 
-  return false;
+  return det < 0 ? -turns : turns;
 }
