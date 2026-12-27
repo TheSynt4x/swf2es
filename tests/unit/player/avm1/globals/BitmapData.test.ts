@@ -255,6 +255,19 @@ copy(${two}, {x: 1}); copy(${two}, {x: NaN, y: 0}); copy(${two}, {x: 1.9, y: 0})
   );
 });
 
+test("a rect ends at its x, whole, and its width as given, whole again", async () => {
+  // Flash Player 32: x and width, the pixels threshold takes and generateFilterRect's rect.
+  assert.deepEqual(
+    await run(`var b = new BitmapData(4, 4), rects = [[3, -1.5], [3.9, -1.1], [0.9, 1.9], [-1, 0.5], [NaN, 2147483651]];
+for (var i = 0; i < rects.length; i++) {
+  var r = {x: rects[i][0], y: 0, width: rects[i][1], height: 1};
+  var g = b.generateFilterRect(r, new flash.filters.ColorMatrixFilter());
+  trace(b.threshold(b, r, {x: 0, y: 0}, ">=", 0, 0) + " " + g.x + " " + g.width);
+}`),
+    ["2 134217727 0", "2 134217727 0", "1 0 1", "0 0 0", "0 0 3"],
+  );
+});
+
 test("hitTest: another bitmap's threshold is 1 left out, and 0 given as undefined", async () => {
   // Flash Player 32: against a clear pixel and one of alpha 1.
   assert.deepEqual(

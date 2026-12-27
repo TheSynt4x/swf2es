@@ -35,7 +35,7 @@ import {
   scroll,
   threshold,
 } from "../../bitmap/ops.js";
-import { pixelRect, spanRect } from "../../bitmap/pixel-rect.js";
+import { NAN_EDGE, type PixelRect } from "../../bitmap/pixel-rect.js";
 import type { DisplayObject } from "../../display/display.js";
 import { BLEND_MODES } from "../../display/displayobject.js";
 import { pictureTaken } from "../../display/picture.js";
@@ -96,53 +96,62 @@ function sizeValid(w: number, h: number, version: number): boolean {
   return w <= 0x6666666 && h <= 0x6666666 && w * h < 0x20000000;
 }
 
-/** What x87 stores as an int for NaN and for a number past an int's range. */
-const NO_INT = -0x80000000;
-
-/** A number's whole part as x87 stores it in an int. */
+/** A number's whole part as x87 stores it in an int: its least for NaN and a number past its range. */
 function int32(x: number): number {
-  return Math.abs(x) < 0x80000000 ? Math.trunc(x) : NO_INT;
+  return Math.abs(x) < 0x80000000 ? Math.trunc(x) : NAN_EDGE;
 }
 
 /**
- * `o`'s own `names` as ints, null if one is not its own. They are read as
- * stored: a getter is not called, and is undefined (Flash Player 32).
+ * `o`'s own `names` as numbers, null if one is not its own. They are read
+ * as stored: a getter is not called, and gives NaN (Flash Player 32).
  */
-function ownInts(o: Value, names: readonly string[], v: number): number[] | null {
+function ownNumbers(o: Value, names: readonly string[], v: number): number[] | null {
   if (!(o instanceof avm1.Avm1Object)) {
     return null;
   }
 
-  const ints: number[] = [];
+  const numbers: number[] = [];
   for (const name of names) {
     const p = o.own(name, v);
     if (p === undefined) {
       return null;
     }
 
-    ints.push(int32(avm1.toNumber(p.get === null ? p.value : undefined, v)));
+    numbers.push(p.get === null ? avm1.toNumber(p.value, v) : Number.NaN);
   }
 
-  return ints;
+  return numbers;
 }
 
 const POINT = ["x", "y"];
 const SIZE = ["width", "height"];
 const RECT = [...POINT, ...SIZE];
 
+/** The pixels from `at` as far as `size` reaches, `at` and their sum each an int: where from, and how many. */
+function extent(at: number, size: number, span: boolean): [number, number] {
+  const from = int32(at);
+  const to = int32(from + size);
+  return span && to < from ? [to, from - to] : [from, to - from];
+}
+
 /**
  * A rectangle's own x, y, width and height as pixels, a negative size
  * spanning back with `span`; null if one is missing.
  */
-function rectOf(o: Value, v: number, span = false) {
-  const r = ownInts(o, RECT, v);
+function rectOf(o: Value, v: number, span = false): PixelRect | null {
+  const r = ownNumbers(o, RECT, v);
   if (r === null) {
     return null;
   }
 
-  // An x or y that is no int makes the edge NaN makes in AS3, which filters refuse (Flash Player 32).
-  const [x, y] = r.map((n) => (n === NO_INT ? Number.NaN : n));
-  return (span ? spanRect : pixelRect)(x, y, r[2], r[3]);
+  const [x, width] = extent(r[0], r[2], span);
+  const [y, height] = extent(r[1], r[3], span);
+  return { x, y, width, height };
+}
+
+/** An object's own x and y as ints, null if either is missing. */
+function ownPoint(o: Value, v: number): number[] | null {
+  return ownNumbers(o, POINT, v)?.map(int32) ?? null;
 }
 
 /** An alpha threshold: an int clamped to a byte. */
@@ -152,7 +161,7 @@ function threshold8(x: Value, v: number): number {
 
 /** A point's own x and y, (0, 0) if either is missing. */
 function pointOf(o: Value, v: number): number[] {
-  return ownInts(o, POINT, v) ?? [0, 0];
+  return ownPoint(o, v) ?? [0, 0];
 }
 
 /** A matrix's six fields as numbers, the identity's where it is none. */
@@ -392,7 +401,6 @@ export function bitmapDataClass(host: BitmapHost): Obj {
     scroll(store, avm1.toNumber(args[0], v) | 0, avm1.toNumber(args[1], v) | 0);
     return 0;
   });
-  // A filter's rect is not worked out yet (Ruffle's neither).
   // -1 for no rect, -2 for no filter object (adl).
   method("generateFilterRect", 2, (store, args, v) => {
     const r = rectOf(args[0], v);
@@ -653,7 +661,7 @@ export function bitmapDataClass(host: BitmapHost): Obj {
   });
   method("hitTest", 3, (store, args, v) => {
     // Despite the documentation's Boolean, the errors are negative numbers.
-    const first = ownInts(args[0], POINT, v);
+    const first = ownPoint(args[0], v);
     if (first === null) {
       return -2;
     }
@@ -668,7 +676,7 @@ export function bitmapDataClass(host: BitmapHost): Obj {
       }
 
       // The second point may be left out, but not be given as something else.
-      const at = ownInts(args[3], POINT, v);
+      const at = ownPoint(args[3], v);
       if (at === null && given(args, 3)) {
         return -4;
       }
@@ -685,13 +693,13 @@ export function bitmapDataClass(host: BitmapHost): Obj {
       return -3;
     }
 
-    const point = ownInts(second, POINT, v);
+    const point = ownPoint(second, v);
     if (point === null) {
       return -3;
     }
 
     const [x, y] = point;
-    const [w, h] = ownInts(second, SIZE, v) ?? [null, null];
+    const [w, h] = ownNumbers(second, SIZE, v)?.map(int32) ?? [null, null];
     const x0 = x - fx;
     const y0 = y - fy;
     return w === null ? hitPoint(store, a1, x0, y0) : hitPixels(store, a1, x0, y0, w, h ?? 1);

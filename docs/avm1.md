@@ -1923,7 +1923,9 @@ undefined is false or 0, one not given true or 0xFFFFFFFF. `width`,
 
 A rectangle and a point are read as their own fields, as stored and as
 ints: an inherited field is none, a getter is not called and gives NaN,
-and NaN and a number past an int's range cover and copy nothing (Flash
+and NaN and a number past an int's range are int's least, which covers
+and copies nothing. A rectangle's right edge is the whole of its whole x
+and its width as given, so a width of -1.5 from 3 ends at 1 (Flash
 Player 32). A point short of a field is (0, 0).
 
 `getPixel` and `getPixel32` are signed; `setPixel`, `setPixel32`,
