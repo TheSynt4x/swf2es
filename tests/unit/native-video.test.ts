@@ -30,6 +30,9 @@ for (const [name, width, height, kinds] of [
   ["sorenson-fixed", 160, 120, { 0: key }],
   ["sorenson-wide", 264, 20, { 0: key }],
   ["sorenson-droppable", 64, 48, { 0: key, 7: droppable }],
+  ["vp6-simple", 64, 48, { 0: key, 8: key }],
+  ["vp6-advanced", 80, 48, { 0: key, 10: key }],
+  ["vp6-huffman", 64, 64, { 0: key, 10: key }],
 ] as [string, number, number, Record<number, number>][]) {
   test(`${name}'s frames are told apart, and decode to opaque pictures of ${width} by ${height}`, () => {
     const { decoder, frames } = opened(name);
@@ -50,6 +53,53 @@ for (const [name, width, height, kinds] of [
     decoder.close();
   });
 }
+
+test("VP6 with alpha decodes to premultiplied pictures that are clear in parts", () => {
+  const { decoder, frames } = opened("vp6-alpha");
+  for (const [i, frame] of frames.entries()) {
+    assert.equal(decoder.kind(frame), i === 0 || i === 5 ? key : inter, `frame ${i}`);
+    assert.equal(decoder.decode(frame), DECODE_RESULTS.decoded, `frame ${i}`);
+
+    const pixels = decoder.pixels(0);
+    assert.ok(pixels);
+    assert.equal(pixels.length, 80 * 64 * 4);
+    const alphas = new Set<number>();
+    for (let at = 0; at < pixels.length; at += 4) {
+      alphas.add(pixels[at + 3]);
+      assert.ok(Math.max(pixels[at], pixels[at + 1], pixels[at + 2]) <= pixels[at + 3]);
+    }
+
+    assert.ok(alphas.has(0) && alphas.has(255) && alphas.size > 100, `${alphas.size} alphas`);
+  }
+
+  decoder.close();
+});
+
+test("a part of a picture is its top left, and none is larger than it", () => {
+  const { decoder, frames } = opened("vp6-huffman");
+  decoder.decode(frames[0]);
+  const whole = decoder.pixels(0);
+  assert.ok(whole);
+  for (const [width, height] of [
+    [50, 60],
+    [64, 10],
+    [1, 1],
+    [64, 64],
+  ]) {
+    const part: Uint8Array | null = decoder.pixels(0, null, width, height);
+    assert.equal(part?.length, width * height * 4);
+    for (let y = 0; y < height; y++) {
+      const row: Uint8Array = whole.subarray(y * 64 * 4, (y * 64 + width) * 4);
+      assert.deepEqual(part.subarray(y * width * 4, (y + 1) * width * 4), row, `row ${y}`);
+    }
+  }
+
+  assert.throws(() => decoder.pixels(0, null, 65, 64), RangeError);
+  assert.throws(() => decoder.pixels(0, null, 64, 65), RangeError);
+  assert.equal(decoder.ended, false);
+  decoder.close();
+  assert.equal(decoder.pixels(0, null, 50, 60), null);
+});
 
 test("a decoder has no picture before its first frame, after a reset, and once closed", () => {
   const { decoder, frames } = opened("sorenson");

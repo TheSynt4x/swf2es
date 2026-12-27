@@ -148,22 +148,45 @@ export class VideoDecoder {
 
   /**
    * The last picture, `width * height * 4` bytes of premultiplied RGBA from
-   * the top row down: in `into` where that is as long, else in new ones.
-   * Null before the first, and where the module trapped. `deblocking` is 0
-   * to filter the picture as its frame says, 1 not to, more to; it changes
-   * nothing for VP6. The frames that follow build on the picture without it.
+   * the top row down: in `into` where that is as long, else in new ones. A
+   * `width` and `height` less than its own give the top left of it, as VP6
+   * codes whole macroblocks of 16 pixels and leaves the rest of the last
+   * ones for the file to cut. Null before the first, and where the module
+   * trapped. `deblocking` is 0 to filter the picture as its frame says, 1
+   * not to, more to; it changes nothing for VP6. The frames that follow
+   * build on the picture without it.
    */
-  pixels(deblocking: number, into: Uint8Array | null = null): Uint8Array<ArrayBuffer> | null {
+  pixels(
+    deblocking: number,
+    into: Uint8Array | null = null,
+    width = this.width,
+    height = this.height,
+  ): Uint8Array<ArrayBuffer> | null {
+    if (!this.ended && (width > this.width || height > this.height)) {
+      throw new RangeError("a part larger than the picture");
+    }
+
     return this.run((x) => {
       const at = x.video_pixels(this.handle, deblocking);
       if (at === 0) {
         return null;
       }
 
-      const length = x.video_width(this.handle) * x.video_height(this.handle) * 4;
+      const whole = x.video_width(this.handle);
+      const length = width * height * 4;
       const out =
         into?.length === length ? (into as Uint8Array<ArrayBuffer>) : new Uint8Array(length);
-      out.set(new Uint8Array(x.memory.buffer, at, length));
+      if (width === whole) {
+        out.set(new Uint8Array(x.memory.buffer, at, length));
+        return out;
+      }
+
+      const rows = new Uint8Array(x.memory.buffer, at, whole * height * 4);
+      for (let y = 0; y < height; y++) {
+        const from = y * whole * 4;
+        out.set(rows.subarray(from, from + width * 4), y * width * 4);
+      }
+
       return out;
     }, null);
   }
