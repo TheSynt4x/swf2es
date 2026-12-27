@@ -792,13 +792,24 @@ a SWF's `System.gc`, before the next frame (`collectGarbage`). Flash frees an or
 reference counting, where the browser's collector may wait minutes, and
 a game's removed characters would play on by the thousand; so an orphan
 plays for 120 frames at most, then stops on a frame whose script has
-run, its timeline sounds stopped, and carries on from there if a script
+run, and carries on from there if a script
 puts it back. The player cannot see what a script holds, so one held
 stops too, where Flash's plays on; one whose subtree listens for a
 frame's events plays on: a strong listener holds it in Flash as well,
 and with weak ones only, a held orphan plays on as Flash's does, and one
 held by nothing until it is collected (the orphan's entry refers to it
-weakly). An orphan with nothing to play, no clip or button in it and no
+weakly). One in which a timeline sounds, or a button, plays on as well,
+held or not, and stops with the first frame after its 120 in which
+nothing in it does (`soundsUnder`, `media/sounds.ts`). In Flash Player 32
+and adl a sound that plays holds its clip: a clip or a `Loader` nothing
+else refers to, through a `System.gc` every frame, stays as long as an
+event sound or a stream in it plays, its other children's timelines
+playing on with it, and is collected once the last has ended. One whose
+sound loops for good, as music does, so plays for good, after an `unload`
+or another load into its `Loader` too, which stop no sound, until
+`SoundMixer.stopAll` or `unloadAndStop`. The 32 sounds that may play at
+once bound them: of forty such clips let go of, Flash keeps 32, and so
+does the player. An orphan with nothing to play, no clip or button in it and no
 listener for a frame's events, is left out of the frame's walks, as the
 sprites and bitmaps a game removes by the thousand are; it joins them,
 with the frames it has left, once it or a child of it is given a child or
