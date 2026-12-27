@@ -76,22 +76,6 @@ export function flatten(path: Path): number[] {
   return points;
 }
 
-/** Whether (px, py) is inside the polygon, by the even-odd rule. */
-export function inside(points: number[], px: number, py: number): boolean {
-  let hit = false;
-  for (let i = 0, j = points.length - 2; i < points.length; j = i, i += 2) {
-    const xi = points[i];
-    const yi = points[i + 1];
-    const xj = points[j];
-    const yj = points[j + 1];
-    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) {
-      hit = !hit;
-    }
-  }
-
-  return hit;
-}
-
 /**
  * How often the polygon runs around (px, py), a turn one way against one the
  * other: not 0 is inside by the non-zero winding rule, odd by even-odd.

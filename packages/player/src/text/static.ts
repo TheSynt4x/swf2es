@@ -4,7 +4,7 @@
 // text that uses it (the corpus's statictext_text).
 import type { Font, Glyph } from "@swf2es/format";
 import type { Rect } from "../display/geometry.js";
-import { flatten, inside, type Path, pointsOf, shapeLayers, windingAt } from "../display/shapes.js";
+import { flatten, type Path, pointsOf, shapeLayers, windingAt } from "../display/shapes.js";
 import type { Character, StaticTextCharacter } from "../display/timeline.js";
 
 /** A glyph of static text: its font and glyph, its baseline origin and height in twips, its colour 0xAARRGGBB. */
@@ -98,7 +98,7 @@ function outlineOf(glyph: Glyph): Path[] {
       fills: [{ type: "solid" as const, color: 0xffffffff }],
       lines: [],
       records: glyph.records,
-      nonZero: false,
+      nonZero: true,
       truncated: false,
     };
     contours = shapeLayers(shape).flatMap((layer) => layer.fills.flatMap((f) => f.contours));
@@ -164,7 +164,7 @@ export function glyphTurns(
   return glyphsAt(character, glyphs, x, y, true);
 }
 
-/** glyphTurns' sum with `mask`, else 1 or 0 for whether a glyph shown holds the point. */
+/** glyphTurns' sum with `mask`, else the turns of the first glyph shown that holds the point, or 0. */
 function glyphsAt(
   character: StaticTextCharacter,
   glyphs: PlacedGlyph[],
@@ -193,19 +193,16 @@ function glyphsAt(
     const scale = g.height / g.font.em;
     const gx = (tx - g.x) / scale / 20;
     const gy = (ty - g.y) / scale / 20;
-    let crossings = 0;
+    let own = 0;
     for (const contour of outlineOf(g.glyph)) {
-      const points = flatten(contour);
-      if (mask) {
-        turns += windingAt(points, gx, gy);
-      } else if (inside(points, gx, gy)) {
-        crossings++;
-      }
+      own += windingAt(flatten(contour), gx, gy);
     }
 
-    if (crossings % 2) {
-      return 1;
+    if (!mask && own !== 0) {
+      return own;
     }
+
+    turns += own;
   }
 
   return det < 0 ? -turns : turns;
