@@ -29,8 +29,9 @@ The break at a paragraph's end keeps its paragraph attributes and the
 character format of the last closed font, span or matching styled block.
 A list item's end and a BR use their current format.
 A TextFormat keeps each value as Flash converts it, null for one it does
-not set: whole numbers rounded, a half away from zero, NaN and the
-infinities -2147483648 as x86 converts them, `align` one of Flash's or
+not set: whole numbers rounded, a half away from zero, what no int holds,
+NaN and the infinities too, -2147483648 as x86 converts them, the first
+64 characters of `font`, `align` one of Flash's or
 ArgumentError 2008, an unknown `display` null. The `text-fields` case
 traces all of this, defaults, HTML and refusals, against adl.
 An `IMG` is dropped, as adl drops it, by class name or URL, and

@@ -616,7 +616,8 @@ last set). In AMF0 every value is AMF0, a call's arguments one table of
 references whose first object is 0; in AMF3, the default, strings,
 numbers, booleans, null and undefined stay AMF0, and the rest is 0x11
 and AMF3, a call's arguments sharing its tables, a header's value its
-own. An answer's `/n/onResult` and `/n/onStatus` go to the call's
+own. A `Vector.<*>` is written with no class's name, where avmshell
+writes `*`. An answer's `/n/onResult` and `/n/onStatus` go to the call's
 Responder; an HTTP error is `Call.Failed` ("HTTP: Status n", or "HTTP:
 Failed" with no answer), one that is no packet `Call.BadVersion`, an
 empty one nothing; a call on a local connection, or on none, sends

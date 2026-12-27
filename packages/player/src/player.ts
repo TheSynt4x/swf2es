@@ -222,6 +222,7 @@ export class Player {
     s.onStageLayout?.();
     s.stageColor = this.swfBackground;
     s.frameRate = this.frameRate;
+    s.unrated = this.swf.frameRate === 0;
     s.constructAs(this.stage, s.rt.classNamed("flash.display::Stage"));
     // The first frame has its time too: the clock is a frame's duration on as it runs, as in Flash.
     s.timers.beginFrame(1000 / this.frameRate);

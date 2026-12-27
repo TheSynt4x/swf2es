@@ -17,13 +17,15 @@ const ALIGNS = ["left", "center", "right", "justify", "start", "end"];
 
 /** A number Flash keeps as an int: rounded, a half to even (12.7 is 13, -3.5 is -4, 10.5 is 10, 11.5 is 12). */
 function rounded(v: number): number {
-  // What is no number is the int nearest none, as x86's conversion gives (the corpus's `stylesheet_transform`).
+  // What is no number, or past an int, is the least int, as x86's conversion gives (the corpus's
+  // `stylesheet_transform` and `textformat`).
   if (!Number.isFinite(v)) {
     return -2147483648;
   }
 
   const r = Math.round(v);
-  return r - v === 0.5 && r % 2 !== 0 ? r - 1 : r;
+  const even = r - v === 0.5 && r % 2 !== 0 ? r - 1 : r;
+  return (even | 0) === even ? even : -2147483648;
 }
 
 /**
@@ -157,7 +159,8 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
       return formatOf(this).font;
     }
     set font(v: Value) {
-      formatOf(this).font = v === null || v === undefined ? null : s.rt.toString(v);
+      // Flash keeps the first 64 characters; HTML's `face` is whole (Flash Player 32).
+      formatOf(this).font = v === null || v === undefined ? null : s.rt.toString(v).slice(0, 64);
     }
     get size(): Value {
       return formatOf(this).size;
