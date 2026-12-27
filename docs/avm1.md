@@ -1924,8 +1924,8 @@ undefined is false or 0, one not given true or 0xFFFFFFFF. `width`,
 `getPixel` and `getPixel32` are signed; `setPixel`, `setPixel32`,
 `fillRect` (a rectangle's fields, own or inherited, as ints) and
 `copyPixels` (an alpha bitmap counts only with its point given, and
-mergeAlpha is false unless given) give 0; `draw` takes a BitmapData or a
-clip or button, drawn by the host's renderer at the stage's quality
+mergeAlpha is false unless given) give 0; `draw` takes a BitmapData, a
+clip or button or a path to one from the code's target, drawn by the host's renderer at the stage's quality
 (`Avm1.drawer`), and a blend mode by BlendMode's name or PlaceObject3's
 number, anything else normal (adl); `clone` keeps the prototype;
 `floodFill` gives 0 for a point off the bitmap or its own colour,

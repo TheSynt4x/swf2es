@@ -55,6 +55,8 @@ export interface BitmapHost extends GeomHost {
   readonly quality: string;
   /** The library's bitmap exported as `name`, as a new store; null where there is none. */
   libraryBitmap(name: string): BitmapStore | null;
+  /** What a path from the code's target names; null for nothing. */
+  resolve(value: Value, version: number): DisplayObject | null;
 }
 
 /** Each BitmapData's store, by its AVM1 object. */
@@ -340,7 +342,9 @@ export function bitmapDataClass(host: BitmapHost): Obj {
       return 0;
     }
 
-    const d = displayOf(args[0]);
+    // A path names one from the code's target; a String object or a number none (Flash Player 32).
+    const path = args[0];
+    const d = typeof path === "string" && path !== "" ? host.resolve(path, v) : displayOf(path);
     if (d === null) {
       return -2;
     }

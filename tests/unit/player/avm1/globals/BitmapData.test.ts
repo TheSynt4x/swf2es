@@ -221,6 +221,17 @@ test("perlinNoise drops a base's sign and stitches each frequency by its own siz
   );
 });
 
+test("draw takes a path from the code's target, and no other value that makes a string", async () => {
+  assert.deepEqual(
+    await run(`mc.createEmptyMovieClip("inner", 1);
+function draws(what) { return made(true).draw(what); }
+trace([draws("mc"), draws("/mc"), draws("_root.mc.inner"), draws("mc/inner"), draws("_level0:mc"), draws("mc/.."), draws("/")]);
+trace([draws(""), draws("."), draws(".."), draws(".mc"), draws("missing"), draws(new String("mc")), draws(5)]);
+tellTarget("mc") { trace(_root.made(true).draw("inner") + " " + _root.made(true).draw("mc")); }`),
+    ["0,0,0,0,0,0,0", "-2,-2,-2,-2,-2,-2,-2", "0 -2"],
+  );
+});
+
 test("the channels are plain properties of BitmapData", async () => {
   assert.deepEqual(
     await run(
