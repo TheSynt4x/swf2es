@@ -26,7 +26,13 @@ leave, a default of their own (Flash Player 32's, in
 - `setSelection` in a focused field makes the default what typing there
   would write, which `replaceSelectedText` and `replaceSel` write in. In
   a field without the focus they go to a caret of its own, at first at
-  the start, which `setSelection` does not move.
+  the start, which `setSelection` moves from SWF 11 alone, setting the
+  default as in one with it. From SWF 15 `replaceSelectedText` replaces
+  the field's selection there too, and leaves it where it is.
+- An AS3 field with the focus, of type input or not, keeps its selection
+  through `text`, `htmlText`, `replaceText` and `appendText`, the default
+  after the last two what typing over it would write. Another's caret
+  goes to the start for `text`, and after the new text for the rest.
 - In AVM1 the default keeps its alignment, margins and bullet through
   all of these.
 

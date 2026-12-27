@@ -312,8 +312,8 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
         htmlMoves(field);
       } else {
         field.model.setText(text);
-        // An input field keeps its selection, as in Flash Player's avm2/selection.
-        if (field.type !== "input") {
+        // One with the focus keeps its selection (Flash Player 32).
+        if (!field.focused) {
           field.select(0, 0, null);
         }
       }
@@ -367,8 +367,8 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
 
       const model = this.$display.model;
       this.$display.replaceText(model.text.length, model.text.length, s.rt.toString(v));
-      // An input field keeps its selection; another's caret follows the text.
-      if (this.$display.type !== "input") {
+      // A field with the focus keeps its selection; another's caret follows the text.
+      if (!this.$display.focused) {
         caretAtEnd(this.$display);
       }
 
@@ -384,12 +384,12 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
       const e = Math.max(b, Math.min(model.text.length, s.rt.toInt(end)));
       const text = s.rt.toString(v);
       this.$display.replaceText(b, e, text);
-      // An input field keeps its selection; another's caret follows what came
-      // in. Either is scrolled to where it went in (adl).
-      if (this.$display.type !== "input") {
-        this.$display.select(b + text.length, b + text.length, b);
-      } else if (this.$display.focused) {
+      // A field with the focus keeps its selection; another's caret follows what
+      // came in. Either is scrolled to where it went in (adl).
+      if (this.$display.focused) {
         this.$display.scrollTo(b);
+      } else {
+        this.$display.select(b + text.length, b + text.length, b);
       }
 
       changed(this);
@@ -764,7 +764,12 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
       }
 
       // Scrolled to where it went in, not to the caret after it (adl).
-      field.select(begin + text.length, begin + text.length, begin);
+      if (field.selectionStays) {
+        field.scrollTo(begin);
+      } else {
+        field.select(begin + text.length, begin + text.length, begin);
+      }
+
       changed(this);
     }
     /** The runs of [begin, end) in one format each, as TextRuns. */
@@ -882,12 +887,11 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
   };
 
   /**
-   * After htmlText, a field not of type input has its caret after the text.
-   * adl does the same to an input field, which here keeps its selection, as
-   * for text (no Flash Player trace says otherwise).
+   * After htmlText, a field without the focus has its caret after the text,
+   * and one with it keeps its selection, as for text (Flash Player 32).
    */
   const htmlMoves = (field: TextObject): void => {
-    if (field.type !== "input") {
+    if (!field.focused) {
       caretAtEnd(field);
     }
   };

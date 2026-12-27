@@ -150,3 +150,79 @@ test("a script's edits, selections and HTML take and leave the default format as
   ]);
   scripting.destroy();
 });
+
+// Flash Player 32's lines, the same for either type, but for htmlText's before SWF 11.
+test("what replaceSelectedText replaces without the focus follows the SWF's version, and only the focus keeps a selection", {
+  skip,
+}, async () => {
+  const name = "SelectionsMain";
+  const source = readFileSync(new URL(`./${name}.as`, import.meta.url), "utf8");
+  const [abc] = compileScripts([{ name, source }], `${out}selections/`).values();
+  const codegen = await createCodegen(wasm);
+  const libraries = libraryAbcs(`${out}selections/libraries/`);
+  const traced = async (version: number) => {
+    const swf = w.swf({
+      version,
+      width: 100,
+      height: 50,
+      frameCount: 1,
+      tags: [
+        w.fileAttributes(true),
+        w.doAbc(abc, name),
+        w.symbolClass([[0, name]]),
+        w.showFrame(),
+        w.end(),
+      ],
+    });
+    const lines: string[] = [];
+    const scripting = new Scripting(codegen, { print: (line) => lines.push(line) });
+    await scripting.loadLibraries(libraries);
+    await new Player(swf, scripting).start();
+    return lines;
+  };
+  const both = (lines: string[]) => ["dynamic", ...lines, "input", ...lines];
+  const edits = [
+    "2,4 replaced with it: abXef 10,11,14,14,15 14 3,3,3",
+    "text: uvwxyz 99,99,99,99,99,99 99 0,0,0",
+    "htmlText: uvwxyz 99,99,99,99,99,99 99 6,6,6",
+    "replaceText: aXYcdef 10,12,12,12,13,14,15 10 3,3,3",
+    "appendText: abcdefX 10,11,12,13,14,15,15 10 7,7,7",
+    "focused text: uvwxyz 14,14,14,14,14,14 14 4,2,4",
+    "focused htmlText: uvwxyz 99,99,99,99,99,99 99 4,2,4",
+    "focused replaceText: aXYcdef 10,12,12,12,13,14,15 13 4,2,4",
+    "focused appendText: abcdefX 10,11,12,13,14,15,15 14 4,2,4",
+  ];
+  assert.deepEqual(
+    await traced(10),
+    both([
+      "no selection, twice: XYabcdef 99,99,10,11,12,13,14,15 99 2,2,2",
+      "2,4: abcdef 10,11,12,13,14,15 10 4,2,4",
+      "replaced: XYabcdef 10,10,10,11,12,13,14,15 10 2,2,2",
+      "again: XYZabcdef 10,10,10,10,11,12,13,14,15 10 3,3,3",
+      "2,4 with the focus, replaced without: Xabcdef 1",
+      ...edits,
+    ]),
+  );
+  assert.deepEqual(
+    await traced(11),
+    both([
+      "no selection, twice: XYabcdef 99,99,10,11,12,13,14,15 99 2,2,2",
+      "2,4: abcdef 10,11,12,13,14,15 14 4,2,4",
+      "replaced: abXYef 10,11,14,14,14,15 14 4,4,4",
+      "again: abXYZef 10,11,14,14,14,14,15 14 5,5,5",
+      "2,4 with the focus, replaced without: Xabcdef 1",
+      ...edits,
+    ]),
+  );
+  assert.deepEqual(
+    await traced(15),
+    both([
+      "no selection, twice: YXabcdef 99,99,10,11,12,13,14,15 99 0,0,0",
+      "2,4: abcdef 10,11,12,13,14,15 14 4,2,4",
+      "replaced: abXYef 10,11,14,14,14,15 14 4,2,4",
+      "again: abZef 10,11,14,14,15 15 4,2,4",
+      "2,4 with the focus, replaced without: abXef 4",
+      ...edits,
+    ]),
+  );
+});

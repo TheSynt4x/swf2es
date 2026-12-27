@@ -200,8 +200,13 @@ export class TextObject extends DisplayObject {
   private readonly initialFormat: CharFormat;
   /** The default as a script set it, which AS3's HTML goes back to; null where its edits have left it so. */
   private scriptedDefault: CharFormat | null = null;
-  /** The caret of a field without the focus, which only replaceSel and replaceSelectedText move (adl). */
-  private insertsAt = 0;
+  /**
+   * What replaceSel, and replaceSelectedText up to SWF 14, replace in a
+   * field without the focus, whatever selection it shows: the place after
+   * what they last put in, or from SWF 11 what a setSelection without the
+   * focus chose since (Flash Player 32).
+   */
+  private replaces: readonly [begin: number, end: number] = [0, 0];
   /** Under a sheet, its HTML styled again, as a change to the sheet asks. */
   restyle: (() => void) | null = null;
 
@@ -572,10 +577,21 @@ export class TextObject extends DisplayObject {
     this.select(anchor, caret);
     const [begin, end] = this.selection;
     if (this.focused) {
-      this.model.adoptDefault(this.formatOver(begin, end));
-    } else if (end > 0) {
+      this.editDefault(this.formatOver(begin, end));
+    } else if (this.swfVersion >= 11) {
+      this.replaces = [begin, end];
+      this.editDefault(this.formatOver(begin, end));
+    } else {
       this.edited(end);
     }
+  }
+
+  /**
+   * Whether replaceSelectedText leaves its selection where it is, as from
+   * SWF 15 without the focus, where it replaces what that has by then.
+   */
+  get selectionStays(): boolean {
+    return this.avm1 === null && this.swfVersion >= 15 && !this.focused;
   }
 
   /**
@@ -593,22 +609,32 @@ export class TextObject extends DisplayObject {
   /**
    * The selection replaced by a script's replaceSel or replaceSelectedText,
    * or `text` put where a field without one takes it, which `selected`
-   * tells; the default is the format it goes in, or in an AVM1 field
-   * without a selection the next character's. Where it went in is returned,
+   * tells; the default is the format it goes in, in an AVM1 field without
+   * a selection the next character's, or what would be typed over a
+   * selection that stays. Where it went in is returned,
    * or null where nothing did nor went.
    */
   replaceSelected(text: string, selected: boolean): number | null {
-    const at = Math.min(this.insertsAt, this.model.text.length);
-    const [begin, end] = selected ? this.selection : [at, at];
-    const format = selected ? this.formatOver(begin, end) : this.model.defaultFormat;
-    this.insertsAt = this.focused ? 0 : begin + text.length;
+    const { length } = this.model.text;
+    const stays = this.selectionStays;
+    const [begin, end] =
+      selected || stays
+        ? this.selection
+        : [Math.min(this.replaces[0], length), Math.min(this.replaces[1], length)];
+    const format = selected || end > begin ? this.formatOver(begin, end) : this.model.defaultFormat;
+    const after = begin + text.length;
+    this.replaces = this.focused ? [0, 0] : [after, after];
     if (text === "" && begin === end) {
       return null;
     }
 
     this.model.replace(begin, end, text, format);
-    const after = begin + text.length;
-    this.editDefault(selected || this.avm1 === null ? format : this.formatOver(after, after));
+    if (stays) {
+      this.editDefault(this.formatOver(...this.selection));
+    } else {
+      this.editDefault(selected || this.avm1 === null ? format : this.formatOver(after, after));
+    }
+
     return begin;
   }
 
@@ -617,13 +643,19 @@ export class TextObject extends DisplayObject {
    * set that since, or its caret is past the text's start (Flash Player 32).
    */
   get retakesDefault(): boolean {
-    return this.defaultFormatPending || (this.focused ? this.selection[1] : this.insertsAt) > 0;
+    return this.defaultFormatPending || (this.focused ? this.selection : this.replaces)[1] > 0;
   }
 
-  /** The default after a script's edit, or its selection in a field without the focus, that ended at `end`. */
+  /**
+   * The default after a script's edit, or up to SWF 10 its selection, that
+   * ended at `end` in a field without the focus; in an AS3 one with it,
+   * what would be typed over its selection.
+   */
   private edited(end: number): void {
     const { formats, defaultFormat } = this.model;
-    if (end > 0 && formats.length > 0) {
+    if (this.focused && this.avm1 === null) {
+      this.editDefault(this.formatOver(...this.selection));
+    } else if (end > 0 && formats.length > 0) {
       this.editDefault(this.avm1 === null ? formats[0] : inParagraph(formats[0], defaultFormat));
     }
   }
