@@ -1,6 +1,7 @@
 {
   "avm1-draw-erase": 11,
   "avm1-drawing-swf8": 33,
+  "avm1-embedded-video": 21,
   "avm1-shape-masks": 1,
   "bitmap-placement": 1,
   "bitmap-rects": 230,
@@ -15,6 +16,9 @@
   "draw-scroll": 25,
   "draw-triangles": 1,
   "draw-triangles-culling": 3,
+  "embedded-video": 48,
+  "embedded-video-frames": 80,
+  "embedded-video-gaps": 69,
   "enlarged-gradient-draws": 96,
   "filter-chain-edges": 28,
   "filter-distances": 32,

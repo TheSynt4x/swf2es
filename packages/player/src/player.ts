@@ -22,6 +22,7 @@ import { highlighted, type Keyboard, KeyboardInput } from "./input/keyboard.js";
 import { type Pointer, PointerInput, type PointerState } from "./input/pointer.js";
 import { TouchInput } from "./input/touch.js";
 import type { AudioHost } from "./media/audio.js";
+import { embeddedVideosEnded, embeddedVideosFrame } from "./media/embedded-video.js";
 import { soundHostOf, streamFrames, warmAudioFor } from "./media/sounds.js";
 import type { Scripting } from "./scripting.js";
 import type { DeviceFontProvider } from "./text/device-fonts.js";
@@ -368,6 +369,7 @@ export class Player {
     this.stopped = true;
     this.scripting?.destroy();
     this.avm1?.destroy();
+    embeddedVideosEnded(this.stage);
     unloads.count++;
   }
 
@@ -763,6 +765,7 @@ export class Player {
     this.drawOwed = !render;
     this.played++;
     this.drawersFrame();
+    embeddedVideosFrame();
     // An AVM1 SWF's clips play in its order, the newest first.
     if (this.avm1 && !this.scripting) {
       // At the rate it plays at, which a host may have set (playInNode's fps).

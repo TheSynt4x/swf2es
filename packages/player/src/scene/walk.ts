@@ -52,7 +52,7 @@ import { contextAt, movableLayer, STANDING, spanBegun, spanContext, TAKEN } from
 import { clearOmissions, deviceTextResolution, fieldItems, staticItems } from "./text.js";
 import { placedRowAt } from "./text-items.js";
 import type { RenderView } from "./view.js";
-import { wholePixels, wholeTexels } from "./whole-pixels.js";
+import { onWholePixels, wholePixels, wholeTexels } from "./whole-pixels.js";
 
 /**
  * `o` and what is in it, under its parent's transform on the stage (a b
@@ -749,15 +749,14 @@ export function walkObject(
       const sx = o.boxWidth / picture.width;
       const sy = o.boxHeight / picture.height;
       const videoRow = view.rows.add(a * sx, b * sx, c * sy, d * sy, tx, ty, color);
+      const unit = view.target.scale / view.target.pixel;
+      const smooth =
+        o.smoothed &&
+        view.smoothing &&
+        !onWholePixels(a * sx, b * sx, c * sy, d * sy, tx, ty, unit);
 
       view.geometries.use(quad.id);
-      view.scene.draw(
-        quad.id,
-        videoRow,
-        NORMAL,
-        texture.id,
-        (o.smoothing && view.smoothing ? SMOOTH : 0) | CLAMP,
-      );
+      view.scene.draw(quad.id, videoRow, NORMAL, texture.id, (smooth ? SMOOTH : 0) | CLAMP);
     }
   }
 
