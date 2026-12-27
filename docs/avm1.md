@@ -2778,8 +2778,8 @@ AVM1, so nothing is expected from it.
   timeline's `enabled` there.
 - **Classes and natives.** `System` has no `setClipboard`,
   `showSettings`, `privateBytes` or `Product`, and `useCodepage` changes
-  nothing. `Accessibility` is a stub. Embedded video, `NetStream` playback
-  and publishing to a media server are missing. ASnative's display,
+  nothing. `Accessibility` is a stub. `NetStream` playback and publishing
+  to a media server are missing. ASnative's display,
   text, sound and I/O tables give functions that do nothing, and
   `ASconstructor` is left out. Button's prototype has no `scale9Grid`. A
   class a script puts in place of `_global.TextField`, `Button` or

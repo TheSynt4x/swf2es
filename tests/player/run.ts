@@ -164,6 +164,11 @@ const CPU_CASES = [
   "draw-triangles",
   "draw-triangles-culling",
   "three-d-mixed",
+  // A stream's pictures, which clips are drawn into bitmaps with.
+  "embedded-video",
+  "embedded-video-frames",
+  "embedded-video-gaps",
+  "avm1-embedded-video",
 ];
 
 /**
@@ -176,6 +181,7 @@ const CPU_CASES = [
 const CHECK_CASES = [
   "avm1-draw-erase",
   "avm1-drawing-swf8",
+  "avm1-embedded-video",
   "avm1-shape-masks",
   "bitmap-placement",
   "bitmap-rects",
@@ -191,6 +197,9 @@ const CHECK_CASES = [
   "scroll-bounds",
   "draw-triangles",
   "draw-triangles-culling",
+  "embedded-video",
+  "embedded-video-frames",
+  "embedded-video-gaps",
   "enlarged-gradient-draws",
   "filter-chain-edges",
   "filter-edges-turned",

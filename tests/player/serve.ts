@@ -41,6 +41,7 @@ export const importMap = {
     "@swf2es/native/image": "/native/image/index.js",
     "@swf2es/native/atf": "/native/atf/index.js",
     "@swf2es/native/audio": "/native/audio/index.js",
+    "@swf2es/native/video": "/native/video/index.js",
     "@swf2es/native/memory": "/native/memory.js",
     "@swf2es/codegen": "/codegen/index.js",
     "@swf2es/context3d": "/context3d-backend/index.js",

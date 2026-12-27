@@ -107,7 +107,9 @@ starts a worker loads `worker.js`, and one that loads large JPEG XR images
 `jpegxr-worker.js`, 208 KB, which decodes them while it plays on. Stage3D's WebGL 2 backend is a chunk
 of this build, loaded only once a SWF first calls `requestContext3D`. With
 `configure({ imageDecoding: "first-use" })`, so are the image decoders,
-250 KB, loaded with the first SWF that has an image.
+250 KB, loaded with the first SWF that has an image. The decoders of the
+video a SWF holds in its timeline are another, 292 KB, loaded with the first
+SWF that has some.
 
 ## Content-Security-Policy
 
