@@ -3,7 +3,8 @@
 // (https://github.com/ruffle-rs/ruffle), render/src/matrix.rs, MIT OR
 // Apache-2.0, Copyright (c) 2018-2022 Ruffle LLC and Ruffle contributors.
 import type { Matrix } from "@swf2es/format";
-import type { DisplayObject } from "./display.js";
+import { reportedBounds } from "./bounds.js";
+import { type DisplayObject, sinCos } from "./display.js";
 import { halfEven, invert, type Rect } from "./geometry.js";
 
 /**
@@ -209,6 +210,42 @@ export function rectTwips(r: Rect, m: TwipsMatrix | null): Rect {
   };
   joinTwips(box, r, m);
   return box;
+}
+
+/**
+ * The scales a width or a height set gives `d`: the bounds of its own
+ * content through its rotation and skew alone, with the sines its matrix
+ * has, in whole twips, are the base; the side set scales to the value over
+ * its base, the other to its size now over its own, both positive, and 0
+ * where the base is.
+ */
+export function scalesForSize(
+  d: DisplayObject,
+  value: number,
+  horizontal: boolean,
+): [number, number] {
+  const bounds = reportedBounds(d, true);
+  if (bounds === null) {
+    return [0, 0];
+  }
+
+  const rotation = d.rotation || 0;
+  const skew = d.skew;
+  let turn: TwipsMatrix | null = null;
+  if (rotation !== 0 || skew !== 0) {
+    const [sinR, cosR] = sinCos(rotation);
+    const [sinQ, cosQ] = skew === 0 ? [sinR, cosR] : sinCos(rotation + skew);
+    turn = { a: cosR, b: sinR, c: -sinQ, d: cosQ, tx: 0, ty: 0 };
+  }
+
+  const r = rectTwips(bounds, turn);
+  const baseWidth = (r.xMax - r.xMin) / 20;
+  const baseHeight = (r.yMax - r.yMin) / 20;
+  const now = rectTwips(bounds, twipsMatrix(d.placed));
+  const width = horizontal ? value : (now.xMax - now.xMin) / 20;
+  const height = horizontal ? (now.yMax - now.yMin) / 20 : value;
+
+  return [baseWidth === 0 ? 0 : width / baseWidth, baseHeight === 0 ? 0 : height / baseHeight];
 }
 
 /** `box` made to hold rectTwips(r, m) too. */

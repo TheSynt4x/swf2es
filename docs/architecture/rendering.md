@@ -728,12 +728,16 @@ reads too. In SWF 8 `transform.matrix` leaves the scales and the rotation as
 they were, and the next of them set to another value makes the matrix from
 those (Flash Player 32 for all of it).
 
-A `width` set makes `scaleX` the value over the object's untransformed
-width, positive, from a scale of 0 as well as from any other, and a
-negative width changes nothing, as Flash has it (the
-corpus's `displayobject_width` and `_height`, 4852 and 6052 lines of
-ramps, in twips: a drawing thinner than one is no width, so `nan_scale`'s
-`Number.MIN_VALUE` square is as good as none).
+A `width` or a `height` set sets both scales (`scalesForSize`): the bounds
+of the object's own content through its rotation and skew alone, their
+corners in whole twips, are the base, and each side's scale is its size
+over its base, the set side's the value, the other's what it measures now.
+So a height set turns a mirrored object back, and a width set on content of
+no height leaves a `scaleY` of 0. A negative value changes nothing (the
+corpus's `displayobject_width` and `_height`, 4852 and 6052 lines of ramps,
+in twips: a drawing thinner than one is no width, so `nan_scale`'s
+`Number.MIN_VALUE` square is as good as none). In 3D the side's own scale
+alone is set.
 
 A scale or a rotation set makes the whole matrix anew, every term a
 whole 65536th (`remake`; Flash Player 32 and adl, AS3 and AVM1 alike):

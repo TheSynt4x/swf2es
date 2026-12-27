@@ -1044,6 +1044,15 @@ export class DisplayObject {
     }
   }
 
+  /** Both scales of a 2D object set, its matrix made once. */
+  setScales(x: number, y: number): void {
+    if (x !== this.scaleX || y !== this.scaleY || this.unmade) {
+      this._scaleX = x;
+      this._scaleY = y;
+      this.remake();
+    }
+  }
+
   setRotation(degrees: number): void {
     if (this.space) {
       this.set3D("rotationZ", degrees);

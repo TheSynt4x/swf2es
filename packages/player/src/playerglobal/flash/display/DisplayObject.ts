@@ -34,7 +34,15 @@ import {
 } from "../../../display/geometry.js";
 import { stagePoint3D } from "../../../display/perspective.js";
 import { gridInside, sliceBounds } from "../../../display/scale9.js";
-import { invertTwips, pointerIn, toStageTwips, transformTwips } from "../../../display/twips.js";
+import {
+  invertTwips,
+  pointerIn,
+  rectTwips,
+  scalesForSize,
+  toStageTwips,
+  transformTwips,
+  twipsMatrix,
+} from "../../../display/twips.js";
 import type { Scripting } from "../../../scripting.js";
 import { filterClassName, filterKindOf, recordOf } from "../filters/BitmapFilter.js";
 import { copyMap } from "../filters/DisplacementMapFilter.js";
@@ -133,6 +141,33 @@ function axisExtent(low: number, high: number, scale: number, translation: numbe
   return ((Math.max(a, b) + tx) | 0) - ((Math.min(a, b) + tx) | 0);
 }
 
+/**
+ * `d`'s width or height set: in 2D by both scales, as Flash sets them
+ * (`scalesForSize`); in 3D the side's own scale alone, in proportion where
+ * it is turned.
+ */
+function setSize(d: DisplayObject, value: number, horizontal: boolean): void {
+  if (!d.space) {
+    const [sx, sy] = scalesForSize(d, value, horizontal);
+    d.setScales(sx, sy);
+    return;
+  }
+
+  const r = reportedBounds(d, true);
+  const base = r === null ? 0 : twips(horizontal ? r.xMax - r.xMin : r.yMax - r.yMin);
+  const turned = d.rotation !== 0;
+  const current = turned ? size(d, horizontal) : base;
+  const scale = turned ? (horizontal ? d.scaleX : d.scaleY) : 1;
+  const next = current > 0 ? (scale * value) / current : 0;
+  if (horizontal || r === null) {
+    d.setScaleX(next);
+  }
+
+  if (!horizontal || r === null) {
+    d.setScaleY(next);
+  }
+}
+
 /** One extent in the parent's space. A flat TextField rounds each transformed corner
  * to a whole twip before measuring between them. */
 function size(d: DisplayObject, horizontal: boolean): number {
@@ -164,6 +199,12 @@ function size(d: DisplayObject, horizontal: boolean): number {
     const low = Math.min(p0, p1, p2, p3);
     const high = Math.max(p0, p1, p2, p3);
     return ((high - low) | 0) / 20;
+  }
+
+  const m = d.placed;
+  if (!isProjective(m) && !(d instanceof TextObject)) {
+    const r = rectTwips(local, twipsMatrix(m));
+    return (horizontal ? r.xMax - r.xMin : r.yMax - r.yMin) / 20;
   }
 
   const r = placedRect(d, local);
@@ -522,15 +563,7 @@ export function displayObjectNatives(s: Scripting): avm2.Natives {
       return size(this.$display, true);
     }
 
-    /**
-     * scaleX becomes the value over the object's untransformed width, as
-     * Flash sets it: positive whatever the sign was, from a scale of 0 as
-     * from any other, and not at all for a negative value or no width.
-     * Under a turn or skew, where Flash's rule is more involved, the
-     * current scale is adjusted in proportion instead. The width is
-     * Flash's, in twips: a drawing thinner than one is no width (the
-     * corpus's `nan_scale`).
-     */
+    /** A negative or NaN value changes nothing. */
     set width(v: Value) {
       const value = Number(v);
       if (!(value >= 0)) {
@@ -548,21 +581,7 @@ export function displayObjectNatives(s: Scripting): avm2.Natives {
         return;
       }
 
-      const r = reportedBounds(d, true);
-      const base = r ? twips(r.xMax - r.xMin) : 0;
-      const current = d.rotation === 0 && d.skew === 0 ? base : size(d, true);
-      // Nothing to measure that way: a scale of 0, as adl gives it, and of 0 the other way too
-      // where there is nothing at all, so that content drawn later stays unseen (size-of-empty).
-      if (!(current > 0)) {
-        d.setScaleX(0);
-        if (r === null) {
-          d.setScaleY(0);
-        }
-      } else if (d.rotation === 0 && d.skew === 0) {
-        d.setScaleX(value / base);
-      } else {
-        d.setScaleX((d.scaleX * value) / current);
-      }
+      setSize(d, value, true);
     }
 
     get height(): number {
@@ -586,21 +605,7 @@ export function displayObjectNatives(s: Scripting): avm2.Natives {
         return;
       }
 
-      const r = reportedBounds(d, true);
-      const base = r ? twips(r.yMax - r.yMin) : 0;
-      const current = d.rotation === 0 && d.skew === 0 ? base : size(d, false);
-      // Nothing to measure that way: a scale of 0, as adl gives it, and of 0 the other way too
-      // where there is nothing at all, so that content drawn later stays unseen (size-of-empty).
-      if (!(current > 0)) {
-        d.setScaleY(0);
-        if (r === null) {
-          d.setScaleX(0);
-        }
-      } else if (d.rotation === 0 && d.skew === 0) {
-        d.setScaleY(value / base);
-      } else {
-        d.setScaleY((d.scaleY * value) / current);
-      }
+      setSize(d, value, false);
     }
 
     getBounds(target: Value): Value {
