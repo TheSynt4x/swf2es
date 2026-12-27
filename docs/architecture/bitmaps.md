@@ -938,7 +938,9 @@ the unit tests, the files are within 10 of what Flash drew of its own.
 A Loader takes a JPEG XR file as it takes a PNG, its `contentType`
 "image/jpegxr" (Flash Player 32 and adl alike). No browser decodes one, so
 the player does, with jxrlib (`decodeJpegXr`), whatever decoder the host
-has. 24bppBGR, 24bppRGB (read as BGR's order, as in Flash) and 32bppBGR
+has; a large one on a thread of the host's where it gives one, which
+runs the same code (`jpegxr-file.ts`, `jpegxr-thread.ts`), so the pixels
+are the same ([loading.md](loading.md#large-jpeg-xr-images)). 24bppBGR, 24bppRGB (read as BGR's order, as in Flash) and 32bppBGR
 are opaque bitmaps; 32bppPBGRA's pixels are the store's as they are, and
 32bppBGRA's are premultiplied as a PNG's. A file whose directory is whole
 but whose image is cut short, or of another pixel format, completes its

@@ -2,9 +2,9 @@
 
 ActionScript 1 and 2 in swf2es: what AVM1 bytecode is compiled to,
 where each piece lives, and how the runtime and the player run it. The
-player passes 592 of the 715 `avm1/` tests of Ruffle's corpus
-([coverage.md](coverage.md#ruffles-corpus)); what it leaves out is under
-"Known gaps". [architecture.md](architecture.md) describes the rest of
+[compatibility page](https://swf2es.dev/compatibility/) says how many of
+Ruffle's `avm1/` tests pass ([coverage.md](coverage.md#ruffles-corpus));
+what the player leaves out is under "Known gaps". [architecture.md](architecture.md) describes the rest of
 the player.
 
 AVM1 is compiled, not interpreted. The same `codegen.wasm` that compiles
@@ -2717,9 +2717,6 @@ AVM1, so nothing is expected from it.
   #2014, as they do in Flash Player 32. See
   [loading AVM1 into AS3](architecture/loading.md). An AS3 SWF
   that AS2 loads runs none of its code.
-- **Modules.** The player compiles AVM1 itself: the IndexedDB module
-  cache and precompiled modules do not take AVM1 modules, though
-  `swf2es compile` writes them.
 - **The compiler.** No structured output, registers for stack slots,
   local variables as `let`s (in a function that names all its variables
   with constants and has no `eval`, `with` or nested function), or
@@ -2753,8 +2750,7 @@ AVM1, so nothing is expected from it.
   has taken the children without a handler of their own by then; a
   reference from before a clip was emptied or filled finds nothing in
   Flash once that clip is renamed, be it before or after, and the clip
-  here; `onLoadProgress` while a SWF streams in, and
-  "LoadNeverCompleted", which a fetch of all or nothing never gives;
+  here; "LoadNeverCompleted", which a load that breaks off gives in Flash;
   `System.useCodepage`'s guess of a file's encoding; and a frame that
   imports, past the first: Flash halts there until the SWF has come (the
   projector), which here comes before the first frame. attachMovie of a
@@ -2806,8 +2802,8 @@ AVM1, so nothing is expected from it.
   are Flash's in the fonts measured ([text.md](architecture/text.md),
   "Device fonts' line heights") and the browser's in others, but for a
   scaled field's, and in SWF 7 `textHeight` counts the last line's leading.
-- **The corpus.** `mixed_avm/` (12 tests, AS3 loading AS2 and the
-  reverse) and `from_gnash/` (404, Gnash's test suite for each class at
-  SWF 5 to 8, many of them Ruffle's known failures) are not run, and the
+- **The corpus.** `from_gnash/` (404 tests, Gnash's test suite for each
+  class at SWF 5 to 8, many of them Ruffle's known failures) is not run,
+  and the
   16 tests with `[approximations]` compare exactly, their tolerance
   unread.

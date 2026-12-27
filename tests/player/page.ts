@@ -43,7 +43,7 @@ import {
 import { RenderView } from "@swf2es/player/scene";
 import { indexedDbModuleCache } from "@swf2es/player-hosts/indexeddb";
 import { chainCaches, precompiledModules } from "@swf2es/player-hosts/precompiled";
-import { webRasterThreads, webWorkerHost } from "@swf2es/player-hosts/workers";
+import { webJpegXrDecode, webRasterThreads, webWorkerHost } from "@swf2es/player-hosts/workers";
 import {
   type Commands,
   DRAW,
@@ -363,6 +363,7 @@ async function scriptingFor(
     allowNetworking = "all",
     install,
     deviceFonts,
+    jpegXrThreads = false,
   }: {
     moduleCache?: ModuleCache | null;
     onCompile?: () => void;
@@ -398,6 +399,8 @@ async function scriptingFor(
     install?: (scripting: Scripting) => void;
     /** What measures and draws its device fonts: the browser by default. */
     deviceFonts?: DeviceFontProvider;
+    /** Its large JPEG XR images decoded on the page's Web Workers. */
+    jpegXrThreads?: boolean;
   } = {},
 ): Promise<Scripting | null> {
   const swf = readSwf(bytes);
@@ -476,6 +479,9 @@ async function scriptingFor(
       : {}),
     // Background workers on Web Workers, which load the packages as serve.ts resolves them for one.
     workerHost: webWorkerHost({ codegen: wasm, url: "/worker/player-hosts/web-worker.js" }),
+    decodeJpegXr: jpegXrThreads
+      ? webJpegXrDecode({ url: "/worker/player-hosts/web-jpegxr-thread.js" })
+      : null,
   });
   install?.(scripting);
   const libraries: Uint8Array[] = await Promise.all(
@@ -3635,6 +3641,7 @@ async function openSwf(
 
     scripting = await scriptingFor(bytes, trace, url, uncaught, {
       moduleCache: cached ? leakCache : null,
+      jpegXrThreads: true,
     });
     const player = new Player(bytes, scripting);
     // Shown on a canvas at twice the stage, its bitmaps at that resolution (leak.ts' bitmaps) or

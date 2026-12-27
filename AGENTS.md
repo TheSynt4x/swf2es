@@ -152,7 +152,8 @@ node tests/player/leak.ts [--loads N] [--snapshots DIR] [--gpu] [mode...]   # lo
                               # Chrome, unloaded or, as a game's gear, dropped (dropped, shared,
                               # churn), or bitmaps shown at the display's resolution dropped
                               # (bitmaps), or rooms of bitmaps drawn into on the GPU left for others
-                              # (rooms: no framebuffer may hold a deleted texture); the heap after a
+                              # (rooms: no framebuffer may hold a deleted texture), or large JPEG
+                              # XR images decoded on Web Workers dropped (images); the heap after a
                               # full collection must stay bounded, and codegen's memory must not
                               # grow (part of pnpm test)
 node tests/player/leak-node.ts [weak|vectors|kept...]   # the same headless in node: weak frame
@@ -262,6 +263,9 @@ node packages/swf2es/build.ts       # the browser build, swf2es: @swf2es/web bun
 node tests/web/cdn.ts               # that folder served as a CDN serves it, from another origin, and
                               # pages that load it by one <script> tag under a CSP: AS3, AVM1 and
                               # Flash Workers on an isolated page in Chrome (part of pnpm test)
+node tests/web/jpegxr.ts            # large JPEG XR images decoded on Web Workers as the SWF plays on,
+                              # and by the page where a policy refuses them or they fail, in Chrome
+                              # (part of pnpm test)
 pnpm --filter @swf2es/desktop fetch-electron   # Electron's binary, once; pnpm install skips it
 pnpm --filter @swf2es/desktop start [--trace] [file.swf]   # the desktop app (apps/desktop), which
                               # npm has as @swf2es/desktop (npx @swf2es/desktop file.swf);

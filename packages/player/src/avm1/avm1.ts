@@ -35,6 +35,7 @@ import {
   type ImageDecoding,
   imageDecoder,
 } from "../bitmap/images.js";
+import { JpegXrThreads } from "../bitmap/jpegxr.js";
 import type { HostClock } from "../clock.js";
 import {
   BitmapObject,
@@ -60,6 +61,7 @@ import {
   defaultStorage,
   type ExternalInterfaceHost,
   type FetchHost,
+  type JpegXrDecode,
   type ModuleCache,
   type Navigate,
   type PlatformCapabilities,
@@ -338,6 +340,8 @@ export interface Avm1Options {
   decodeImage?: ImageDecode | null;
   /** When its SWFs' images are decoded, as Scripting's `imageDecoding`: "load" by default. */
   imageDecoding?: ImageDecoding;
+  /** Decodes the large JPEG XR files loadMovie brings on threads of the host's, as Scripting's. */
+  decodeJpegXr?: JpegXrDecode | null;
   /**
    * The page's ExternalInterface, as AS3's Scripting takes it; without
    * one, ExternalInterface is unavailable. AVM1's callbacks answer the
@@ -622,7 +626,8 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     this.audio = options.audio === undefined ? browserAudioHost() : options.audio;
     const decode = imageDecoder(options);
     this.imagesAtUse = decode === decodeAtUse;
-    this.loads = new MovieLoads(this, decode);
+    const jpegXr = new JpegXrThreads(options.decodeJpegXr ?? null);
+    this.loads = new MovieLoads(this, decode, jpegXr);
     this.capture = new Avm1Capture(this, options.capture ?? null, options.captureSession);
     this.imports = new Avm1Imports(
       (url) => this.readImport(url),

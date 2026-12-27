@@ -635,11 +635,12 @@ copies every fill's commands, the contours' ends, each fill's last contour
 and its rule into one allocation, and `src/render/flatten.zig` flattens
 each contour as the player's JS did, and the fuzzer's still does
 (`tests/fuzz/tessellate.ts`):
-chords within 0.02 px of the curve, at most 256 a curve, at the same
-parametric points, repeated points dropped, a closing point that repeats the
-first dropped, and contours of fewer than three points left out, all in
-strict f64 arithmetic. So the player builds no point arrays for a layer.
-The chords' length takes a plain square root where JS used `Math.hypot`,
+chords within 0.02 px of the curve (`FLATNESS`), or as near as the call's
+`flatness` asks, as the player does for a shape drawn many times its size
+(`scene/fineness.ts`), at most 256 a curve, at the same parametric points,
+repeated points dropped, a closing point that repeats the first dropped, and
+contours of fewer than three points left out, all in strict f64 arithmetic.
+So the player builds no point arrays for a layer. The chords' length takes a plain square root where JS used `Math.hypot`,
 which may differ in the last bit, so a curve whose bend falls within that
 bit of a whole number of chords takes one chord more or fewer. Either is
 within the flatness. Then `layer` runs libtess2 on each fill as
@@ -815,7 +816,7 @@ again by the bands alone, and some of them by the rows; the default test
 suite includes 2,000 fills and 24,000 coverage samples each way by the first
 two. It then flattens
 curved layers, quadratics, cubics, curves of no length and NaN coordinates,
-and checks each fill against a JS flattening tessellated alone: drawn or
+at one flatness and another, and checks each fill against a JS flattening tessellated alone: drawn or
 refused alike, the same geometry bit for bit as JS with plain square roots
 gives, and within the flatness of what `Math.hypot` gives. `zig build
 test` in this folder runs `flatten.zig`'s, `bands.zig`'s, `rows.zig`'s,

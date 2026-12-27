@@ -448,6 +448,22 @@ needs a cross-origin isolated page, which the demo site and the desktop
 app are (see [docs/workers.md](../workers.md)); elsewhere workers pass
 messages, and sharing memory with one throws the error that says so.
 
+JPEG XR images have Web Workers of their own (`player-hosts/jpegxr.ts`),
+whether or not the SWF may have workers: decoding needs no shared memory and
+none of the player, so their script, `web-jpegxr-thread.js` of the same tree,
+loads three modules and jxrlib's (208 KB as the browser build bundles it,
+`jpegxr-worker.js`). The first large image a page's SWFs load starts one, a
+second starts where one comes while the first is at work, and there are never
+more, one alone on a machine of two cores; the players share them. An image
+goes to the one with less to do, its file copied, as the SWF keeps its own,
+and its pixels moved back. Both end ten seconds after the last image.
+`jpegXrWorkerUrl` names another script, started as `workerUrl`'s, or, null,
+none. Where a worker does not start, as under a policy that refuses it, does
+not say within ten seconds that it runs, or stops with images under way, its
+images go back to the page's thread to decode, a line on the console says so,
+and that player asks for no other; none is started again on a page where one
+did not start. `tests/web/jpegxr.ts` plays each of these.
+
 ## ExternalInterface in the page
 
 ExternalInterface (`external.ts`) speaks Flash's protocol, but takes
@@ -579,8 +595,7 @@ An AS3 SWF's scripts see the element's `scale` and `salign` as Stage's
 scaleMode and align, and what they set there places the stage again; in
 noScale the stage is the box's size, and Event.RESIZE follows it.
 
-Not done yet: AVM1 custom context menus are not implemented; a
-`javascript:` URL from navigateToURL never runs, allowed or not; and
+Not done: a `javascript:` URL from navigateToURL never runs, allowed or not; and
 `document[name]`, which found an `<embed>` by its name, does not find
 the element. Nor can a page give the element modules compiled ahead of
 time yet: its only cache is `cache`'s IndexedDB.
