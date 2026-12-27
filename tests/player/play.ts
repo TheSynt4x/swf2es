@@ -68,7 +68,7 @@ export function playsAvm1(swf: Swf): boolean {
  * it: localWithNetwork if its FileAttributes ask for the network, else
  * localWithFile.
  */
-function localSandbox(bytes: Uint8Array): string {
+export function localSandbox(bytes: Uint8Array): string {
   return fileAttributes(bytes) & 0x01 ? "localWithNetwork" : "localWithFile";
 }
 
