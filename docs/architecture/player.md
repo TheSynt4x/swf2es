@@ -356,14 +356,12 @@ mark on what it walks only where a clip due is at or under it, as one
 whose script is yet to run must be found by a round inside its own. Its
 queue is the whole walk's but for the clips not due as it walks, which
 would run nothing there unless a script made them due before their turn:
-a goto does, but from version 10 its cycle runs their script at once. A
-clip of a SWF before version 10, whose gotos run no cycle, is listed by
-every round, due or not, as the whole walk lists it (`listedAlways`): it
-is marked as it is made alive, and its mark stays, so a game that loads
-older asset SWFs walks those clips and what leads to them, not
-everything: with `walk-bench.ts --old 50` (650 such clips) a menu of
-`--orphans 300 --menu 50` went from 58 to 3.5 ms, and with `--old 200`
-(2,600) from 65 to 11 ms. After an overflow and without a stage, rounds
+a goto does, but from version 10 its cycle runs their script at once, and
+before it the script runs after the walk, which passes the clip by
+(`lateGoto`). So a game that loads older asset SWFs pays for the clips that
+have something to run, not for all it shows: with `walk-bench.ts --rigs 50
+--old 160 --gotos 50` (2,080 such clips, none of them due) 50 gotos went
+from 8.7 to 0.1 ms. After an overflow and without a stage, rounds
 walk everything. What is made for a button's states, and the button as
 the clips of the one it shows play again, may be on no list: each round
 visits it after the lists (`Scripting.unstated`), by marks too, so that
