@@ -48,6 +48,10 @@
 //   of the textures before (scripts/LeakRooms.as): no texture let go of may
 //   be held by a framebuffer onto it, which keeps its storage in WebGL.
 //
+// - images: large JPEG XR images from bytes, decoded on the page's Web
+//   Workers as the SWF plays on, some closed or replaced while they are
+//   (scripts/LeakImages.as): their pixels must go with them.
+//
 // And panels a menu shows, each listening for frame and wheel events
 // with methods of its own it never removes, on the stage for a few frames
 // and then forgotten (scripts/LeakPanels.as):
@@ -206,6 +210,7 @@ const abcs = compileScripts([
   { name: "LeakMain", source: main },
   { name: "LeakKept", source: kept },
   "LeakBitmaps",
+  "LeakImages",
   "LeakPanels",
   "LeakRooms",
   { name: "LeakKeptChild", source: keptChild },
@@ -238,6 +243,10 @@ const mainSwf = oneFrame([
 const bitmapsSwf = oneFrame([
   w.doAbc(abcs.get("LeakBitmaps") as Uint8Array, "LeakBitmaps"),
   w.symbolClass([[0, "LeakBitmaps"]]),
+]);
+const imagesSwf = oneFrame([
+  w.doAbc(abcs.get("LeakImages") as Uint8Array, "LeakImages"),
+  w.symbolClass([[0, "LeakImages"]]),
 ]);
 const panelsSwf = oneFrame([
   w.doAbc(abcs.get("LeakPanels") as Uint8Array, "LeakPanels"),
@@ -424,6 +433,7 @@ await withSteppedPage(
       "churn",
       "bitmaps",
       "rooms",
+      "images",
       "weak",
       "strong",
     ]) {
@@ -439,12 +449,17 @@ await withSteppedPage(
       const memories: number[] = [];
       const display: number[] = [];
       const objects: GlObjects[] = [];
+      const buffers: number[] = [];
       let warmed = 0;
       let error: string | null = null;
       const measure = async (n: number) => {
         heaps.push(await page.heap());
         if (mode === "avm1") {
           memories.push(await page.memories());
+        }
+
+        if (mode === "images") {
+          buffers.push(await page.buffers());
         }
 
         warmed ||= performance.now();
@@ -477,9 +492,15 @@ await withSteppedPage(
               ? await page.open(bitmapsSwf, "/leak/bitmaps.swf", cached, "display")
               : mode === "rooms"
                 ? await page.open(roomsSwf, `/leak/rooms.swf?side=${side}`, cached, "stage")
-                : mode === "weak" || mode === "strong"
-                  ? await page.open(panelsSwf, `/leak/panels.swf?mode=${mode}`, cached)
-                  : await page.open(gearSwf, `/leak/gear.swf?mode=${mode}&kinds=${KINDS}`, cached);
+                : mode === "images"
+                  ? await page.open(imagesSwf, "/leak/images.swf", cached)
+                  : mode === "weak" || mode === "strong"
+                    ? await page.open(panelsSwf, `/leak/panels.swf?mode=${mode}`, cached)
+                    : await page.open(
+                        gearSwf,
+                        `/leak/gear.swf?mode=${mode}&kinds=${KINDS}`,
+                        cached,
+                      );
         for (const n of [WARM, LOADS]) {
           if (error) {
             break;
@@ -524,8 +545,9 @@ await withSteppedPage(
       const memoriesOk = memories.length < 2 || memories[1] <= memories[0];
       // At most the cards on the stage and those just off it: none of those collected.
       const displayOk = display.length < 2 || display[1] <= display[0];
+      const buffersOk = buffers.length < 2 || (buffers[1] - buffers[0]) / loads <= BOUND;
       const objectsOk = mode !== "rooms" || (objects.length === 2 && objects.every((o) => !o.held));
-      failed ||= !ok || !codegenOk || !memoriesOk || !displayOk || !objectsOk;
+      failed ||= !ok || !codegenOk || !memoriesOk || !displayOk || !buffersOk || !objectsOk;
       console.log(
         `${mode}: heap ${mb(heaps[0])} after ${WARM} loads, ${mb(heaps[1])} after ${LOADS}, ` +
           `${(perLoad / 1024).toFixed(1)} KB a load${ok ? "" : mode === "strong" ? ` (less than ${PANEL / 1024} KB: let go of)` : ` (more than ${BOUND / 1024} KB)`}; ` +
@@ -538,6 +560,9 @@ await withSteppedPage(
             : "") +
           (display.length
             ? `bitmaps at display resolution ${mb(display[0])} to ${mb(display[1])}${displayOk ? "" : " (grew)"}; `
+            : "") +
+          (buffers.length
+            ? `ArrayBuffers ${mb(buffers[0])} to ${mb(buffers[1])}${buffersOk ? "" : " (grew)"}; `
             : "") +
           objects
             .map(
