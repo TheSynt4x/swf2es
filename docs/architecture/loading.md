@@ -46,8 +46,8 @@ query (Ruffle passes that on). A `LoaderContext`'s `parameters` take the place o
 query from the call on, and a value in them that is not a String, null
 included, is refused at the call with `IllegalOperationError` #2196. An
 unload leaves none (the `loader-parameters` case and the node tests).
-The player's AVM1 has no variables yet, so an AVM1 root's `_root`
-variables get no flashvars.
+An AVM1 movie's `_root` has its URL's query as variables, but not a
+`LoaderContext`'s `parameters`.
 
 The order is Flash's, traced by adl (the `loads` case; the Flash Player
 traces in Ruffle's corpus agree where they overlap). `loadBytes` tells

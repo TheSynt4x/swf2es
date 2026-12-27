@@ -696,9 +696,8 @@ for timing and memory accounting details.
 
 ### Stage3D
 
-SWFs that ask for a Context3D get one, on the built-in WebGL 2 backend.
-Up to 0.1.73 a page had to turn Stage3D on, with
-`configure({ stage3D: true })`.
+SWFs that ask for a Context3D get one, on the built-in WebGL 2 backend,
+with nothing to turn on.
 
 The backend loads at a SWF's first `requestContext3D`, from the same build
 and version as the element (a chunk of the browser build, or a dynamic
