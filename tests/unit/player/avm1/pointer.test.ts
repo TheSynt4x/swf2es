@@ -364,6 +364,111 @@ test("what is hidden in a clip's hitArea takes a press, in the clip itself not, 
   }
 });
 
+test("a hitArea that is gone leaves its clip its own drawing, unless another took its path, as in Flash", async () => {
+  // Each clip draws 50 wide and names an area 100 wide in its place, but where said.
+  const movie = await play(`
+    function box(c, right) { c.beginFill(0, 100); c.lineTo(right, 0); c.lineTo(right, 24); c.lineTo(0, 24); c.lineTo(0, 0); c.endFill(); }
+    var names = ["gone", "again", "fieldGone", "path", "emptied", "fieldMask"];
+    for (var i = 0; i < names.length; i++) {
+      var c = _root.createEmptyMovieClip(names[i], i + 10);
+      c._y = i * 30;
+      c.onPress = function() { trace("press " + this._name); };
+      box(c, 50);
+      if (names[i] == "fieldGone" || names[i] == "fieldMask") {
+        _root.createTextField("a" + i, i + 50, 0, i * 30, 100, 24);
+        _root["a" + i].selectable = false;
+      } else {
+        box(_root.createEmptyMovieClip("a" + i, i + 50), 100);
+        _root["a" + i]._y = i * 30;
+      }
+      c.hitArea = _root["a" + i];
+    }
+    a0.removeMovieClip();
+    a1.removeMovieClip();
+    box(_root.createEmptyMovieClip("a1", 51), 40);
+    a1._x = 60;
+    a1._y = 30;
+    a2.removeTextField();
+    _root["path"].hitArea = "a3";
+    a4.unloadMovie();
+    var masked = _root.createEmptyMovieClip("masked", 90);
+    trace(masked.setMask(a5));
+    stop();`);
+  try {
+    assert.deepEqual(take(movie), ["true"]);
+    movie.player.tick();
+    const press = (x: number, i: number) => {
+      const at = { x, y: i * 30 + 10 };
+      movie.player.pointer?.handle("move", at);
+      movie.player.pointer?.handle("down", { ...at, button: 0 });
+      movie.player.pointer?.handle("up", { ...at, button: 0 });
+      movie.player.tick();
+      return take(movie).join();
+    };
+    assert.deepEqual(
+      [0, 1, 2, 3, 4, 5].map((i) => [press(25, i), press(80, i)]),
+      [
+        ["press gone", ""],
+        ["", "press again"],
+        ["press fieldGone", ""],
+        ["press path", ""],
+        ["", ""],
+        ["press fieldMask", "press fieldMask"],
+      ],
+    );
+  } finally {
+    movie.player.destroy();
+  }
+});
+
+test("_droptarget changes after a move's handlers and a frame's scripts, not as a drag starts or stops, as in Flash", async () => {
+  // As Flash Player 32 traced it: two boxes, 200 wide, 80 apart, and a clip dragged over them.
+  const movie = await play(`
+    function box(c, right, bottom) { c.beginFill(0, 100); c.lineTo(right, 0); c.lineTo(right, bottom); c.lineTo(0, bottom); c.lineTo(0, 0); c.endFill(); }
+    var under = _root.createEmptyMovieClip("under", 1);
+    box(under, 200, 100);
+    var over = _root.createEmptyMovieClip("over", 2);
+    box(over, 200, 100);
+    over._x = 280;
+    var d = _root.createEmptyMovieClip("d", 3);
+    box(d, 20, 20);
+    d._x = 40;
+    d._y = 20;
+    var on = false;
+    d.onPress = function() {
+      this.startDrag(false);
+      on = true;
+      trace("started " + this._droptarget);
+    };
+    d.onRelease = function() {
+      this.stopDrag();
+      on = false;
+      trace("stopped " + this._droptarget);
+    };
+    _root.onMouseMove = function() { if (on) { trace("move " + d._droptarget); } };
+    _root.onEnterFrame = function() { if (on) { trace("frame " + d._droptarget); } };`);
+  try {
+    const { pointer } = movie.player;
+    assert.ok(pointer);
+    movie.player.tick();
+    pointer.handle("move", { x: 45, y: 25 });
+    pointer.handle("down", { x: 45, y: 25, button: 0 });
+    movie.player.tick();
+    movie.player.tick();
+    assert.deepEqual(take(movie), ["started ", "frame ", "frame /under"]);
+    pointer.handle("move", { x: 230, y: 30 });
+    movie.player.tick();
+    assert.deepEqual(take(movie), ["move /under", "frame "]);
+    pointer.handle("move", { x: 330, y: 30 });
+    movie.player.tick();
+    assert.deepEqual(take(movie), ["move ", "frame /over"]);
+    pointer.handle("up", { x: 330, y: 30, button: 0 });
+    assert.deepEqual(take(movie), ["stopped /over"]);
+  } finally {
+    movie.player.destroy();
+  }
+});
+
 test("_droptarget names the innermost clip or text field under the pointer, in a button too", async () => {
   const movie = await play(`
     var a = _root.createEmptyMovieClip("a", 1);
