@@ -30,8 +30,6 @@ links; how much of AS3 and Flash's behaviour it matches, in
 
 ## Next
 
-- **Embedded video in VP6,** with and without alpha; Sorenson H.263 plays
-  ([embedded video](architecture/bitmaps.md#embedded-video), #1699).
 - **API documentation** on the site, generated from what the code
   declares: the packages' types, and the classes of `flash.*` the player
   has, with what each is missing.
@@ -55,7 +53,7 @@ Each waits for a profile, a case or a user that asks for it:
   differ from the stage's, which `tests/player/filter-coverage.ts`
   allows a quarter of a pixel's coverage for.
 - **NetStream playback:** H.264 through WebCodecs, the older codecs by
-  the decoders embedded video brings.
+  embedded video's decoders.
 - **The compiler's measured candidates,** after its baseline of #30–#33
   ([benchmarks.md](benchmarks.md#what-changed-and-why)):
   verification's IR kept from the first walk, where its second pass is
@@ -109,4 +107,6 @@ order:
 - AIR applications, in the desktop app and in a page;
 - a movie's objects read, called and hooked
   [from the page](guide.md#scripting-a-movie), AS3's and AVM1's;
-- gamepads, printing, and the camera and microphone.
+- gamepads, printing, and the camera and microphone;
+- [video in a SWF's own timeline](architecture/bitmaps.md#embedded-video),
+  Sorenson H.263 and VP6 (#1699).
