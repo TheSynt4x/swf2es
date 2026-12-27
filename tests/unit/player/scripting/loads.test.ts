@@ -1130,8 +1130,12 @@ function avm1Movie(source: string): Uint8Array {
   });
 }
 
-/** What scripts/LoadedAvm1Root.as and HOSTED_ROOT trace in 16 frames under a root of `version`. */
-async function hostedRoot(version: number): Promise<string[]> {
+/** What scripts/LoadedAvm1Root.as and `root`, its movie, trace in 16 frames under a root of `version`. */
+async function hostedRoot(
+  version: number,
+  root = HOSTED_ROOT,
+  child = 'trace("child " + _root + " " + _parent);',
+): Promise<string[]> {
   const lines: string[] = [];
   const scripting = new Scripting(await createCodegen(wasm), {
     print: (line) => lines.push(line),
@@ -1145,9 +1149,9 @@ async function hostedRoot(version: number): Promise<string[]> {
       }
 
       const source = url.endsWith("root.swf")
-        ? HOSTED_ROOT
+        ? root
         : url.endsWith("child.swf")
-          ? 'trace("child " + _root + " " + _parent);'
+          ? child
           : 'trace("level " + this);';
       return { bytes: avm1Movie(source), status: 200, headers: [] };
     },
@@ -1191,6 +1195,67 @@ test("a loaded AVM1 movie's root is _root, with no levels, as Flash names them",
     // looked at (also the corpus's mixed_avm/avm2_loads_avm1_v10).
     "as3:addChild error 2180, error 2180 1 1",
   ]);
+});
+
+test("a step _root of a path in a movie an AS3 Loader holds is the movie's root, whatever clip locks it", {
+  skip,
+}, async () => {
+  // As Flash Player 32's projector traced it: `_root` alone, a `/` first and
+  // what comes after a `this` are the locked root.
+  const lines = await hostedRoot(
+    10,
+    `num = "real";
+createEmptyMovieClip("c", 3);
+c.w = "real";
+c._x = 10;
+createEmptyMovieClip("g", 5);
+g.num = "lock";
+g.createEmptyMovieClip("c", 3);
+g.c.w = "lock";
+g.c._x = 20;
+g.createEmptyMovieClip("load", 1);
+g._lockroot = true;
+g.load.loadMovie("child.swf");`,
+    `this.num = "own";
+createEmptyMovieClip("b", 1);
+b.num = "b";
+function all(names) {
+  var s = "";
+  for (var i = 0; i < names.length; i++) {
+    s += " " + eval(names[i]);
+  }
+  return s;
+}
+trace("root " + _root + " " + _root.num + " " + this._root.num + " " + b._root.num + all(["_root", "this._root", "b._root"]));
+trace("dots" + all(["_root.num", "_root:num", "_root.c.w", "_root.c", "_root._root.num", "b._root.num", "_parent._root.num", "_root.g.load.b.num"]));
+trace("slashes" + all(["_root/c:w", "_root/c", "../_root:num", "/_root:num"]));
+trace("locked" + all(["/:num", "/c:w", "/c", "this._root.num", "this/_root:num", "this.b._root.num"]));
+trace("found again " + eval(String(b) + ".num") + " " + eval(targetPath(b) + ".num") + " " + eval(b._target + ":num"));
+trace("properties " + getProperty("_root.c", _x) + " " + getProperty("_root/c", _x) + " " + getProperty("/c", _x) + " " + getProperty("b._root", _x));
+set("_root.set", "dots");
+set("/:set", "slash");
+trace("set " + eval("_root.set") + " " + _root.set);
+tellTarget("_root.c") {
+  told = w;
+}
+tellTarget("/c") {
+  told = w;
+}
+trace("told " + eval("_root.c.told") + " " + _root.c.told);`,
+  );
+  assert.deepEqual(
+    lines.filter((line) => !line.startsWith("as3:")),
+    [
+      "root _root.g lock lock lock _root.g _root.g _root.g",
+      "dots real real real _root.c real real real b",
+      "slashes real _root.c real real",
+      "locked lock lock _root.g.c lock lock lock",
+      "found again b b b",
+      "properties 10 10 20 0",
+      "set dots slash",
+      "told real lock",
+    ],
+  );
 });
 
 test("a root of SWF 9 moves a loaded AVM1 movie out of its Loader", { skip }, async () => {
