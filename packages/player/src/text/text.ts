@@ -125,8 +125,8 @@ function same(a: CharFormat, b: CharFormat): boolean {
   );
 }
 
-/** A paragraph break carries its paragraph's layout and the last FONT, SPAN or styled block's character format. */
-function paragraphEnd(font: CharFormat, paragraph: CharFormat): CharFormat {
+/** The character format `font` with the layout of `paragraph`. */
+export function inParagraph(font: CharFormat, paragraph: CharFormat): CharFormat {
   if (
     font.align === paragraph.align &&
     font.leftMargin === paragraph.leftMargin &&
@@ -241,12 +241,20 @@ export class TextModel {
     this.changed?.();
   }
 
+  /** The default `format`, kept where it is the same, for a layout to stay current. */
+  adoptDefault(format: CharFormat): void {
+    if (!same(format, this.fallback)) {
+      this.defaultFormat = format;
+    }
+  }
+
   /**
-   * `text` in place of [begin, end), as replaceText and appendText put it:
-   * in the format of the character before, else of the one it replaces,
-   * else the default.
+   * `text` in place of [begin, end), as typed: in the format of the
+   * character before, else of the one it replaces, else the default; or, a
+   * script's, in `given`.
    */
-  replace(begin: number, end: number, text: string, scripted = false): void {
+  replace(begin: number, end: number, text: string, given: CharFormat | null = null): void {
+    const scripted = given !== null;
     this.revision++;
     const inserted = normalize(text);
     if (this.literalReturns || (scripted && text.includes("\r"))) {
@@ -258,7 +266,7 @@ export class TextModel {
       this.literalReturns = source.includes("\r") ? { source } : null;
     }
 
-    const format = this.formats[begin - 1] ?? this.formats[begin] ?? this.defaultFormat;
+    const format = given ?? this.formats[begin - 1] ?? this.formats[begin] ?? this.defaultFormat;
     this.mayHaveLinks ||= !!format.url;
     this.text = this.text.slice(0, begin) + inserted + this.text.slice(end);
     // Not splice with the formats spread: a long text would be more arguments than a call takes.
@@ -571,7 +579,9 @@ export class TextModel {
           }
 
           if (multiline || !matches) {
-            const end = paragraphEnd(lastFont, top());
+            // A paragraph break carries its paragraph's layout and the last FONT, SPAN
+            // or styled block's character format.
+            const end = inParagraph(lastFont, top());
             if (multiline) {
               add("\n", end);
             }

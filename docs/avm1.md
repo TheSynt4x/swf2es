@@ -1076,7 +1076,10 @@ undefined. Each field is a broadcaster that hears itself first.
 of range -2^31, before it wrapped. `createTextField` makes a field in
 whole pixels, which only a SWF 8 gets back; `_width` and `_height` set a
 field's own size in whole twips, whatever its scale. Setting the text or
-HTML a field already has changes nothing, its formats included.
+HTML a field already has changes nothing, its formats included, unless
+`setNewTextFormat` came between. The default format after `replaceText`,
+`replaceSel` and a selection is in
+[text.md](architecture/text.md).
 `TextField.StyleSheet` keeps each style copied in `_css` and its
 TextFormat in `_styles`; a field with a sheet reads its text as HTML
 styled by it and gives back the HTML as set, and a new sheet styles that

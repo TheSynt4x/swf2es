@@ -137,11 +137,12 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
 
     const b = from === -1 ? 0 : from;
     const e = to === -1 ? b + 1 : to;
-    if (b < 0 || b >= length || e <= 0 || e < b || e > length) {
+    if (b < 0 || b >= length || e <= 0 || e > length) {
       throw s.rt.error("RangeError", 2006);
     }
 
-    return [b, e];
+    // One that ends before it begins is empty (Flash Player 32).
+    return [b, Math.max(b, e)];
   };
   const choice = (v: Value, allowed: string[], name: string): string => {
     const value = s.rt.toString(v);
@@ -301,7 +302,7 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
 
       const field = this.$display;
       const text = s.rt.toString(v);
-      if (!field.defaultFormatPending && field.model.samePlainText(text)) {
+      if (!field.retakesDefault && field.model.samePlainText(text)) {
         return;
       }
 
@@ -348,6 +349,7 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
       }
 
       field.defaultFormatPending = false;
+      field.resetHtmlDefault();
       field.model.setHtml(html, field.multiline, s.trimTrailingHtmlBreak, null, legacyFontCap);
       htmlMoves(field);
       changed(this);
@@ -359,8 +361,12 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
       return this.$display.model.visibleText.replaceAll("\r", "\n");
     }
     appendText(v: Value): void {
+      if (this.$display.styleSheet) {
+        throw s.rt.error("Error", 2009);
+      }
+
       const model = this.$display.model;
-      model.replace(model.text.length, model.text.length, s.rt.toString(v), true);
+      this.$display.replaceText(model.text.length, model.text.length, s.rt.toString(v));
       // An input field keeps its selection; another's caret follows the text.
       if (this.$display.type !== "input") {
         caretAtEnd(this.$display);
@@ -377,7 +383,7 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
       const b = Math.max(0, Math.min(model.text.length, s.rt.toInt(begin)));
       const e = Math.max(b, Math.min(model.text.length, s.rt.toInt(end)));
       const text = s.rt.toString(v);
-      model.replace(b, e, text, true);
+      this.$display.replaceText(b, e, text);
       // An input field keeps its selection; another's caret follows what came
       // in. Either is scrolled to where it went in (adl).
       if (this.$display.type !== "input") {
@@ -414,9 +420,8 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
         throw s.rt.error("Error", 2009);
       }
 
-      const model = this.$display.model;
-      model.defaultFormat = applied(model.defaultFormat, fieldFormat(v as AsObject));
-      this.$display.defaultFormatPending = true;
+      const field = this.$display;
+      field.setDefault(applied(field.model.defaultFormat, fieldFormat(v as AsObject)));
     }
     getTextFormat(begin: Value = -1, end: Value = -1): Value {
       const field = this.$display;
@@ -743,7 +748,7 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
       return this.$display.caret;
     }
     setSelection(begin: Value, end: Value): void {
-      this.$display.select(s.rt.toInt(begin), s.rt.toInt(end));
+      this.$display.selectByScript(s.rt.toInt(begin), s.rt.toInt(end));
     }
     /** The selection replaced, as typing would, and the caret after what came in. */
     replaceSelectedText(v: Value): void {
@@ -752,9 +757,12 @@ export function textFieldNatives(s: Scripting): avm2.Natives {
       }
 
       const field = this.$display;
-      const [begin, end] = field.selection;
       const text = s.rt.toString(v);
-      field.model.replace(begin, end, text, true);
+      const begin = field.replaceSelected(text, field.focused);
+      if (begin === null) {
+        return;
+      }
+
       // Scrolled to where it went in, not to the caret after it (adl).
       field.select(begin + text.length, begin + text.length, begin);
       changed(this);

@@ -8,11 +8,36 @@ each with its own format, and a default format, Flash's Times New Roman
 12 for a new field and the tag's for a timeline's (its font's name from
 the DefineFont2 or 3 it names, its height, colour, alignment, margins,
 indent and leading; the indent is signed, as Flash reads it, though the
-specification has it unsigned). `text` and `htmlText` set the text in
-the default format; `appendText` and `replaceText` put theirs in the
-format of the character before; `getTextFormat` of a range gives null
+specification has it unsigned). `getTextFormat` of a range gives null
 for what its characters differ in, and `setTextFormat` sets what a
 TextFormat sets.
+
+`text` sets the text in the default format. The text a field has already,
+set again, keeps its formats, unless a script has set the default since
+or the field's caret is past its start. A script's edits write in, and
+leave, a default of their own (Flash Player 32's, in
+`default-formats.test.ts` and AVM1's `TextField.test.ts`):
+
+- `replaceText` writes in the format of the character after what it
+  replaces, else the default. With nothing replaced, AS3 takes the
+  character before, as `appendText` does, and AVM1 the one after. The
+  first character's format is then the default, unless the edit was at
+  the text's start.
+- `setSelection` in a focused field makes the default what typing there
+  would write, which `replaceSelectedText` and `replaceSel` write in. In
+  a field without the focus they go to a caret of its own, at first at
+  the start, which `setSelection` does not move.
+- In AVM1 the default keeps its alignment, margins and bullet through
+  all of these.
+
+Flash also does this as a field loses the focus and as the user moves the
+caret; the player does not.
+
+AS3's `htmlText` reads HTML in the default a script set, whatever its
+edits have made of the default since, and goes back to it. This is adl's;
+Flash Player 32 goes back to the format the field was made with. A placed
+field's HTML has its tag's font, size and color, and the tag's layout
+where it has one, whatever a script set.
 AVM1 reads authored HTML with the tag's font, size and color. The HTML
 supplies bold and italic. Before SWF 8 the default alignment resets to left.
 From SWF 8 a tag with layout restores its alignment and margins, while a
@@ -50,8 +75,8 @@ read as Flash reads it (`text/css.ts`, Ruffle's CssStream: selectors
 lower-cased, property names camel-cased, and on any of the few errors
 Flash finds the whole sheet ignored), a colour is `#` and at most six hex
 digits or 0, and the generic font families are Flash's device fonts. A
-field with a sheet reads `text` as HTML too, refuses `replaceText` and
-`replaceSelectedText` with #2009, gives `htmlText` back as it
+field with a sheet reads `text` as HTML too, refuses `appendText`,
+`replaceText` and `replaceSelectedText` with #2009, gives `htmlText` back as it
 was set, and does not read the same HTML again; each tag takes its tag's
 style, a link `a:link`'s, then its class's. A tag of the sheet's own is a
 block, ending its line when closed by its name, unless its style makes it

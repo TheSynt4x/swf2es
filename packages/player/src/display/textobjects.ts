@@ -14,7 +14,7 @@ import {
   TWIPS,
 } from "../text/layout.js";
 import { placeGlyphs, type StaticGlyphs } from "../text/static.js";
-import { type CharFormat, TextModel } from "../text/text.js";
+import { type CharFormat, inParagraph, TextModel } from "../text/text.js";
 import { CONTENT, DisplayObject } from "./displayobject.js";
 import { halfEven } from "./geometry.js";
 import type { Character, Library, StaticTextCharacter, TextCharacter } from "./timeline.js";
@@ -194,8 +194,14 @@ export class TextObject extends DisplayObject {
   styleSheet: avm2.AsObject | null = null;
   /** Under a sheet, the HTML a script last set, which htmlText gives back as it was set. */
   htmlSource: string | null = null;
-  /** Setting AS3 defaultTextFormat makes the next whole-text assignment apply it, even to equal text. */
+  /** A script set the default format, which the next whole text set takes, even the text it has. */
   defaultFormatPending = false;
+  /** The default format it was made with. */
+  private readonly initialFormat: CharFormat;
+  /** The default as a script set it, which AS3's HTML goes back to; null where its edits have left it so. */
+  private scriptedDefault: CharFormat | null = null;
+  /** The caret of a field without the focus, which only replaceSel and replaceSelectedText move (adl). */
+  private insertsAt = 0;
   /** Under a sheet, its HTML styled again, as a change to the sheet asks. */
   restyle: (() => void) | null = null;
 
@@ -211,6 +217,7 @@ export class TextObject extends DisplayObject {
     this.model = new TextModel(swfVersion || 8, library?.avm1?.legacyHtmlFontCap);
     this.model.changed = this.textChanged;
     this.character = definition;
+    this.initialFormat = this.model.defaultFormat;
     const edit = definition?.definition;
     if (!edit) {
       return;
@@ -244,12 +251,13 @@ export class TextObject extends DisplayObject {
     const font =
       definition.font ?? (fontClass === null ? null : (library?.classFont?.(fontClass) ?? null));
     const color = edit.color;
+    // HTML says for itself what is bold or italic.
     const legacyHtml = !!library?.actions && edit.html;
     this.model.defaultFormat = {
       ...this.model.defaultFormat,
       font: font?.name ?? fontClass ?? this.model.defaultFormat.font,
-      bold: !legacyHtml && (font?.bold ?? false),
-      italic: !legacyHtml && (font?.italic ?? false),
+      bold: !edit.html && (font?.bold ?? false),
+      italic: !edit.html && (font?.italic ?? false),
       size: edit.fontHeight === null ? 12 : edit.fontHeight / 20,
       // RGBA as the tag stores it.
       color:
@@ -260,6 +268,7 @@ export class TextObject extends DisplayObject {
       indent: edit.indent / 20,
       leading: edit.leading / 20,
     };
+    this.initialFormat = this.model.defaultFormat;
     if (!initialText) {
       this.model.setText("");
     } else if (edit.html) {
@@ -556,6 +565,122 @@ export class TextObject extends DisplayObject {
   get selection(): [number, number] {
     const [anchor, caret] = [this.anchor, this.caret];
     return anchor <= caret ? [anchor, caret] : [caret, anchor];
+  }
+
+  /** Its selection as a script sets it, and the default format as that leaves it: what would be typed over it. */
+  selectByScript(anchor: number, caret: number): void {
+    this.select(anchor, caret);
+    const [begin, end] = this.selection;
+    if (this.focused) {
+      this.model.adoptDefault(this.formatOver(begin, end));
+    } else if (end > 0) {
+      this.edited(end);
+    }
+  }
+
+  /**
+   * A script's replaceText, or its appendText, as Flash Player 32 has it:
+   * in the format of the character after what goes, or in AS3 with nothing
+   * going of the one before, the default at the start or past the end. The
+   * first character's is the default after it, unless it was at the start.
+   */
+  replaceText(begin: number, end: number, text: string): void {
+    const format = end === 0 ? this.model.defaultFormat : this.formatOver(begin, end);
+    this.model.replace(begin, end, text, format);
+    this.edited(end);
+  }
+
+  /**
+   * The selection replaced by a script's replaceSel or replaceSelectedText,
+   * or `text` put where a field without one takes it, which `selected`
+   * tells; the default is the format it goes in, or in an AVM1 field
+   * without a selection the next character's. Where it went in is returned,
+   * or null where nothing did nor went.
+   */
+  replaceSelected(text: string, selected: boolean): number | null {
+    const at = Math.min(this.insertsAt, this.model.text.length);
+    const [begin, end] = selected ? this.selection : [at, at];
+    const format = selected ? this.formatOver(begin, end) : this.model.defaultFormat;
+    this.insertsAt = this.focused ? 0 : begin + text.length;
+    if (text === "" && begin === end) {
+      return null;
+    }
+
+    this.model.replace(begin, end, text, format);
+    const after = begin + text.length;
+    this.editDefault(selected || this.avm1 === null ? format : this.formatOver(after, after));
+    return begin;
+  }
+
+  /**
+   * Whether the text it has, set again, takes the default format: a script
+   * set that since, or its caret is past the text's start (Flash Player 32).
+   */
+  get retakesDefault(): boolean {
+    return this.defaultFormatPending || (this.focused ? this.selection[1] : this.insertsAt) > 0;
+  }
+
+  /** The default after a script's edit, or its selection in a field without the focus, that ended at `end`. */
+  private edited(end: number): void {
+    const { formats, defaultFormat } = this.model;
+    if (end > 0 && formats.length > 0) {
+      this.editDefault(this.avm1 === null ? formats[0] : inParagraph(formats[0], defaultFormat));
+    }
+  }
+
+  private editDefault(format: CharFormat): void {
+    this.scriptedDefault ??= this.model.defaultFormat;
+    this.model.adoptDefault(format);
+  }
+
+  /** What a script's text over [begin, end) is written in: an AVM1 field's keeps the default's paragraph. */
+  private formatOver(begin: number, end: number): CharFormat {
+    const { formats, defaultFormat } = this.model;
+    const format = formats[this.avm1 === null && begin === end ? begin - 1 : end];
+    if (format === undefined) {
+      return defaultFormat;
+    }
+
+    return this.avm1 === null ? format : inParagraph(format, defaultFormat);
+  }
+
+  /** AS3's defaultTextFormat, set. */
+  setDefault(format: CharFormat): void {
+    this.model.defaultFormat = format;
+    this.scriptedDefault = null;
+    this.defaultFormatPending = true;
+  }
+
+  /**
+   * The default as AS3's htmlText reads HTML in it, and leaves it: as a
+   * script set it, whatever its edits made of it, but a placed field's
+   * font, size and colour, and the layout its tag gives, are the tag's.
+   */
+  resetHtmlDefault(): void {
+    const initial = this.initialFormat;
+    let format: CharFormat = { ...(this.scriptedDefault ?? this.model.defaultFormat), url: "" };
+    this.scriptedDefault = null;
+    const edit = this.definition?.definition;
+    if (edit) {
+      format = { ...format, size: initial.size, color: initial.color, target: "" };
+      if (edit.fontId !== null) {
+        format = {
+          ...format,
+          font: initial.font,
+          bold: false,
+          italic: false,
+          underline: false,
+          kerning: false,
+        };
+      }
+
+      if (edit.hasLayout) {
+        const { align, leftMargin, rightMargin, indent, leading } = initial;
+        format = { ...format, align, leftMargin, rightMargin, indent, leading };
+      }
+    }
+
+    this.model.adoptDefault(format);
   }
 
   /**

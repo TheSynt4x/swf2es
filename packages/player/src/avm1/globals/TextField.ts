@@ -146,13 +146,15 @@ function parseHtml(field: TextObject, html: string): void {
 
 /**
  * `field`'s text set: as HTML under a style sheet. The text it has already
- * changes nothing, its formats included (Ruffle's set_text).
+ * changes nothing, its formats included, unless they are to take the
+ * default (retakesDefault).
  */
 function setText(field: TextObject, text: string): void {
-  if (field.model.samePlainText(text)) {
+  if (!field.retakesDefault && field.model.samePlainText(text)) {
     return;
   }
 
+  field.defaultFormatPending = false;
   if (stateOf(field).styleSheet !== undefined) {
     resetHtmlFormat(field);
     parseHtml(field, text);
@@ -165,7 +167,8 @@ function setText(field: TextObject, text: string): void {
 
 /**
  * `field`'s text set as HTML, as htmlText and a bound variable set it, in
- * a field not HTML as its text. The HTML it has already changes nothing.
+ * a field not HTML as its text. The HTML it has already changes nothing,
+ * as its text.
  */
 export function setHtmlText(field: TextObject, html: string): void {
   if (!isHtml(field)) {
@@ -173,10 +176,12 @@ export function setHtmlText(field: TextObject, html: string): void {
     return;
   }
 
-  if (!resetHtmlFormat(field) && html === htmlTextOf(field)) {
+  const reset = resetHtmlFormat(field);
+  if (!reset && !field.defaultFormatPending && html === htmlTextOf(field)) {
     return;
   }
 
+  field.defaultFormatPending = false;
   parseHtml(field, html);
   changed(field);
 }
@@ -190,8 +195,8 @@ export function htmlTextOf(field: TextObject): string {
   return field.htmlSource ?? field.model.toHtml();
 }
 
-/** An index as Rust's `as usize` makes a u32 of a value: wrapped to 32 bits. */
-const indexOf = (v: Value, version: number) => avm1.toNumber(v, version) >>> 0;
+/** An index as Flash Player 32 takes one: wrapped to a signed 32 bits, a negative one before the text. */
+const indexOf = (v: Value, version: number) => avm1.toNumber(v, version) | 0;
 
 /** A colour as Flash keeps one: 24 bits of a u32. */
 const rgbOf = (v: Value, version: number) => (avm1.toNumber(v, version) >>> 0) & 0xffffff;
@@ -274,9 +279,12 @@ export function textFieldClass(host: TextFieldHost): {
   method("replaceSel", avm1.VERSION_6, (field, args, version) => {
     const text = avm1.stringOf(args[0], version);
     const state = stateOf(field);
-    const [begin, end] = state.selected ? field.selection : [0, 0];
+    const begin = field.replaceSelected(text, state.selected);
+    if (begin === null) {
+      return undefined;
+    }
+
     state.selected = true;
-    field.model.replace(begin, end, text, true);
     // Scrolled to where it went in, not to the caret after it (Flash Player).
     field.select(begin + text.length, begin + text.length, begin);
     changed(field);
@@ -285,15 +293,16 @@ export function textFieldClass(host: TextFieldHost): {
   });
   // [begin, end), one character from begin, or the whole text.
   method("getTextFormat", avm1.VERSION_6, (field, args, version) => {
-    const length = field.model.text.length;
     let begin = 0;
-    let end = length;
+    let end = 0x7fffffff;
     if (args.length > 0) {
       begin = indexOf(args[0], version);
       end = args.length > 1 ? indexOf(args[1], version) : begin + 1;
     }
 
-    end = Math.min(end, length);
+    // Of the text as the arguments' valueOf left it.
+    begin = Math.max(0, begin);
+    end = Math.min(end, field.model.text.length);
     if (begin >= end) {
       return textFormat(emptyFormat(), version);
     }
@@ -301,16 +310,26 @@ export function textFieldClass(host: TextFieldHost): {
     return textFormat(field.model.formatOf(begin, end), version);
   });
   method("setTextFormat", avm1.VERSION_6, (field, args, version) => {
-    const length = field.model.text.length;
     let begin = 0;
-    let end = length;
+    let end = 0x7fffffff;
     let format: Value;
+    let thrown: avm1.Avm1Throw | null = null;
     if (args.length >= 3) {
       begin = indexOf(args[0], version);
       end = indexOf(args[1], version);
       format = args[2];
     } else if (args.length === 2) {
-      begin = indexOf(args[0], version);
+      // Flash Player 32 goes on with 0 for an index whose valueOf throws, and throws at the end.
+      try {
+        begin = indexOf(args[0], version);
+      } catch (e) {
+        if (!(e instanceof avm1.Avm1Throw)) {
+          throw e;
+        }
+
+        thrown = e;
+      }
+
       end = begin + 1;
       format = args[1];
     } else if (args.length === 1) {
@@ -320,10 +339,15 @@ export function textFieldClass(host: TextFieldHost): {
     }
 
     const change = formatOf(format);
-    end = Math.min(end, length);
+    begin = Math.max(0, begin);
+    end = Math.min(end, field.model.text.length);
     if (change !== null && begin < end) {
       field.model.setFormat(change, begin, end);
       changed(field);
+    }
+
+    if (thrown !== null) {
+      throw thrown;
     }
 
     return undefined;
@@ -339,6 +363,7 @@ export function textFieldClass(host: TextFieldHost): {
     const change = formatOf(args[0]);
     if (change !== null) {
       field.model.defaultFormat = applied(field.model.defaultFormat, change);
+      field.defaultFormatPending = true;
     }
 
     return undefined;
@@ -357,7 +382,8 @@ export function textFieldClass(host: TextFieldHost): {
       return undefined;
     }
 
-    model.replace(Math.min(from, model.text.length), Math.min(to, model.text.length), text, true);
+    const { length } = model.text;
+    field.replaceText(Math.min(from, length), Math.min(to, length), text);
     // Scrolled back to its start, as adl does.
     field.scrollV = 1;
     field.scrollH = 0;
