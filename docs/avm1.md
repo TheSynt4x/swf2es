@@ -1582,6 +1582,20 @@ nothing, or by a press, it stays there. A focused object
 removed, or hidden by its own `_visible`, loses the focus, and so does a
 clip hidden while the focus is on its way to it, though not a field (all as
 Flash Player 32).
+
+What the pointer is over goes with the focus: `setFocus` of a clip or a
+button, the one that has it too, rolls out what the pointer was over and
+rolls that one over, once the script has run; of a field or of nothing it
+only rolls out, and Tab does so before the focus's own events. The
+pointer is over what is under it again as it next moves, not as a frame
+ends. With the button down, the pressed one is dragged out and gets
+`onReleaseOutside`, and what is under the pointer after the input's
+events is dragged or rolled over, up to five times where each of them
+moves the focus again. A field focused in the press of something else
+loses the focus after it. A press where `onMouseDown` moved the focus
+presses no clip (all Flash Player 32 under a real mouse and keyboard).
+In a movie an AS3 Loader holds the focus moves no hover.
+
 `setSelection` takes two arguments and does nothing with any other number
 of them. The highlight
 shows as the focus moves where the object draws something and its
@@ -2684,8 +2698,7 @@ AVM1, so nothing is expected from it.
   `ASconstructor` is left out. Button's prototype has only `enabled`,
   `useHandCursor`, `getDepth` and, from SWF 8, `filters`, `blendMode`
   and `cacheAsBitmap`.
-- **Display.** `duplicateMovieClip` copies no drawing a script made and
-  no text field's properties. AVM1 does not expose `Stage.displayState`,
+- **Display.** `duplicateMovieClip` copies no text field's properties. AVM1 does not expose `Stage.displayState`,
   nor MovieClip's undocumented `beginMeshFill`. What a clip reads of a
   matrix it got whole differs in small ways: the angle Flash works out
   is up to 0.0004 degrees from the true one, which is what is read here;

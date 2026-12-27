@@ -513,6 +513,7 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     startDrag(d: DisplayObject, lockCenter: boolean, bounds: number[] | null): void;
     stopDrag(): void;
     updateCursor(): void;
+    focusMoved(d: DisplayObject | null, now: boolean): void;
   } | null = null;
   /** A dragged clip's `_droptarget`: what is under the pointer as it was last dragged. */
   readonly dropTargets = new WeakMap<DisplayObject, DisplayObject | null>();
