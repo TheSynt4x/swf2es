@@ -52,7 +52,7 @@ import { externalInterfaceHost, type PageBridge, type PageValue } from "./extern
 import { fetchFor, fetchMovie } from "./fetching.js";
 import { scaleMode } from "./layout.js";
 import { LOADING_SCREEN_STYLE, LoadingOverlay } from "./loading-screen.js";
-import { log } from "./logging.js";
+import { log, logWarningOnce } from "./logging.js";
 import {
   isMeterCorner,
   METER_STYLE,
@@ -929,7 +929,7 @@ export class Swf2esPlayerElement extends ElementBase {
           base: baseUrl ?? undefined,
           // XML, LoadVars and XMLSocket reach the network as an AS3 SWF's loads and sockets do.
           fetch: fetchFor(session, offline),
-          socket: offline ? undefined : socketHost(),
+          socket: offline ? undefined : socketHost(logWarningOnce),
           sendToUrl: !internal,
           onUncaught: (error) => this.#report(session, error),
           print: (line) => log("info", line),
@@ -1159,7 +1159,7 @@ export class Swf2esPlayerElement extends ElementBase {
       application: session.air?.application ?? configuration().air?.application,
       fileSystem: session.air?.fileSystem ?? configuration().air?.fileSystem,
       encryptedStore: session.air?.items ?? configuration().air?.encryptedStore,
-      socket: offline ? undefined : socketHost(),
+      socket: offline ? undefined : socketHost(logWarningOnce),
       webSocket: this.#webSocket(session, offline),
       capture: captureHost(attribute(this, "allowcapture")?.toLowerCase() !== "false"),
       navigate: internal ? null : undefined,

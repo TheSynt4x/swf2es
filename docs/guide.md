@@ -2404,6 +2404,11 @@ configure({
 });
 ```
 
+An entry of a list is used for exactly its host and port, except that
+`localhost` and `127.0.0.1` stand for each other. A socket that the list
+has no entry for is refused, and the console says which host and port it
+asked for.
+
 A player you set up yourself takes `socket:` from
 `webSocketSocketHost(urlFor)` (`@swf2es/player-hosts/websocket`). In node,
 `nodeSocketHost()` (`@swf2es/player-hosts/node`) connects directly, once
