@@ -15,7 +15,14 @@
 import type { AsObject, TypeRef, Value } from "./descriptors.js";
 import { FloatValue } from "./float.js";
 import type { PropertyHook } from "./hooks.js";
-import { NS_PackageInternal, NS_Public, namespace, publicQname, qname } from "./names.js";
+import {
+  Namespace,
+  NS_PackageInternal,
+  NS_Public,
+  namespace,
+  publicQname,
+  qname,
+} from "./names.js";
 import { type Bytes, bytesOf } from "./natives/bytes.js";
 import { xmlToXMLString } from "./natives/xml/strings.js";
 import type { Runtime } from "./runtime.js";
@@ -534,6 +541,11 @@ export class Writer implements ExternalStream {
     if (v.$f) {
       this.u8(kUndefined);
       return;
+    }
+
+    // The one kind of value AMF3 refuses, its marker not written.
+    if (v instanceof Namespace) {
+      throw rt.error("ArgumentError", 2004);
     }
 
     const traits: Traits = rt.traitsOf(v);
