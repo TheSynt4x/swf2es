@@ -38,7 +38,10 @@ of each kind of object is in modules of its own under
   version track replacements. The renderer remembers up to nine
   variants, enough for a mirrored list and four recent nine-slice
   sizes per facing. Older sizes can go while their geometry still
-  serves the current frame.
+  serves the current frame. Curves have the chords that the largest a
+  layer is drawn asks for (`fineness.ts`), in steps: a layer that grows
+  past one is made again, its coarser parts left to expire, as the
+  frame may have drawn them already.
 - `fills.ts` and `strokes.ts`: fills tessellated, and lines built, by
   `@swf2es/native/render`, a layer in one call; `lines.ts` keeps a
   layer's lines by the stretch they were built for, and

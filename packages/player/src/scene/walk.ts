@@ -40,6 +40,7 @@ import { cachedChain, severalFills, soleChild } from "./blend-chains.js";
 import { type DisplayBitmaps, type Shown, texelsOf } from "./display-bitmaps.js";
 import type { KeptOutput } from "./filter-layers.js";
 import { undrawnFilter } from "./filters.js";
+import { finenessOf } from "./fineness.js";
 import { syncHidden } from "./hidden.js";
 import type { LinePiece } from "./lines.js";
 import { drawAlphaMask, placedMask, pushMask } from "./mask-walk.js";
@@ -406,6 +407,7 @@ export function walkObject(
     const opaque = !color || color.aMul + color.aAdd / 255 >= 1;
     // Read once for the object, not for each textured part.
     const smoothing = view.smoothing;
+    const fine = finenessOf(a, b, c, d, least);
     // A layer of a part of several fills alone, its own or an ancestor's that holds it alone,
     // drawn without the layer where they do not overlap (WebGLBackend.blendDirect): looked into
     // only then, as it tessellates them again.
@@ -420,7 +422,7 @@ export function walkObject(
       layers[0].strokes.length === 0;
 
     for (let i = 0; i < layers.length; i++) {
-      const parts = view.parts.partsOf(layers[i]);
+      const parts = view.parts.partsOf(layers[i], false, fine);
       // A CPU stage capture must keep the same rounding when repeated.
       // Promoting a part to a direct blend after its first frame would
       // skip the intermediate layer's rounding to bytes.

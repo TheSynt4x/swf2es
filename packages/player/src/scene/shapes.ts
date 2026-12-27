@@ -382,15 +382,17 @@ const sampling = new Sampling();
  * `layer`'s fills as geometries in order, positions in the shape's pixels,
  * then its meshes, drawn after the fills, as drawTriangles' are. A fill of
  * a bitmap the SWF lacks is red, as Flash draws it. Where `outcome` is
- * given, its `refused` tells whether the tessellator refused any fill.
+ * given, its `refused` tells whether the tessellator refused any fill. The
+ * fills' curves are flattened as step `fine` has them (scene/fineness.ts).
  */
 export function layerParts(
   layer: ShapeLayer,
   tessellator: FillTessellator,
   masking = false,
   outcome?: { refused: boolean },
+  fine = 0,
 ): Part[] {
-  const parts = layer.fills.length > 0 ? fillParts(layer, tessellator, masking, outcome) : [];
+  const parts = layer.fills.length > 0 ? fillParts(layer, tessellator, masking, outcome, fine) : [];
 
   for (const mesh of layer.meshes ?? []) {
     const part = meshPart(mesh);
@@ -439,11 +441,12 @@ function fillParts(
   layer: ShapeLayer,
   tessellator: FillTessellator,
   masking: boolean,
-  outcome?: { refused: boolean },
+  outcome: { refused: boolean } | undefined,
+  fine: number,
 ): Part[] {
   // A drawing used as a mask fills non-zero, whatever its winding (fills.ts, resolveFills).
   // Read below before the tessellator is called again, so borrowed from it.
-  const geometries = resolveFills(layer, masking, tessellator, true);
+  const geometries = resolveFills(layer, masking, tessellator, true, fine);
   const out = new Gathered();
   for (let i = 0; i < layer.fills.length; i++) {
     const { fill } = layer.fills[i];

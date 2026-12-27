@@ -19,6 +19,7 @@ import { CLEAN, type DisplayObject } from "../display/displayobject.js";
 import { ShapeObject } from "../display/shapeobject.js";
 import { facing } from "../display/shapes.js";
 import { StaticTextObject, TextObject } from "../display/textobjects.js";
+import { finenessOf, placedFineness } from "./fineness.js";
 import { maskLayers } from "./mask-fills.js";
 import type { Parts } from "./parts.js";
 import { unsupported } from "./shapes.js";
@@ -139,13 +140,14 @@ export class Masks {
     // in a context made on each call, boxed, as the walk's did.
     let row = -1;
     const mask = o.drawing === null && o instanceof ShapeObject ? o.drawn()?.mask : null;
+    const fine = mask || o.drawing ? finenessOf(a, b, c, d, least) : 0;
     if (mask) {
       this.seen.a = a;
       this.seen.b = b;
       this.seen.c = c;
       this.seen.d = d;
       const layer = alone ? mask.alone() : mask.summed(this.seen);
-      for (const part of this.parts.partsOf(layer, !alone)) {
+      for (const part of this.parts.partsOf(layer, !alone, fine)) {
         this.geometries.use(part.handle.id);
         if (row < 0) {
           row = rows.add(a, b, c, d, tx, ty, null);
@@ -162,7 +164,7 @@ export class Masks {
       // A mask's drawing drawn again lets go of its old layers too.
       this.parts.dropUndrawn(o, layers, version);
       for (let i = 0; i < layers.length; i++) {
-        for (const part of this.parts.partsOf(layers[i], true)) {
+        for (const part of this.parts.partsOf(layers[i], true, fine)) {
           // A mesh of a bitmap disposed of draws nothing, as it is drawn, and so masks nothing.
           if (part.mesh?.image.disposed) {
             continue;
@@ -188,7 +190,9 @@ export class Masks {
         }
 
         const geometry =
-          item.kind === "glyph" ? this.parts.glyphGeometry(item.glyph) : this.parts.unitQuad();
+          item.kind === "glyph"
+            ? this.parts.glyphGeometry(item.glyph, placedFineness(a, b, c, d, item.m, least))
+            : this.parts.unitQuad();
         if (geometry) {
           const row = placedRow(rows, a, b, c, d, tx, ty, item.m, null);
           this.geometries.use(geometry.id);

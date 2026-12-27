@@ -922,6 +922,107 @@ function enlargedGradients(zoom: number): Uint8Array {
   });
 }
 
+/** A circle of `radius` twips about the origin, as eight curves, the other way round where `back`. */
+function ringPath(radius: number, back = false): w.PathCommand[] {
+  const turn = back ? -1 : 1;
+  const at = (eighths: number, r: number) => {
+    const angle = (turn * eighths * Math.PI) / 4;
+    return [Math.round(Math.cos(angle) * r), Math.round(Math.sin(angle) * r)];
+  };
+  const commands: w.PathCommand[] = [{ move: at(0, radius) as [number, number] }];
+  for (let i = 1; i <= 8; i++) {
+    const [cx, cy] = at(i - 0.5, radius / Math.cos(Math.PI / 8));
+    const [x, y] = at(i, radius);
+    commands.push({ curve: [cx, cy, x, y] });
+  }
+
+  return commands;
+}
+
+/**
+ * Curves of a few pixels drawn tens of times their size, which are as round
+ * as those of a large shape: a ring as a button's is placed, within a clip
+ * itself enlarged, and small beside it from the same shape; an ellipse
+ * stretched one way and turned; a mask; and a morph. All of it `zoom` times
+ * as large, as a stage shown larger is.
+ */
+function enlargedCurves(zoom: number): Uint8Array {
+  const ring = (id: number, color: number, outer: number, inner: number) =>
+    w.shape({
+      id,
+      version: 3,
+      bounds: [-outer, outer, -outer, outer],
+      fills: [color],
+      paths: [{ fill1: 1, commands: [...ringPath(outer), ...ringPath(inner, true)] }],
+    });
+  const at = (x: number, y: number) => ({ tx: x * 20 * zoom, ty: y * 20 * zoom });
+  const half = Math.SQRT1_2;
+  const tripled = (command: w.PathCommand) =>
+    Object.fromEntries(
+      Object.entries(command).map(([name, points]) => [name, points.map((v: number) => 3 * v)]),
+    ) as w.PathCommand;
+  return w.swf({
+    width: 480 * zoom,
+    height: 260 * zoom,
+    frameRate: 24,
+    frameCount: 1,
+    tags: [
+      w.fileAttributes(true),
+      w.backgroundColor(0xffffff),
+      ring(1, 0xff204080, 40, 30),
+      w.sprite(2, 1, [
+        w.place({ depth: 1, character: 1, matrix: { a: 5, d: 5 } }),
+        w.showFrame(),
+        w.end(),
+      ]),
+      ring(3, 0xffc03020, 60, 20),
+      square(4, 0x208040, 4000),
+      w.morphShape({
+        id: 5,
+        version: 2,
+        startBounds: [-60, 60, -60, 60],
+        endBounds: [-60, 60, -60, 60],
+        fills: [{ start: 0xff000000, end: 0xff8000ff }],
+        start: [{ fill0: 1, commands: ringPath(20) }],
+        // Three times the start's, for whole twips halfway, which is where a morph's points go.
+        end: [ringPath(20).map(tripled)],
+      }),
+      w.place({
+        depth: 1,
+        character: 2,
+        matrix: { a: 12 * zoom, d: 12 * zoom, ...at(130, 130) },
+      }),
+      w.place({ depth: 2, character: 1, matrix: { a: 6 * zoom, d: 6 * zoom, ...at(130, 130) } }),
+      w.place({
+        depth: 3,
+        character: 3,
+        matrix: {
+          a: 30 * half * zoom,
+          b: 30 * half * zoom,
+          c: -8 * half * zoom,
+          d: 8 * half * zoom,
+          ...at(320, 80),
+        },
+      }),
+      w.place({
+        depth: 4,
+        character: 3,
+        clipDepth: 5,
+        matrix: { a: 16 * zoom, d: 16 * zoom, ...at(420, 70) },
+      }),
+      w.place({ depth: 5, character: 4, matrix: { a: zoom, d: zoom, ...at(360, 10) } }),
+      w.place({
+        depth: 6,
+        character: 5,
+        matrix: { a: 28 * zoom, d: 28 * zoom, ...at(340, 195) },
+        ratio: 0x8000,
+      }),
+      w.showFrame(),
+      w.end(),
+    ],
+  });
+}
+
 /**
  * A shape a timeline places as a mask layer by itself is filled by its authored rule, unlike
  * Graphics drawings used as masks and shapes that mask from within a sprite (shape-masks).
@@ -1877,6 +1978,39 @@ export const shapeCases: PlayerCase[] = [
     // gradient turns.
     tolerance: 8,
     maxOutliers: 0,
+  },
+  {
+    name: "enlarged-curves",
+    swf: enlargedCurves(1),
+    frames: 1,
+    capture: [1],
+    // Edges a fraction of a pixel apart, as Flash's own chords stray up to a quarter of one:
+    // 22 channels by more than 64, where chords made for the shapes' own size put 3,700 out.
+    tolerance: 64,
+    maxOutliers: 40,
+  },
+  {
+    name: "enlarged-curves-shown",
+    swf: enlargedCurves(1),
+    frames: 1,
+    capture: [1],
+    zoom: 2,
+    shown: true,
+    flash: enlargedCurves(2),
+    // As above: 97, and 14,800.
+    tolerance: 64,
+    maxOutliers: 120,
+  },
+  {
+    // One shape growing from frame to frame, and drawn into bitmaps.
+    name: "growing-curves",
+    swf: (abc) => bare(abc, 7, "GrowingCurves", 440, 220),
+    script: "GrowingCurves",
+    frames: 7,
+    capture: [1, 2, 3, 4, 5, 6, 7],
+    // As above: 16 on any frame, and 5,500.
+    tolerance: 64,
+    maxOutliers: 20,
   },
   {
     name: "script-collapsed-gradients",
