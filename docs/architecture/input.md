@@ -803,10 +803,11 @@ built-in actions remain unimplemented. The model is renderer-independent.
 
 AVM1's `ContextMenu` and `ContextMenuItem` (`avm1/globals/ContextMenu.ts`)
 are adl's: a menu's `onSelect`, its `builtInItems`, which `hideBuiltInItems`
-turns all false and a copy shares, and its `customItems`, which a copy
-copies one by one with each item's `copy`; an item's caption and
-`onSelect` kept as given, its `separatorBefore`, `enabled` and `visible`
-made booleans; their methods SWF 7's. A right click on an AVM1 movie,
+replaces by ones all false and a copy shares, and its `customItems`, which a copy
+copies one by one with each item's `copy`, menus and items made by what
+the globals of their names are by then; an item keeps all it is given as
+it is, null and undefined `separatorBefore`, `enabled` and `visible` the
+defaults; their methods are SWF 7's. A right click on an AVM1 movie,
 played alone or loaded by AS3, shows the menu of the nearest of the clip
 whose own drawing is under it and that clip's parents whose `menu` is an
 object, a ContextMenu or not, a child clip named `menu` too, which shows
