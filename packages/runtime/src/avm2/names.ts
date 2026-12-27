@@ -334,7 +334,7 @@ export function formatClassName(name: string): string {
 
 /** A class's name without its package, as its toString has it: a Vector's parameter keeps its own, "Vector.<pkg::T>". */
 export function shortClassName(qualified: string): string {
-  const name = formatClassName(qualified);
+  const name = VECTOR_NAMES[qualified] ?? qualified;
   const i = name.indexOf("::");
   return i < 0 ? name : name.slice(i + 2);
 }
