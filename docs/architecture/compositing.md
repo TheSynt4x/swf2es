@@ -253,7 +253,11 @@ on the destination.
   2077 in AS3 or a return of −6 in AVM1. Touching an edge succeeds.
 
 Either way, the blurred words keep their alpha on an opaque bitmap.
-The stage's own blur still alternates its axes. The native bitmap
+Flash runs a display object's blur in the same order, on the stage and
+in `BitmapData.draw`: with three passes or two, each truncated, going
+across and down in turn leaves other bytes, so a draw's faintest pixels
+and its `hitTest` differed (`filtered-draws`). Its box is as wide too
+(`blurBox`). The native bitmap
 kernel (`blur.zig`) keeps two lines of scratch and sums the four
 channels in parallel. For small integer divisors, multiplying by a
 rounded-up reciprocal gives exactly the truncated quotient. Other
@@ -382,8 +386,8 @@ view works out each filter's values, padding and insets
 them as passes (`filters.ts`, its shaders in `filter-shaders.ts`, run by
 `webgl/filters.ts`). A blur is
 a box blurX by blurY pixels wide, the pixels at its ends weighted by how
-much of them it covers, run `quality` times each way and truncated to 8
-bits each time, so that blur 2.5 weighs 0.3, 0.4 and 0.3, and the filter
+much of them it covers, run `quality` times across, then as many down,
+and truncated to 8 bits each time, so that blur 2.5 weighs 0.3, 0.4 and 0.3, and the filter
 reaches quality × blur / 2 pixels out. A glow is the object's alpha so
 blurred, times strength (clamped to 1) and alpha, in its colour, drawn
 behind the object, or, inner, one less that inside it over the object,

@@ -144,6 +144,7 @@ const CPU_CASES = [
   "blend-nested-invert",
   // Slice 4c, filtered layers.
   "filters-draw-quality",
+  "filtered-draws",
   "filter-masks",
   "filtered-colors",
   "filter-chain-edges",
@@ -193,6 +194,7 @@ const CHECK_CASES = [
   "filter-distances",
   "filter-masks",
   "filtered-colors",
+  "filtered-draws",
   "filters-draw-quality",
   "focal-point-ratios",
   "hidden-render-groups",
