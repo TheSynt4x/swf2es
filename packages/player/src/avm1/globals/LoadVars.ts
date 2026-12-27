@@ -32,7 +32,7 @@ export interface LoadHost {
 }
 
 const HIDDEN = avm1.DONT_ENUM | avm1.DONT_DELETE;
-const FORM = "application/x-www-form-urlencoded";
+export const FORM = "application/x-www-form-urlencoded";
 
 /** Each object's latest load, which alone hears of its answer as it comes. */
 const loadsOf = new WeakMap<Obj, number>();

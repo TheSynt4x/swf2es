@@ -696,6 +696,10 @@ export class ClipNative implements avm1.DisplayNative {
   yscale: number | null = null;
   /** A clip's own `_focusrect` from SWF 6, null for the stage's. */
   focusRect: boolean | null = null;
+  /** A clip's or a button's `tabIndex`, undefined for none. */
+  tabIndex: number | undefined = undefined;
+  /** Whether its `tabIndex` was read through the prototype's getter. */
+  tabIndexRead = false;
   given = false;
   remembered = 0;
   /** Whether the page has ever listened to it (listeners.ts). */
@@ -1042,6 +1046,54 @@ export function cacheAsBitmapProperty(
   });
   p.set = realm.method((self, args, version) => {
     targetOf(self)?.setCachedAsBitmap(avm1.toBoolean(args[0], version));
+    return undefined;
+  });
+}
+
+/**
+ * A clip's or a button's `tabIndex` on `proto`, of `flags`: the int of what
+ * was set, -2^31 for no number, and none where nothing or -1 was (Flash
+ * Player 32). One `rooted` holds of keeps what is set before it is first
+ * read as a plain value of its own: Flash ties a root to its prototype as
+ * something is first read through it (the corpus's
+ * tab_ordering_properties_tab_index_edge_case).
+ */
+export function tabIndexProperty(
+  realm: avm1.Realm,
+  proto: avm1.Avm1Object,
+  flags: number,
+  targetOf: (self: avm1.Avm1Object) => DisplayObject | null,
+  rooted: (d: DisplayObject) => boolean = () => false,
+): void {
+  const of = (self: avm1.Avm1Object) => {
+    const d = targetOf(self);
+    return d === null ? null : nativeOf(d);
+  };
+  const p = proto.define("tabIndex", undefined, flags);
+  p.get = realm.method((self) => {
+    const native = of(self);
+    if (native === null) {
+      return undefined;
+    }
+
+    native.tabIndexRead = true;
+    return native.tabIndex;
+  });
+  p.set = realm.method((self, args, version) => {
+    const target = targetOf(self);
+    const native = of(self);
+    if (target === null || native === null) {
+      return undefined;
+    }
+
+    if (!native.tabIndexRead && rooted(target)) {
+      self.define("tabIndex", args[0], 0);
+    } else {
+      const none = args[0] === undefined || args[0] === null;
+      const index = none ? -1 : castInt(avm1.toNumber(args[0], version));
+      native.tabIndex = index === -1 ? undefined : index;
+    }
+
     return undefined;
   });
 }
@@ -1413,6 +1465,13 @@ export function movieClipClass(movie: Movie): {
   blendModeProperty(realm, proto, avm1.DONT_DELETE | avm1.DONT_ENUM | avm1.VERSION_8, clipOf);
   cacheAsBitmapProperty(realm, proto, avm1.DONT_DELETE | avm1.DONT_ENUM | avm1.VERSION_8, clipOf);
   scrollRectProperty(movie, proto);
+  tabIndexProperty(
+    realm,
+    proto,
+    avm1.DONT_DELETE | avm1.DONT_ENUM | avm1.VERSION_6,
+    clipOf,
+    (d) => movie.levelOf(d) !== null,
+  );
   // A BitmapData, disposed or not, at a depth; anything else does nothing. pixelSnapping is
   // not read (Ruffle).
   method("attachBitmap", avm1.VERSION_8, (clip, args, version) => {

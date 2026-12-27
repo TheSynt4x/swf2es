@@ -9,6 +9,7 @@ import { avm1 } from "@swf2es/runtime";
 import { CONTENT, type DisplayObject, TextObject } from "../../display/display.js";
 import { maxScrollH, maxScrollV, shownLines } from "../../text/layout.js";
 import { applied, type CharFormat, emptyFormat, type PartialFormat } from "../../text/text.js";
+import { fillPrototype } from "../prototypes.js";
 import { type FilterFaces, filtersProperty } from "./filters.js";
 import { scriptDepth } from "./MovieClip.js";
 import { stylesOf } from "./StyleSheet.js";
@@ -195,14 +196,48 @@ const indexOf = (v: Value, version: number) => avm1.toNumber(v, version) >>> 0;
 /** A colour as Flash keeps one: 24 bits of a u32. */
 const rgbOf = (v: Value, version: number) => (avm1.toNumber(v, version) >>> 0) & 0xffffff;
 
-/** `_global.TextField`. */
-export function textFieldClass(host: TextFieldHost): { constr: avm1.Avm1Function; proto: Obj } {
+/** Defines a property of a field on `proto`, over what is there. */
+function accessors(realm: avm1.Realm, proto: Obj) {
+  return (
+    name: string,
+    get: (field: TextObject, version: number) => Value,
+    set: ((field: TextObject, value: Value, version: number) => void) | null,
+    flags = 0,
+  ): void => {
+    const p = proto.define(name, undefined, flags);
+    p.get = realm.method((self, _, version) => {
+      const field = fieldOf(self);
+      return field === null ? undefined : get(field, version);
+    });
+    if (set !== null) {
+      p.set = realm.method((self, args, version) => {
+        const field = fieldOf(self);
+        if (field !== null) {
+          set(field, args[0], version);
+        }
+
+        return undefined;
+      });
+    }
+  };
+}
+
+/** `_global.TextField`, its prototype, and what a field's prototype gets as the field is made. */
+export function textFieldClass(host: TextFieldHost): {
+  constr: avm1.Avm1Function;
+  proto: Obj;
+  fill: (proto: Obj) => void;
+} {
   const realm = host.realm;
   const proto = new avm1.Avm1Object(realm.objectProto);
+  const fill = (o: Obj) => fieldProperties(host, o);
   // A SWF 5 sees no TextField.prototype, though its fields have it (adl).
   const constr = realm.classOf(
     proto,
-    (self) => self,
+    (self) => {
+      fillPrototype(self.proto, fill);
+      return self;
+    },
     () => undefined,
     avm1.VERSION_6,
   );
@@ -216,7 +251,7 @@ export function textFieldClass(host: TextFieldHost): { constr: avm1.Avm1Function
   };
   const textFormat = (format: PartialFormat, version: number): Value => {
     const p = formatProto(version);
-    return p instanceof avm1.Avm1Object ? newTextFormat(p, format) : undefined;
+    return p instanceof avm1.Avm1Object ? newTextFormat(host, p, format) : undefined;
   };
 
   const method = (
@@ -233,37 +268,7 @@ export function textFieldClass(host: TextFieldHost): { constr: avm1.Avm1Function
       avm1.DONT_ENUM | avm1.DONT_DELETE | flags,
     );
   };
-  const property = (
-    name: string,
-    get: (field: TextObject, version: number) => Value,
-    set: ((field: TextObject, value: Value, version: number) => void) | null,
-    flags = 0,
-  ) => {
-    const p = proto.add(name, undefined, flags);
-    p.get = realm.method((self, _, version) => {
-      const field = fieldOf(self);
-      return field === null ? undefined : get(field, version);
-    });
-    if (set !== null) {
-      p.set = realm.method((self, args, version) => {
-        const field = fieldOf(self);
-        if (field !== null) {
-          set(field, args[0], version);
-        }
-
-        return undefined;
-      });
-    }
-  };
-  const flag = (
-    name: string,
-    get: (field: TextObject) => boolean,
-    set: (field: TextObject, value: boolean) => void,
-  ) =>
-    property(name, get, (field, value, version) => {
-      set(field, avm1.toBoolean(value, version));
-      changed(field);
-    });
+  const property = accessors(realm, proto);
 
   // The selection replaced, at the start where there is none, the caret after what came in.
   method("replaceSel", avm1.VERSION_6, (field, args, version) => {
@@ -403,13 +408,29 @@ export function textFieldClass(host: TextFieldHost): { constr: avm1.Avm1Function
     },
     avm1.VERSION_8,
   );
-  // No AS2 filter draws yet: a field has none, and takes none.
-  property(
-    "filters",
-    (_, version) => realm.newArray([], version),
-    () => {},
+  filtersProperty(
+    realm,
+    proto,
     avm1.DONT_DELETE | avm1.VERSION_8,
+    (self) => fieldOf(self),
+    () => host.filterFaces,
   );
+  return { constr, proto, fill };
+}
+
+/** What a field's prototype gets as the field is made: each property of every version. */
+function fieldProperties(host: TextFieldHost, proto: Obj): void {
+  const property = accessors(host.realm, proto);
+  const flag = (
+    name: string,
+    get: (field: TextObject) => boolean,
+    set: (field: TextObject, value: boolean) => void,
+  ) =>
+    property(name, get, (field, value, version) => {
+      set(field, avm1.toBoolean(value, version));
+      changed(field);
+    });
+
   property(
     "scroll",
     (field) => field.scrollV,
@@ -453,7 +474,7 @@ export function textFieldClass(host: TextFieldHost): { constr: avm1.Avm1Function
       changed(field);
     },
   );
-  // A u32, kept as an int; nothing is none.
+  // A u32, kept as an int; nothing and -1 are none.
   property(
     "tabIndex",
     (field) => {
@@ -461,8 +482,9 @@ export function textFieldClass(host: TextFieldHost): { constr: avm1.Avm1Function
       return index === undefined ? undefined : index >>> 0;
     },
     (field, value, version) => {
-      stateOf(field).tabIndex =
-        value === undefined || value === null ? undefined : avm1.toNumber(value, version) | 0;
+      const none = value === undefined || value === null;
+      const index = none ? -1 : avm1.toNumber(value, version) | 0;
+      stateOf(field).tabIndex = index === -1 ? undefined : index;
     },
   );
   property(
@@ -649,13 +671,4 @@ export function textFieldClass(host: TextFieldHost): { constr: avm1.Avm1Function
       changed(field);
     },
   );
-
-  filtersProperty(
-    realm,
-    proto,
-    avm1.DONT_DELETE | avm1.VERSION_8,
-    (self) => fieldOf(self),
-    () => host.filterFaces,
-  );
-  return { constr, proto };
 }

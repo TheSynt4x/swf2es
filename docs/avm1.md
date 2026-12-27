@@ -1046,6 +1046,26 @@ variable's value, or gives it its text where the variable has none; one
 whose path names no object yet waits, tried again as each display object
 is made, and the fields bound to a clip that is unloaded wait again.
 
+### The prototypes native classes fill
+
+`TextField`, `TextFormat`, `Button` (`tabIndex` alone), `XML`,
+`NetStream`, `PrintJob` and `Video` start without their properties.
+Flash gives them to the prototype an object gets as the object is made,
+by `new`, by `super()` in a subclass or by a timeline or a script placing
+it: over what is there, and once to each prototype object, whichever of
+the classes comes first and whatever a script deletes since. A primitive
+in the prototype's place gets none (`avm1/prototypes.ts`; the corpus's
+`*_prototype_lazy`, Flash Player 32). An XML reads `ignoreWhite` and
+`contentType` as scripts stored them on its prototypes before the
+properties go over them, so that `XML.prototype.ignoreWhite = true` holds
+for every XML; from then on they are its own, as `loaded`, `status` and
+the declarations are, each kept as the type it has and left by undefined.
+`idMap` is its own from SWF 8, once it has read an `id`.
+
+A new clip, button or field gets `_global.MovieClip.prototype`,
+`Button`'s or `TextField`'s as it is then. `getTextExtent` is each
+TextFormat's own.
+
 ### Text fields
 
 `TextField.prototype` (after Ruffle's `text_field.rs`) has accessors that
@@ -1637,8 +1657,8 @@ is walked as the list is drawn, each object before what is in it,
 leaving out what is hidden or in a clip whose `tabChildren` is false: a
 button or an input text field unless its `tabEnabled` is false, a clip
 whose `tabEnabled` is true or, not set, one in button mode or with a
-`tabIndex`. Once any has a `tabIndex` (an int; -1 none; a value but a
-number or boolean the least), the order is by it, equal ones as walked,
+`tabIndex`. Once any has a `tabIndex` (an int, -1 none; a clip and a
+button take the least for what is no number, a field 0), the order is by it, equal ones as walked,
 those without one left out; else by place, 6 × y + x of the top left
 corner on the stage in twips (a button's hit area's), the first walked
 at a place alone kept. A field given the focus has all its text selected
@@ -2526,7 +2546,8 @@ without moving the playhead or running scripts. The print area is in
 pixels relative to the registration point after scaling. A failed
 `addPage` stops further pages but `send` still prints the earlier ones.
 
-The first job adds the measures to the prototype. They read 0 before
+A job's prototype gets the measures as it is made ("The prototypes native
+classes fill"). They read 0 before
 a successful start, and undefined on anything but a job. The methods
 are SWF 7's. Up to SWF 6 the prototype inherits nothing (adl).
 Without a renderer, a print dialog or a user gesture, `start` returns
@@ -2557,10 +2578,10 @@ without devices. `isActive` is false, and the IME is disabled in
 the `UNKNOWN` mode with each function failing.
 
 A stream plays nothing,
-and its buffer properties read undefined. The first made on a connection
+and its buffer properties read undefined. One made on a connection
 that `connect` took and that has not failed (local, remoting, RTMP before
-its failure, or any other) gives `NetStream.prototype` enumerable getters
-of a stream's state from SWF 6, over whatever a script set there, which a
+its failure, or any other), without `new` too, gives its prototype
+enumerable getters of a stream's state from SWF 6, which a
 stream made on such a connection reads as one that found nothing to play:
 numbers 0 but its buffer's time, which `setBufferTime` sets, audio codec
 128, video codec 2048 and `checkPolicyFile` false; a stream made without
@@ -2707,16 +2728,17 @@ AVM1, so nothing is expected from it.
   plain value of the name sets it on that object, where Flash (adl and
   Flash Player 32) goes on to the next scope, as `DefineLocal` on a
   timeline does here: `with (clip) { enabled = false; }` sets the
-  timeline's `enabled` there. XML's `ignoreWhite` and `contentType`, which
-  an XML takes itself in Flash, are plain values here.
+  timeline's `enabled` there.
 - **Classes and natives.** `System` has no `setClipboard`,
   `showSettings`, `privateBytes` or `Product`, and `useCodepage` changes
   nothing. `Accessibility` is a stub. Embedded video, `NetStream` playback
   and publishing to a media server are missing. ASnative's display,
   text, sound and I/O tables give functions that do nothing, and
-  `ASconstructor` is left out. Button's prototype has only `enabled`,
-  `useHandCursor`, `getDepth` and, from SWF 8, `filters`, `blendMode`
-  and `cacheAsBitmap`.
+  `ASconstructor` is left out. Button's prototype has no `scale9Grid`. A
+  class a script puts in place of `_global.TextField`, `Button` or
+  `MovieClip` gives a placed object its prototype, but its constructor is
+  not called for it, as Flash Player 32 calls it. SWFs of 6 and of 7 on,
+  which have classes of their own each in Flash, share them here.
 - **Display.** `duplicateMovieClip` copies no text field's properties.
   AVM1 does not expose `Stage.displayState`, nor MovieClip's
   undocumented `beginMeshFill`. What a clip reads of a matrix it got

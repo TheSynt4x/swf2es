@@ -137,6 +137,7 @@ import { MovieLoads, queryVariables } from "./loads.js";
 import { Avm1Net, loadedText, textFor, untilZero } from "./net.js";
 import { asciiLower, atPath, childByName, pathOf, slashPathOf, under } from "./paths.js";
 import { findActions, precompiledBlocks } from "./precompiled.js";
+import { fillPrototype } from "./prototypes.js";
 import {
   ActionQueue,
   BLOCK,
@@ -474,9 +475,9 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
   private readonly host: avm1.Host;
   readonly onUncaught: (error: unknown) => void;
   private readonly timelines = new WeakMap<MovieClip, avm1.Timeline>();
-  private clipProto: avm1.Avm1Object | null = null;
-  private buttonProto: avm1.Avm1Object | null = null;
-  private textFieldProto: avm1.Avm1Object | null = null;
+  private clipClass: ReturnType<typeof movieClipClass> | null = null;
+  private buttonClass: ReturnType<typeof buttonClass> | null = null;
+  private textFieldClass: ReturnType<typeof textFieldClass> | null = null;
   private video: ReturnType<typeof videoClass> | null = null;
   /** The clip actions of clips being placed, by their places, until they are made. */
   private readonly places = new WeakMap<MovieClip, ClipActions>();
@@ -779,17 +780,17 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     readRootFrames(swf, main);
 
     const clip = movieClipClass(this);
-    this.clipProto = clip.proto;
+    this.clipClass = clip;
     const realm = this.rt.realm;
     realm.global.define("MovieClip", clip.constr, avm1.DONT_ENUM);
     const button = buttonClass(this);
-    this.buttonProto = button.proto;
+    this.buttonClass = button;
     realm.global.define("Button", button.constr, avm1.DONT_ENUM);
     const textField = textFieldClass(this);
-    this.textFieldProto = textField.proto;
+    this.textFieldClass = textField;
     realm.global.define("TextField", textField.constr, avm1.DONT_ENUM);
     textField.constr.define("StyleSheet", styleSheetClass(this), avm1.DONT_ENUM | avm1.VERSION_7);
-    realm.global.define("TextFormat", textFormatClass(this).constr, avm1.DONT_ENUM);
+    realm.global.define("TextFormat", textFormatClass(this), avm1.DONT_ENUM);
     this.input.keyFace = keyObject(realm, this.input, this.swfVersion);
     realm.global.define("Key", this.input.keyFace, avm1.DONT_ENUM);
     this.input.mouseFace = mouseObject(realm, this.input, this.swfVersion);
@@ -1639,11 +1640,11 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     // events see MovieClip's (adl; Ruffle gives the class's at once).
     const face = new avm1.Avm1Object(
       clip
-        ? this.clipProto
+        ? this.prototypeOf("MovieClip", this.clipClass)
         : d instanceof ButtonObject
-          ? this.buttonProto
+          ? this.prototypeOf("Button", this.buttonClass)
           : d instanceof TextObject
-            ? this.textFieldPrototype()
+            ? this.prototypeOf("TextField", this.textFieldClass)
             : videoPrototype(this.realm, this.video, this.swfVersion),
     );
     const native = new ClipNative(this, d);
@@ -1711,12 +1712,33 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     }
   }
 
-  /** `_global.TextField.prototype` as it is now, the class's own where a script took it away. */
-  private textFieldPrototype(): avm1.Value {
-    const version = this.swfVersion;
-    const constr = avm1.get(this.rt.realm.global, "TextField", version);
-    const proto = constr instanceof avm1.Avm1Object ? avm1.get(constr, "prototype", version) : null;
-    return proto instanceof avm1.Avm1Object ? proto : this.textFieldProto;
+  /**
+   * The prototype a placed or created object of the class `name` gets:
+   * `_global[name].prototype` as it is now (Flash Player 32), `own`'s where
+   * a script left no object there. The class's own constructor fills it, as
+   * Flash calls it for the object; one a script put in its place does not.
+   */
+  private prototypeOf(
+    name: string,
+    own: {
+      constr: avm1.Avm1Function;
+      proto: avm1.Avm1Object;
+      fill?: (proto: avm1.Avm1Object) => void;
+    } | null,
+  ): avm1.Value {
+    if (own === null) {
+      return null;
+    }
+
+    const constr = this.rt.realm.global.exact(name)?.value;
+    const current =
+      constr instanceof avm1.Avm1Function ? constr.exact("prototype")?.value : undefined;
+    const proto = current instanceof avm1.Avm1Object ? current : own.proto;
+    if (own.fill !== undefined && (constr === own.constr || proto === own.proto)) {
+      fillPrototype(proto, own.fill);
+    }
+
+    return proto;
   }
 
   /**
@@ -2358,7 +2380,8 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
         face.display.remembered = 0;
       }
 
-      face.define("__proto__", this.clipProto, avm1.DONT_ENUM | avm1.DONT_DELETE);
+      const proto = this.prototypeOf("MovieClip", this.clipClass);
+      face.define("__proto__", proto, avm1.DONT_ENUM | avm1.DONT_DELETE);
       const watchers = face.watchers;
       if (watchers !== null) {
         watchers.length = 0;
