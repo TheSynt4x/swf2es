@@ -65,7 +65,17 @@ sides, a seam Flash Pro leaves inside a fill, goes to neither, so it
 cannot change the winding, `shared-fill-edges`) and tessellated by
 `@swf2es/native`'s libtess2, a layer in one call (`scene/fills.ts`,
 `resolveFills`; [packages/native](../../packages/native/README.md)), which
-flattens their curves too. Contours of a fill whose boxes do not touch are
+flattens their curves too: to within 0.02 of the shape's own pixels while
+it is drawn at up to four canvas pixels to each of them, whichever way it
+is stretched the most, and to within half of that for each time it is
+drawn twice as large (`scene/fineness.ts`), so that a dot placed sixty
+times its size is as round as a disc, its chords at most a twelfth of a
+pixel off where Flash's own are up to a quarter. A shape that grows from
+frame to frame is tessellated again only as it passes such a step; one
+that shrinks, or is drawn small beside a large one, draws the finer
+triangles, and one with no curve is never made again; a layer stops at
+16,384 chords, some 20 ms' work. So too a mask's fills, a morph's and a
+glyph's. Contours of a fill whose boxes do not touch are
 filled apart, a group that touches at a time (`native/src/render/apart.zig`),
 as libtess2's time over all of them goes up with the square of their
 number: 2,000 circles of one fill take 6 ms, not 47. A fill of four contours or more and a thousand
@@ -390,7 +400,9 @@ A layer's fills are its geometries in order: a stretch of solid fills
 one, and a stretch of bitmap fills of one bitmap, smoothed and repeated
 alike, one, each vertex sampling through its own fill's matrix
 (`scene/shapes.ts`); any other fill between them parts them. A gradient
-fill is one of its own.
+fill is one of its own. Flash reads a gradient at the top left corner of
+each pixel it draws, whatever the scale, so where a drawing is not at its
+own size its row moves the place read there (`scene/pixel-corners.ts`).
 
 The renderer keeps a drawing's fills and strokes as it keeps a shape's,
 per display object rather than per character, since a drawing changes,
