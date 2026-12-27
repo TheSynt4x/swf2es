@@ -8,6 +8,9 @@ import { play, take } from "../network.ts";
 test("parseXML's status, tree and text are Flash's for malformed and odd documents", async () => {
   const cases: [string, string][] = [
     ["<a><b></a>", "-9#1#<a><b /></a>"],
+    ["<a><b>x</a>y</a><c/>", "-9#1#<a><b>x</b></a>"],
+    ["<a><b><c>x</a><d/>", "-10#1#<a><b><c>x</c></b></a>"],
+    ["<a><b>x</A>", "-10#1#<a><b>x</b></a>"],
     ["<a>", "-9#1#<a />"],
     ["<!-- x", "-5#0#"],
     ["<![CDATA[x", "-2#0#"],

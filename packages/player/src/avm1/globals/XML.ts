@@ -101,9 +101,9 @@ interface Parsed {
  * `ignoreWhite`, though not CDATA nor entities of it. Empty CDATA makes a
  * node of no text (Flash 32). Any other `<?` is malformed, and any other
  * `<!` an element whose name starts with `!`. Attributes need no space between
- * them, and a name's first value is kept. An end tag of an element further
- * up closes those within it as unmatched starts; one of none is an error.
- * It stops at the first error, what it read before kept. `id` gets each
+ * them, and a name's first value is kept. An end tag that is not the open
+ * element's is an error, of an unmatched start where it is the one's
+ * around it. It stops at the first error, what it read before kept. `id` gets each
  * element with an `id` attribute.
  */
 function parseXml(
@@ -209,20 +209,12 @@ function parseXml(
       }
 
       const name = text.slice(i + 2, end).replace(/[ \t\n\r]+$/, "");
-      let at = open.length - 1;
-      while (at > 0 && open[at].value !== name) {
-        at--;
+      if (top().value !== name || open.length === 1) {
+        // Of the element around the open one, it is that one's end tag that is missing.
+        return fail(open.at(-2)?.value === name ? MISMATCHED_START : MISMATCHED_END);
       }
 
-      if (at === 0) {
-        return fail(MISMATCHED_END);
-      }
-
-      if (at < open.length - 1) {
-        parsed.status = MISMATCHED_START;
-      }
-
-      open.length = at;
+      open.pop();
       i = end + 1;
       continue;
     }

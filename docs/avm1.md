@@ -2157,8 +2157,8 @@ builds, prints and clones in loops, however deep.
 XML and XMLNode follow Ruffle's `xml.rs`, `xml_node.rs` and `tree.rs`,
 and adl where they part (cases written to a SharedObject, adl tracing no
 AVM1): the parser's statuses are Flash 8's list (an unclosed element -9,
-an end tag of an element further up -9 and closes those within it, an
-unquoted value -6, an unterminated one -8, any `<?` but the declaration
+an end tag of the element around the open one -9 and any other wrong one
+-10, both ending the document there, an unquoted value -6, an unterminated one -8, any `<?` but the declaration
 -6); `<!x>` is an element; attributes need no space between them and
 keep a name's first value; `&nbsp;` decodes, and `&#0;` ends its text;
 `ignoreWhite` drops text written as whitespace, not CDATA or `&#32;`; the
