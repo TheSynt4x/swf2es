@@ -540,7 +540,13 @@ across as for one down, nor in AVM1 as in AS3, where one down of 1, 2
 or 3 pixels is hit half a pixel further right; and a stage shown
 larger, whose points Flash takes to the pixels of the screen. A line
 ends by its caps, round, none or square, and its joints count as round.
-The shape test asks for a SWF's root above the object, the bounds test
+A text field is hit over its whole box, text there or not, hidden or
+clear, alone or in what is tested, and where it is by now rather than
+where it was last drawn, as a `Bitmap` is. It is asked of the point's
+pixel, not of a sample in it, the box's edges rounded to the samples of a
+pixel, a half to the even one, and in it (`inField`; the `text-hits` and
+`avm1-text-hits` cases); a turned field's edges are not rounded, which is
+not measured. The shape test asks for a SWF's root above the object, the bounds test
 does not; the stage counts as one, with the main SWF's `LoaderInfo`, so
 that what a script puts on the stage itself has the stage for its
 `root` and takes the pointer's hits, as a window over the whole movie
@@ -783,12 +789,16 @@ too, with ArgumentError 2004 before writing anything. Its arithmetic
 (`display/matrix3d.ts`) is Flash's float32, to the last bit where adl was asked:
 products and sums each rounded, `recompose`'s Euler angles through float32
 sines and cosines, `appendRotation` with the axis made a unit one in
-float32 and the pivot multiplied on, `invert` by Gauss-Jordan elimination
+float32 and the pivot multiplied on (an axis of no length leaves the
+cosine alone), `invert` by Gauss-Jordan elimination
 with partial pivoting in float32, and `decompose` making the columns
 orthonormal one after another, so a skew goes and a mirror is the z
-scale's sign. `interpolate` lerps the translations and scales and slerps
-the rotations, and applies the scale after the rotation, as adl does;
-Ruffle's corpus drops the scale. Before SWF 13 Flash had the determinant
+scale's sign. `interpolate` is Flash Player 32's: it lerps the
+translations, slerps the quaternions it reads off the matrices as they
+are and leaves the scale out, the percent held to 0 to 1; two whose dot
+is over 0.99 it lerps, and leaves as short as that makes them. AIR's,
+under `air`, lerps the scales too and applies them after the rotation.
+Before SWF 13 Flash had the determinant
 of the other sign and turned about an axis as given, not a unit one, and
 the player does so for such SWFs (`matrix3d-swf12`, `matrix3d-swf13`).
 `pointAt`, a stub in Ruffle and Shumway, is adl's to a float32 rounding

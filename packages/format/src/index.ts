@@ -70,6 +70,7 @@ export {
   zlibUncompress,
 } from "./compression.js";
 export {
+  clipActionsOffset,
   type Place,
   readBinaryData,
   readDefinedId,

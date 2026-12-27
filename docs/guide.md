@@ -106,25 +106,15 @@ and [Stage3D](#stage3d) to turn it off or give it a backend of your own.
 ### Replace existing Flash embeds
 
 For a page with Flash `<object>` or `<embed>` tags, or one that writes
-them with swfobject, add this at the top of its `<head>`, before the
+them with swfobject, add this line at the top of its `<head>`, before the
 page's own scripts:
 
 ```html title="index.html"
-<!-- Makes the page find Flash Player installed -->
-<script src="https://unpkg.com/swf2es@0.1.73/dist/plugin.js" crossorigin></script>
-
-<script type="module">
-  import { configure, watchFlash } from "https://unpkg.com/swf2es@0.1.73";
-
-  configure({ cache: { maxBytes: 128 * 1024 * 1024 } });
-
-  // Replace Flash tags now and as the page adds more.
-  watchFlash();
-</script>
+<script src="https://unpkg.com/swf2es@0.1.73/dist/polyfill.js"></script>
 ```
 
 See [replacing Flash tags](#replace-the-flash-tags-on-an-existing-page)
-for iframes, sockets and other options.
+for its options, iframes, and the scripts to use for more control.
 
 ### Pin the version
 
@@ -706,9 +696,8 @@ for timing and memory accounting details.
 
 ### Stage3D
 
-SWFs that ask for a Context3D get one, on the built-in WebGL 2 backend.
-Up to 0.1.73 a page had to turn Stage3D on, with
-`configure({ stage3D: true })`.
+SWFs that ask for a Context3D get one, on the built-in WebGL 2 backend,
+with nothing to turn on.
 
 The backend loads at a SWF's first `requestContext3D`, from the same build
 and version as the element (a chunk of the browser build, or a dynamic
@@ -925,25 +914,91 @@ pass messages, and sharing throws an error that says so
 
 ## Replace the Flash tags on an existing page
 
-Add this at the top of the page's `<head>`, before its own scripts:
+Add this line at the top of the page's `<head>`, before its own scripts:
+
+```html
+<script src="https://unpkg.com/swf2es@0.1.73/dist/polyfill.js"></script>
+```
+
+- The page finds Flash Player 32 installed. Without that, a page that
+  checks for Flash as it loads, as swfobject does, shows "Flash Player
+  required" and writes no Flash tag.
+- Each Flash `<object>` and `<embed>` becomes a `<swf2es-player>` with its
+  parameters, `id`, `name` and `class`, now and as the page adds more.
+- The player, `swf2es.js` beside it, loads only once the page has a Flash
+  tag or a `<swf2es-player>`. A page with neither loads 5 KB.
+- **Find a player by its `id`** when the page's scripts need it, as
+  `document.getElementById("game")`. What swfobject's callback gives as
+  `ref` is the tag it wrote, which is no longer in the page.
+
+It is a classic script, so that it runs before the scripts after it: leave
+out `type="module"`, with which it does nothing but say so in the console,
+and `async` and `defer`, with which it may run too late. If `swf2es.js`
+does not load, the console says so and the page's tags stay as they were.
+
+### Set options
+
+Set `swf2esConfig` before the script. It takes `configure`'s options
+([page-wide configuration](#page-wide-configuration)) and `plugin`:
+
+```html
+<script>
+  swf2esConfig = {
+    // Only for a SWF that opens sockets: your own WebSocket relay.
+    socketProxy: (host, port) => `wss://relay.example/${host}/${port}`,
+  };
+</script>
+<script src="https://unpkg.com/swf2es@0.1.73/dist/polyfill.js"></script>
+```
+
+`plugin: false` leaves Flash's plug-in out, for a page whose scripts would
+do worse for finding Flash ([below](#when-to-leave-the-plug-in-out)). On a
+page with a Content-Security-Policy, which refuses such an inline script,
+set the options in a file of your own.
+
+### Iframes
+
+The page's frames of its own origin need nothing: their Flash plays too,
+whether they are in the markup or added later, and after they go to
+another page. A frame uses the page's `swf2esConfig` unless its own page
+sets one, except `plugin`, which is always the page's. Write the URLs in
+it in full, as a frame resolves relative ones against its own page.
+
+- A frame of another origin is left alone. Add the script to its own page.
+- A frame that loads swf2es by scripts of its own is left alone too.
+- The frame's scripts find Flash from their first line, in Chrome and in
+  Firefox, but for two cases: a frame that a script makes and writes into
+  at once, with `document.write`, whose inline scripts run before the
+  plug-in can be listed, and one that comes back from a page of another
+  origin. Their Flash tags are replaced all the same. Where such a page
+  checks for Flash, add the script to what the frame loads. Safari has not
+  been tried.
+
+### Cross-origin isolated pages
+
+On a page served with `Cross-Origin-Embedder-Policy: require-corp`, the
+script's server has to send `Cross-Origin-Resource-Policy: cross-origin`,
+as unpkg and jsDelivr do. If yours sends `Access-Control-Allow-Origin`
+alone, add `crossorigin` to the tag. Elsewhere the tag does not need it.
+
+### Load the parts yourself
+
+For more control, use the two scripts that the one above stands for:
 
 ```html
 <script src="https://unpkg.com/swf2es@0.1.73/dist/plugin.js" crossorigin></script>
 <script type="module">
   import { configure, watchFlash } from "https://unpkg.com/swf2es@0.1.73";
 
-  configure({
-    // Only for a SWF that opens sockets: your own WebSocket relay.
-    socketProxy: (host, port) => `wss://relay.example/${host}/${port}`,
-  });
+  configure({ cache: { maxBytes: 128 * 1024 * 1024 } });
   watchFlash();
 </script>
 ```
 
 | | What it does |
 | --- | --- |
-| `dist/plugin.js` | The page finds Flash Player 32 installed. Without it, a page that checks for Flash as it loads, as swfobject does, shows "Flash Player required" and writes no Flash tag. |
-| `watchFlash()` | Each Flash `<object>` and `<embed>` becomes a `<swf2es-player>` with its parameters, `id`, `name` and `class`, now and as the page adds more. Returns a function that stops it. It lists the plug-in too, for checks made later. |
+| `dist/plugin.js` | Lists Flash's plug-in, for checks the page makes as it loads. |
+| `watchFlash()` | Replaces the page's Flash tags, now and as the page adds more. Returns a function that stops it. It lists the plug-in too, for checks made later. |
 | `replaceFlash()` | The same once, for the tags there now. Returns the players made. Lists the plug-in only with `replaceFlash(document, { plugin: true })`. |
 | `installFlashPlugin()` | Lists the plug-in alone, as `plugin.js` does. |
 
@@ -954,14 +1009,13 @@ Add this at the top of the page's `<head>`, before its own scripts:
   look into frames, and each has a `navigator` of its own.
 - **`configure` comes before `watchFlash`.** See
   [page-wide configuration](#page-wide-configuration) for its options.
-- **Find a player by its `id`** when the page's scripts need it, as
-  `document.getElementById("game")`. What swfobject's callback gives as
-  `ref` is the tag it wrote, which is no longer in the page.
 - With a bundler, import from `@swf2es/web`, and call `installFlashPlugin`
   from `@swf2es/web/plugin`, which imports nothing else, in a classic
   script loaded before the page's.
 
-The plug-in listed is "Shockwave Flash" with the description "Shockwave
+### The plug-in listed
+
+It is "Shockwave Flash" with the description "Shockwave
 Flash 32.0 r0", the version `Capabilities.version` reports, after the
 browser's own in `navigator.plugins`, and its MIME types
 `application/x-shockwave-flash` and `application/futuresplash` in
@@ -974,8 +1028,11 @@ that has one for Internet Explorer's, which no page now is, and every
 detection script asks `navigator` first. `crossorigin` lets `plugin.js`
 load on a cross-origin isolated page whose policy is `require-corp`, too.
 
-Leave `plugin.js` out and call `watchFlash(document, { plugin: false })`
-where a page's scripts would do worse for finding Flash:
+### When to leave the plug-in out
+
+Set `swf2esConfig = { plugin: false }`, or leave `plugin.js` out and call
+`watchFlash(document, { plugin: false })`, where a page's scripts would do
+worse for finding Flash:
 
 - libraries that prefer Flash where they detect it pick their SWF over
   the HTML5 path that works: SoundManager 2 with `preferFlash`, the Flash

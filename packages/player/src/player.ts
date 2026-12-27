@@ -207,6 +207,7 @@ export class Player {
 
       // Its first frame's actions, once its code is loaded.
       if (this.avm1) {
+        this.avm1.frameRate = this.frameRate;
         await this.avm1.load(this.swf);
         this.avm1.render();
       }
@@ -222,6 +223,7 @@ export class Player {
     s.onStageLayout?.();
     s.stageColor = this.swfBackground;
     s.frameRate = this.frameRate;
+    s.unrated = this.swf.frameRate === 0;
     s.constructAs(this.stage, s.rt.classNamed("flash.display::Stage"));
     // The first frame has its time too: the clock is a frame's duration on as it runs, as in Flash.
     s.timers.beginFrame(1000 / this.frameRate);
@@ -763,7 +765,8 @@ export class Player {
     this.drawersFrame();
     // An AVM1 SWF's clips play in its order, the newest first.
     if (this.avm1 && !this.scripting) {
-      this.avm1.tick();
+      // At the rate it plays at, which a host may have set (playInNode's fps).
+      this.avm1.tick(this.frameRate);
       this.avm1Pointer?.frameEnded();
       this.avm1.external.afterFrame?.();
       if (render) {

@@ -29,9 +29,11 @@ import {
   arraySet,
   type Boxer,
   caseSensitive,
+  DEPTH,
   DONT_DELETE,
   DONT_ENUM,
   elementIndex,
+  endless,
   fold,
   get,
   invoke,
@@ -97,6 +99,8 @@ export class Realm implements Boxer {
   redrawAsked = false;
   /** How many function calls are running, one in another. */
   calls = 0;
+  /** Which of them is the last `new`'s, 0 for none, as ASnative(2, i) tells the function that runs. */
+  constructing = 0;
   /**
    * How deep function calls may go, the call that reaches it disabling the
    * movie's actions: a SWF's ScriptLimits sets it, adl's is 1000.
@@ -381,8 +385,14 @@ export class Realm implements Boxer {
   /**
    * A class with its own prototype object, in Flash's order: `prototype`,
    * `constructor`, `__proto__`; `flags` adds to `prototype`'s attributes.
+   * Without a `call`, it does to `this` as a function what it does to a new
+   * object, as Flash's written in ActionScript do.
    */
-  classOf(proto: Avm1Object, construct: Native, call: Native, flags = 0): Avm1Function {
+  classOf(proto: Avm1Object, construct: Native, call?: Native, flags = 0): Avm1Function {
+    call ??= (self, args, version) => {
+      construct(self, args, version);
+      return undefined;
+    };
     const constr = new Avm1Function(undefined, this, call, construct);
     constr.define("prototype", proto, DONT_ENUM | DONT_DELETE | flags);
     constr.define("constructor", this.Function ?? constr, DONT_ENUM | DONT_DELETE);
@@ -394,22 +404,17 @@ export class Realm implements Boxer {
   /**
    * Error, as far as Throw's values need it: a `message` and a `name`,
    * both "Error" on the prototype and listed by for..in, as adl has them,
-   * and a `toString` that gives the message. Called as a function it gives
-   * undefined.
+   * and a `toString` that gives the message.
    */
   private errorClass(): Class {
     const proto = new Avm1Object(this.objectProto);
-    const constr = this.classOf(
-      proto,
-      (self, args, version) => {
-        if (args.length > 0 && args[0] !== undefined) {
-          set(self, "message", args[0], version);
-        }
+    const constr = this.classOf(proto, (self, args, version) => {
+      if (args.length > 0 && args[0] !== undefined) {
+        set(self, "message", args[0], version);
+      }
 
-        return self;
-      },
-      () => undefined,
-    );
+      return self;
+    });
     proto.define("message", "Error", 0);
     proto.define("name", "Error", 0);
     proto.define(
@@ -617,7 +622,11 @@ export class Realm implements Boxer {
       }
 
       let p = this.box(args[0], version).protoFor(version);
-      for (let depth = 0; p instanceof Avm1Object && depth < 255; depth++) {
+      for (let depth = 1; p instanceof Avm1Object; depth++) {
+        if (depth > DEPTH) {
+          throw endless();
+        }
+
         if (p === self) {
           return true;
         }

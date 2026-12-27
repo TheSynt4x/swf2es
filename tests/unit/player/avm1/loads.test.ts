@@ -334,14 +334,14 @@ this.onEnterFrame = function () {
 
 test("a SWF 5's clip actions run on as SWF 4 code on a clip whose load failed, once its answer has come", async () => {
   // As Flash Player 32's projector runs them, a 404 coming 600 ms late: `this` and `_root` are
-  // nothing to SWF 4 code, and true is 1. A later SWF's find them, and so does a SWF 5's while
+  // nothing to SWF 4 code, nor is `_currentframe`, and true is 1. A later SWF's find them, and so does a SWF 5's while
   // the answer is still to come, the clip on frame 0 by then too.
   for (const [version, failed] of [
-    [5, "undefined undefined 1"],
-    [6, "movieclip movieclip true"],
-    [8, "movieclip movieclip true"],
+    [5, "undefined undefined undefined 1"],
+    [6, "movieclip movieclip number true"],
+    [8, "movieclip movieclip number true"],
   ] as const) {
-    const finds = `typeof this + " " + typeof _root + " " + (1 == 1)`;
+    const finds = `typeof this + " " + typeof _root + " " + typeof _currentframe + " " + (1 == 1)`;
     const handler = (source: string) => [
       ...script(source, version)(flashAssembler()).end().bytes(),
     ];
@@ -367,7 +367,7 @@ test("a SWF 5's clip actions run on as SWF 4 code on a clip whose load failed, o
             {
               events: ClipEvent.enterFrame,
               actions: handler(
-                `trace(${finds}); if (_currentframe == 0) { loadVariables("vars.txt", "/placed"); }`,
+                `trace(${finds}); if (getProperty("", 4) == 0) { loadVariables("vars.txt", "/placed"); }`,
               ),
             },
             { events: ClipEvent.data, actions: handler(`trace("data " + ${finds});`) },
@@ -382,11 +382,15 @@ test("a SWF 5's clip actions run on as SWF 4 code on a clip whose load failed, o
         return take(played);
       };
       played.player.tick();
-      assert.deepEqual(take(played), ["movieclip movieclip true"], `SWF ${version}, waiting`);
+      assert.deepEqual(
+        take(played),
+        ["movieclip movieclip number true"],
+        `SWF ${version}, waiting`,
+      );
       answer({ bytes: null, status: 404, headers: [] });
       assert.deepEqual(
         await frame(),
-        ["data movieclip movieclip true", failed],
+        ["data movieclip movieclip number true", failed],
         `SWF ${version}, failed`,
       );
       assert.deepEqual(await frame(), [`data ${failed}`, failed], `SWF ${version}, after`);
