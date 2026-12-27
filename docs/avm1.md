@@ -1196,6 +1196,8 @@ the corpus, where it is not what Ruffle does:
   1, a later one's null on a clip.
 - SetTarget and SetTarget2 resolve their path from the code's own clip,
   not from the target, so a tellTarget inside another names from there;
+  the target set, in a With's body or as the first action past one, stays
+  as the With's object comes off;
   one that finds nothing leaves no target. Names, `_root` among them, then
   resolve on level 0's clip, whatever level or `_lockroot` clip the code
   is loaded into, and so do the paths of GetProperty, SetProperty,

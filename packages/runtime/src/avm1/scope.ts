@@ -327,6 +327,17 @@ function inLocalScope(cx: Variables): boolean {
 /** Whether a name has a `:` or a `.`, a path, in every version. */
 const isPath = (name: string) => lastSeparator(name, 5) >= 0;
 
+/** `scope` with its timeline's scope, a clip's, now `object`'s, as tellTarget makes it. */
+export function retarget(scope: Scope, object: Avm1Object): Scope {
+  if (scope.kind === SCOPE_Target) {
+    return new Scope(scope.parent, SCOPE_Target, object, scope.depth);
+  }
+
+  return scope.parent === null
+    ? scope
+    : new Scope(retarget(scope.parent, object), scope.kind, scope.object, scope.depth);
+}
+
 /** The scope under the `with`s and catches the code runs in: a function's activation object, or the timeline's clip. */
 function frameScope(cx: Variables): Scope {
   let s = cx.scope;
