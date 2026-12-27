@@ -639,6 +639,13 @@ comparison with Flash's references may, at an edge sample.
   a 256th of an entry below its edge reads the entry after. It is
   SwiftShader's, on the GPU path and the CPU alike; another GPU's nearest
   read need not cut so.
+- A gradient's texels are made for its shape at its own size on whole
+  pixels (`Sampling`); drawn any other way, its row says how much further
+  they are read (`Rows.lineFrom`, `Rows.radialFrom`, by
+  `scene/pixel-corners.ts`), which the vertex shader and `texelOf` add in
+  one single-float addition each. A radial gradient's two are in the row
+  after its own, which `RasterKernel.fill` hands over in the fill's params
+  (`Fill.from`); a line's one is in the row itself.
 - A radial gradient is no longer a texture over its region: each fragment
   finds its place from the focal point (`radialPlace` in
   `webgl/programs.ts`, the row's focus and least entry in `vRadial`) and

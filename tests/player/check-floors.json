@@ -15,6 +15,7 @@
   "draw-scroll": 25,
   "draw-triangles": 1,
   "draw-triangles-culling": 3,
+  "enlarged-gradient-draws": 96,
   "filter-chain-edges": 28,
   "filter-distances": 32,
   "filter-edges-turned": 10,

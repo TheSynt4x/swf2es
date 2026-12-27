@@ -131,6 +131,7 @@ const CPU_CASES = [
   "text-autosize-text-later",
   // Slice 2b, gradients.
   "draw-gradients",
+  "enlarged-gradient-draws",
   "line-close",
   // Slice 3a, masks and scroll rectangles.
   "draw-clips",
@@ -189,6 +190,7 @@ const CHECK_CASES = [
   "scroll-bounds",
   "draw-triangles",
   "draw-triangles-culling",
+  "enlarged-gradient-draws",
   "filter-chain-edges",
   "filter-edges-turned",
   "filter-distances",

@@ -293,9 +293,11 @@ class Gathered {
  * Where a textured fill samples, in texels, at (x, y) of the shape. A
  * bitmap: through its matrix's inverse. A linear gradient: across its ramp,
  * half a pixel back so that a pixel's centre reads what Flash reads at its
- * corner. A radial one: the gradient square's place, a unit its radius, half
- * a pixel back as well, which the fill program takes to the ramp for each
- * fragment (programs.ts, radialPlace).
+ * corner, for a shape drawn at its own size: its draw's row says how much
+ * further another is read (pixel-corners.ts). A radial one: the gradient
+ * square's place, a unit its radius, half a pixel back as well, which the
+ * fill program takes to the ramp for each fragment (programs.ts,
+ * radialPlace).
  * at() leaves the texel in u and v, not in a pair made for each vertex,
  * and one is set again for each fill (sampling), not made for each.
  */

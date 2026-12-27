@@ -390,7 +390,9 @@ A layer's fills are its geometries in order: a stretch of solid fills
 one, and a stretch of bitmap fills of one bitmap, smoothed and repeated
 alike, one, each vertex sampling through its own fill's matrix
 (`scene/shapes.ts`); any other fill between them parts them. A gradient
-fill is one of its own.
+fill is one of its own. Flash reads a gradient at the top left corner of
+each pixel it draws, whatever the scale, so where a drawing is not at its
+own size its row moves the place read there (`scene/pixel-corners.ts`).
 
 The renderer keeps a drawing's fills and strokes as it keeps a shape's,
 per display object rather than per character, since a drawing changes,
