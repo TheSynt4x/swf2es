@@ -30,8 +30,8 @@ links; how much of AS3 and Flash's behaviour it matches, in
 
 ## Next
 
-- **Embedded video:** the video frames a SWF's timeline holds, in
-  Sorenson Spark and VP6, decoded in WebAssembly (#1699).
+- **Embedded video in VP6,** with and without alpha; Sorenson H.263 plays
+  ([embedded video](architecture/bitmaps.md#embedded-video), #1699).
 - **Large images off the page's thread,** JPEG XR first, whose decoding
   holds up the frames of games that load their textures that way.
 - **Tests of AVM1 games in Node** (#1776): a movie played from a script,

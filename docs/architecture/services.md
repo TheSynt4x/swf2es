@@ -589,8 +589,9 @@ app have one.
 an argument is 0, RangeError 2006 for a negative one) and can show a host-owned
 `VideoSource`. Camera pictures upload directly to WebGL; plain bitmap copies read
 CPU pixels, while copies with masks, filters or scrollRect use the display renderer.
-AVM1 timelines can place DefineVideoStream symbols for live previews. Embedded
-video frames and NetStream playback are still missing.
+A timeline's DefineVideoStream shows its own frames
+([embedded video](bitmaps.md#embedded-video)), or, attached to one, a camera's.
+NetStream playback is still missing.
 
 An optional `CaptureHost` provides Camera and Microphone devices, frames, mono PCM,
 and permission state. The browser host in `@swf2es/player-hosts` uses getUserMedia,
