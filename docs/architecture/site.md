@@ -34,7 +34,7 @@ it needs. Its pages, under the base path:
   a SWF wants around it, and the demos. It plays from the browser build,
   `packages/swf2es/dist/` as a CDN serves it, copied to `player/`: the page
   imports `@swf2es/web`'s API from `player/swf2es.js`, which finds its
-  chunks, `codegen.wasm` and `worker.js` beside itself. Its own scripts
+  chunks, `codegen.wasm` and the workers' scripts beside itself. Its own scripts
   (`src/`) are bundled by Rspack (`bundle.ts`) from what `tsc` wrote into
   `app/main.js`, `@swf2es/web` left out for that URL, with Stage3D's backend
   in `app/stage3d.js`, loaded when Stage3D is enabled. The adjacent Sharp Bitmaps

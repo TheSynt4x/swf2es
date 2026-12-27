@@ -12,7 +12,9 @@
 // a Stage3D context gets one from the build's own backend chunk, which a SWF that
 // does not ask never fetches; and with imageDecoding: "first-use", the
 // decoders a SWF's images are decoded by come from a chunk that no page
-// without the option fetches, nor one with it whose SWF has no image.
+// without the option fetches, nor one with it whose SWF has no image. A
+// SWF's large JPEG XR images are decoded on the build's own jpegxr-worker.js,
+// which a page fetches with the first of them alone.
 // Nothing is reported as an error, and nothing asked of the CDN is missing.
 // Run after `pnpm build`, which builds the bundle.
 //
@@ -261,6 +263,23 @@ writeFileSync(`${site}stage3d.swf`, bare(stage3DAbc, 1, "Stage3DCdn"));
 writeFileSync(`${site}stage3d.js`, `import "${origin}/${VERSION}/dist/swf2es.js";\n`);
 writeFileSync(`${site}stage3d.html`, page("stage3d.js", ["stage3d.swf"]));
 writeFileSync(`${site}stage3d-unasked.html`, page("stage3d.js", ["as3.swf"]));
+
+// A SWF of large JPEG XR images, which jpegxr.ts plays without the bundle.
+const jpegXrAbc = compileScripts(
+  [
+    {
+      name: "JpegXrImages",
+      source: readFileSync(`${here}scripts/JpegXrImages.as`, "utf8"),
+    },
+  ],
+  out,
+).get("JpegXrImages");
+if (!jpegXrAbc) {
+  throw new Error("missing JPEG XR ABC");
+}
+writeFileSync(`${site}jpegxr.swf`, bare(jpegXrAbc, 1, "JpegXrImages"));
+writeFileSync(`${site}jpegxr.html`, page(`${origin}/${VERSION}`, ["jpegxr.swf"]));
+const jpegXrWorker = `/${VERSION}/dist/jpegxr-worker.js`;
 
 /** The URL of the build's one chunk that holds `marker`. */
 function chunkOf(marker: string): string {
@@ -514,6 +533,7 @@ await check("stage3D: true leaves the backend's chunk unfetched for a SWF that n
       assert.deepEqual(errors, []);
       assert.deepEqual(traces, [as3Line]);
       assert.ok(!asked.includes(backendChunk), asked.join(" "));
+      assert.ok(!asked.includes(jpegXrWorker), asked.join(" "));
       // Nothing of Stage3D in the box: the stage's canvas alone, opaque.
       const look = await evaluate<[number, boolean]>(`(() => {
         const root = document.querySelector("swf2es-player").shadowRoot;
@@ -539,6 +559,24 @@ await check("stage3D: true gives a SWF that asks a context, from the build's own
     },
     false,
     { page: "cdn-test/stage3d.html", mounts, isolated: false },
+  ),
+);
+
+asked.length = 0;
+await check("a SWF's large JPEG XR images are decoded on the CDN's worker script", () =>
+  withPage(
+    ready,
+    async (_evaluate, send, fresh, listen) => {
+      const { traces, errors } = await play(fresh, listen, send, (t) =>
+        t.some((line) => line.startsWith("frames")),
+      );
+      assert.deepEqual(errors, []);
+      assert.equal(traces.filter((line) => line.startsWith("image")).length, 3, `${traces}`);
+      assert.ok(asked.includes(jpegXrWorker), asked.join(" "));
+      assert.ok(!asked.includes(`/${VERSION}/dist/worker.js`), asked.join(" "));
+    },
+    false,
+    { page: "cdn-test/jpegxr.html", mounts, isolated: false },
   ),
 );
 

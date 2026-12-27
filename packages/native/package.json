@@ -23,6 +23,7 @@
   },
   "license": "Apache-2.0 AND Zlib AND LicenseRef-LZMA-SDK-Public-Domain AND CC0-1.0 AND SGI-B-2.0 AND BSD-2-Clause AND MIT AND W3C-20150513",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     "./atf": {
       "types": "./dist/atf/index.d.ts",

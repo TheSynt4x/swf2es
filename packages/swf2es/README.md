@@ -79,7 +79,8 @@ whatever version the range names by then.
 
 `swf2es.js` defines the element. The first player loads the compiler
 (`codegen.wasm`), rendering modules and the worker host. A SWF that
-starts a worker loads `worker.js`. Stage3D's WebGL 2 backend is a chunk
+starts a worker loads `worker.js`, and one that loads large JPEG XR images
+`jpegxr-worker.js`, 208 KB, which decodes them while it plays on. Stage3D's WebGL 2 backend is a chunk
 of this build, loaded only once a SWF first calls `requestContext3D`. With
 `configure({ imageDecoding: "first-use" })`, so are the image decoders,
 250 KB, loaded with the first SWF that has an image.
@@ -98,7 +99,9 @@ A page with a CSP needs, in `script-src`:
 and, for Flash Workers, `worker-src` with the CDN's origin and `blob:`: a
 browser starts a worker only on a script of the page's origin, so swf2es
 starts it on a `blob:` module of the page's that imports `worker.js`, and
-a module worker's imports are held to `worker-src` too. If the policy sets
+a module worker's imports are held to `worker-src` too. Large JPEG XR
+images want the same; without it the page's own thread decodes them, and the
+SWF waits meanwhile. If the policy sets
 `connect-src` or `default-src`, the CDN's origin goes there as well, for
 `codegen.wasm`, and so do the origins of the SWFs and what they load; if
 it sets `style-src`, that needs `'unsafe-inline'`, for the element's

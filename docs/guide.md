@@ -135,7 +135,8 @@ files then load together); on jsDelivr the exact one
 without redirecting, and the files loaded later would follow the range.
 `swf2es.js` defines the element; `codegen.wasm`, the renderer and the
 workers' host load with the first player, `worker.js` for a SWF that uses
-workers, and Stage3D's backend once a SWF asks for a context.
+workers, `jpegxr-worker.js` for one that loads large JPEG XR images, and
+Stage3D's backend once a SWF asks for a context.
 
 ### Content-Security-Policy
 
@@ -147,7 +148,9 @@ and AVM1's (ActionScript 1 and 2) alike, and only in a player the page
 sets up itself, a `Scripting` or an `Avm1` given `precompiledModules`
 ([below](#compile-ahead-of-time)): the element takes no precompiled
 modules. Flash Workers also need `worker-src`
-with the CDN's origin and `blob:` ([Workers](#workers)):
+with the CDN's origin and `blob:` ([Workers](#workers)), and so do large
+JPEG XR images, to be decoded without stopping the page
+([below](#jpeg-xr-images)):
 
 ```
 script-src 'self' https://unpkg.com 'unsafe-eval' 'wasm-unsafe-eval'; worker-src https://unpkg.com blob:
@@ -862,6 +865,7 @@ interface Configuration {
   stage3D?: boolean | Stage3DSurfaceFactory | Stage3DSurfaceLoader | null;
   workers?: boolean;
   workerUrl?: string | URL;
+  jpegXrWorkerUrl?: string | URL | null;
   unmutePrompt?: boolean;
   performanceMeter?: boolean;
   interpolate?: boolean;
@@ -922,6 +926,21 @@ needs a cross-origin isolated page: serve it with
 `Cross-Origin-Embedder-Policy: credentialless`. Elsewhere workers only
 pass messages, and sharing throws an error that says so
 ([workers.md](workers.md)).
+
+## JPEG XR images
+
+A SWF may load JPEG XR files, as Stage3D games' texture packs do. No browser
+decodes them, so the player does, a large one on a Web Worker while the SWF
+plays on, two at most in a page, started with the first such image and gone
+ten seconds after the last. The image comes in the frame after it is
+decoded, as in Flash under `ImageDecodingPolicy.ON_LOAD`. The worker's script
+is found and started as a Flash Worker's is, so the same import map and
+`worker-src` allow both; `configure({ jpegXrWorkerUrl })` names another
+script, such as a bundler's.
+
+Where the worker does not start, the images still load: the page's own thread
+decodes them, the SWF waiting meanwhile, and the console says so.
+`configure({ jpegXrWorkerUrl: null })` decodes them there from the start.
 
 ## Replace the Flash tags on an existing page
 
