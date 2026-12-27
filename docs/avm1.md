@@ -1921,9 +1921,13 @@ under 8192 a side and 2^24 pixels; then up to 0x6666666 a side and under
 undefined is false or 0, one not given true or 0xFFFFFFFF. `width`,
 `height`, `transparent` and `rectangle` are -1 once disposed.
 
+A rectangle and a point are read as their own fields, as stored and as
+ints: an inherited field is none, a getter is not called and gives NaN,
+and NaN and a number past an int's range cover and copy nothing (Flash
+Player 32). A point short of a field is (0, 0).
+
 `getPixel` and `getPixel32` are signed; `setPixel`, `setPixel32`,
-`fillRect` (a rectangle's fields, own or inherited, as ints) and
-`copyPixels` (an alpha bitmap counts only with its point given, and
+`fillRect` and `copyPixels` (an alpha bitmap counts only with its point given, and
 mergeAlpha is false unless given) give 0; `draw` takes a BitmapData, a
 clip or button or a path to one from the code's target, drawn by the host's renderer at the stage's quality
 (`Avm1.drawer`), and a blend mode by BlendMode's name or PlaceObject3's
@@ -1943,7 +1947,8 @@ negative count a uint's; a seed past the generator's states steps down
 as any state, and one a count of 0 or a rect it cannot dissolve leaves
 unused comes back, 0 as the tap), `getColorBoundsRect` and `hitTest`
 (its errors -2 to -4; a point needs an alpha above 0, a rect not at
-threshold 0). `threshold` and `getColorBoundsRect` compare the pixels as
+threshold 0; another bitmap's threshold is 1 left out, 0 given as
+undefined). `threshold` and `getColorBoundsRect` compare the pixels as
 they are kept, premultiplied, unlike AS3's, and threshold writes its
 colour premultiplied by its own alpha. Flash leaves the alpha it writes
 into an opaque bitmap, which its getPixel32 reads back; here an opaque
@@ -1953,8 +1958,7 @@ differs. `compare` gives -1 for no argument, -2 for no live bitmap, -3
 and -4 for other sizes, 0 for the same pixels, else a bitmap of the
 differences. `applyFilter` gives -4 for no rect, -5 for no filter
 object, -6 for a glow, shadow or bevel into an opaque bitmap or a rect or
-filter AS3 refuses (its rect's numbers taken as AS3's, not as ints), and
-0 done, a point that is none (0, 0); `generateFilterRect` -1 for no
+filter AS3 refuses, and 0 done; `generateFilterRect` -1 for no
 rect, -2 for no filter object (adl). A clip's `attachBitmap` shows a
 BitmapData at a depth, with no AVM1 object of its own, its later changes
 showing: real content caches its art so, a level's tiles drawn from its
