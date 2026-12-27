@@ -1778,6 +1778,10 @@ clamped bias cases on both sides of the target.
   object grown by the filters before it: fixed by the box above, in both
   drawers. This and the one before went to `dev` too, in a pull request
   of their own, with `filter-chain-edges`.
+- An inner glow blurs 255 less the alpha, each run truncated. The GPU
+  blurred the alpha, truncated, which left it up to 9 levels off Flash's
+  and the kernels'. Its runs now round up, which comes to the same and
+  leaves what lies past the layer clear.
 - The inner glow's, the bevel's and the gradient filters' formulas are
   floats, where adl steps in ints: up to 3 a channel off adl's integer
   kernels, which the CPU follows, even with both at whole pixels.

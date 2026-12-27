@@ -89,6 +89,21 @@ test("a wide glow blurs its input coarser and reads it back in its pass, its col
   assert.equal(plan.slotWidth[list[0][2]], Math.ceil(40 / glow.across));
 });
 
+test("an inner glow's runs round up, as those of 255 less the alpha truncate", () => {
+  const up = (kind: number, values: number[]) => {
+    const plan = planned((f) => f.add(kind, values));
+    return plan.passes.slice(0, plan.count).flatMap((pass) => {
+      const at = plan.uniformName.indexOf("uUp", pass.first);
+      return at >= 0 && at < pass.end ? [plan.values[plan.uniformAt[at]]] : [];
+    });
+  };
+
+  const glow = (inner: number) => [4, 4, 2, 1, 1, 0, 0, 1, 1, 0, 0, inner, 0, 0];
+  assert.deepEqual(up(GLOW, glow(1)), [1, 1, 1, 1]);
+  assert.deepEqual(up(GLOW, glow(0)), [0, 0, 0, 0]);
+  assert.deepEqual(up(BLUR, [4, 4, 1, 1]), [0, 0]);
+});
+
 test("a glow that blurs nothing reads its input as its blur", () => {
   const plan = planned((f) => f.add(GLOW, [0, 0, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0]));
   assert.deepEqual(passes(plan), [[GLOW_PASS, 0, 1, INPUT_BLUR]]);
@@ -191,7 +206,7 @@ test("a draw's layer of 4 samples a pixel is halved to its pixels, filtered ther
   // The blur as wide in the bitmap's pixels as its filter says, a texel a step.
   const blur = plan.passes[2];
   const names = plan.uniformName.slice(blur.first, blur.end);
-  assert.deepEqual(names, ["uDirection", "uWidth"]);
+  assert.deepEqual(names, ["uDirection", "uWidth", "uUp"]);
   assert.equal(plan.values[plan.uniformAt[blur.first + 1]], 4);
   // Drawn back by a pass of its own, which is told nothing: its sizes say how many times over.
   const back = plan.passes[5];
