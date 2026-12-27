@@ -252,10 +252,29 @@ export class Multiname {
     return null;
   }
 
-  toString(): string {
-    const ns = this.namespaces.length === 1 ? this.namespaces[0] : null;
+  /**
+   * The name as an error names it, as Multiname::print with
+   * MULTI_FORMAT_NAME_ONLY: its one namespace's URI before it unless that is
+   * the public one, `*` for any, and of a set of them nothing.
+   */
+  get errorName(): string {
     const name = this.name ?? "*";
-    return ns?.uri ? `${ns.uri}::${name}` : name;
+    switch (this.kind) {
+      case CONSTANT_Multiname:
+      case CONSTANT_MultinameA:
+      case CONSTANT_MultinameL:
+      case CONSTANT_MultinameLA:
+        return name;
+    }
+
+    const attribute = this.attribute ? "@" : "";
+    const ns = this.namespaces[0];
+    if (!ns) {
+      return `${attribute}*::${name}`;
+    }
+
+    const isPublic = ns.kind === NS_Public && ns.uri === "";
+    return `${isPublic ? "" : `${ns.uri}::`}${attribute}${name}`;
   }
 }
 
