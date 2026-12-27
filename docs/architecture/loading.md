@@ -63,7 +63,8 @@ made the `Loader`'s child, `ADDED` again and `ADDED_TO_STAGE` if the
 loader is on the stage. Its first frame's script runs in the frame's
 script phase, after its parents', and `INIT` and `COMPLETE` follow
 `EXIT_FRAME`, before `RENDER`. The content's timeline advances from the
-next frame on, with the stage's frame rate. `unload` takes the content
+next frame on, with the stage's frame rate, which reads 0 where the main
+SWF's header has none, until a script sets one. `unload` takes the content
 out at once and keeps the `Loader`; a frame script the content had queued
 still runs. The URL of content loaded from bytes is the loading SWF's
 with `/[[DYNAMIC]]/n` appended, and `ApplicationDomain.currentDomain` is

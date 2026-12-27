@@ -686,6 +686,36 @@ export class Drawing {
     this.version++;
   }
 
+  /**
+   * The other drawing's layers, copied, and all that is open in it: what is
+   * drawn next goes on here as it would have there.
+   */
+  protected goOnFrom(other: Drawing): void {
+    this.copyFrom(other);
+    const own = (layer: ShapeLayer | null): ShapeLayer | null =>
+      layer && (this.layers[other.layers.indexOf(layer)] ?? null);
+    const ownStroke = (stroke: Stroke | null): Stroke | null => {
+      const i = stroke ? other.layers.findIndex((l) => l.strokes.includes(stroke)) : -1;
+      return stroke && i >= 0
+        ? this.layers[i].strokes[other.layers[i].strokes.indexOf(stroke)]
+        : null;
+    };
+    const { fill, fillLayer } = other;
+    this.fillLayer = own(fillLayer);
+    this.fill = (fill && this.fillLayer?.fills[fillLayer?.fills.indexOf(fill) ?? -1]) ?? null;
+    this.fillStart = other.fillStart;
+    this.stroke = ownStroke(other.stroke);
+    this.closing = ownStroke(other.closing);
+    this.towardX = other.towardX;
+    this.towardY = other.towardY;
+    this.heading = other.heading;
+    this.bent = other.bent;
+    this.pathed = other.pathed;
+    this.resumed = own(other.resumed);
+    this.x = other.x;
+    this.y = other.y;
+  }
+
   /** The extent of painted paths, with stroke widths when `lines` is set. Flash also reports unpainted segments to scripts. */
   bounds(lines: boolean, reported = false): Rect | null {
     const kept = this.kept[lines ? 1 : 0];

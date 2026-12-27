@@ -436,10 +436,19 @@ export class Avm1Input implements InputState {
    * and changes state, then, from SWF 6, its AS2 method; a clip in button
    * mode goes to the event's frame label, if it has one, and stops, then
    * runs its clip actions and method for it. Ruffle's order (Avm1Button
-   * and MovieClip's event_dispatch).
+   * and MovieClip's event_dispatch). Not `now`, for a script that still
+   * runs, they wait in the queue for it to end.
    */
-  buttonEvents(events: readonly (readonly [DisplayObject, number])[]): void {
+  buttonEvents(events: readonly (readonly [DisplayObject, number])[], now = true): void {
     if (this.movie.halted || !this.movie.loaded || events.length === 0) {
+      return;
+    }
+
+    if (!now) {
+      for (const [d, event] of events) {
+        this.buttonDispatch(d, event);
+      }
+
       return;
     }
 

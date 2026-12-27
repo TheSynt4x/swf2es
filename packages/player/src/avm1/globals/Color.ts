@@ -24,14 +24,10 @@ const FIXED = avm1.DONT_ENUM | avm1.DONT_DELETE | avm1.READ_ONLY;
 export function colorClass(host: ColorHost): avm1.Avm1Object {
   const realm = host.realm;
   const proto = new avm1.Avm1Object(realm.objectProto);
-  const constr = realm.classOf(
-    proto,
-    (self, args) => {
-      self.define("target", args.length > 0 ? args[0] : undefined, FIXED);
-      return self;
-    },
-    () => undefined,
-  );
+  const constr = realm.classOf(proto, (self, args) => {
+    self.define("target", args.length > 0 ? args[0] : undefined, FIXED);
+    return self;
+  });
 
   const target = (self: avm1.Avm1Object, v: number): DisplayObject | null => {
     const value = avm1.get(self, "target", v);

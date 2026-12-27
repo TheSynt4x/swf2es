@@ -107,7 +107,7 @@ function pathProperty(cx: Variables, name: string, version: number): Value {
   }
 
   if (sameName(name, "_parent", version)) {
-    return cx.host.parent?.(cx.scope.object);
+    return cx.host.parent?.(cx.scope.object, version);
   }
 
   if (version >= 6 && sameName(name, "_global", version)) {
@@ -503,7 +503,7 @@ export function targetPath(
 
       i += 3;
       prev = c2;
-      value = cx.host.parent?.(object as Avm1Object);
+      value = cx.host.parent?.(object as Avm1Object, version);
       // A level's parent is the level, but where a slash follows (the corpus's `target_paths`).
       if (value === undefined) {
         if (c2 === 0x2f) {
@@ -550,7 +550,7 @@ export function targetPath(
         value = level(cx, name, version);
       } else {
         const o = object as Avm1Object;
-        value = cx.host.child?.(o, name, version > 6);
+        value = cx.host.child?.(o, name, version);
         if (value === undefined && name.length === 5 && swf5 && !ofThis && o.display !== null) {
           value = sameName(name, "_root", version) ? cx.host.heldRoot?.() : undefined;
         }

@@ -37,18 +37,15 @@ export function contextMenuClasses(realm: avm1.Realm): ContextMenus {
     self.define("visible", visible, 0);
     return self;
   };
-  const ContextMenuItem = realm.classOf(
-    itemProto,
-    (self, args, v) =>
-      item(
-        self,
-        args[0],
-        args[1],
-        args.length > 2 ? avm1.toBoolean(args[2], v) : false,
-        args.length > 3 ? avm1.toBoolean(args[3], v) : true,
-        args.length > 4 ? avm1.toBoolean(args[4], v) : true,
-      ),
-    () => undefined,
+  const ContextMenuItem = realm.classOf(itemProto, (self, args, v) =>
+    item(
+      self,
+      args[0],
+      args[1],
+      args.length > 2 ? avm1.toBoolean(args[2], v) : false,
+      args.length > 3 ? avm1.toBoolean(args[3], v) : true,
+      args.length > 4 ? avm1.toBoolean(args[4], v) : true,
+    ),
   );
   itemProto.define(
     "copy",
@@ -77,18 +74,14 @@ export function contextMenuClasses(realm: avm1.Realm): ContextMenus {
     self.define("customItems", custom, 0);
     return self;
   };
-  const ContextMenu = realm.classOf(
-    menuProto,
-    (self, args, v) => {
-      const builtIn = realm.newObject(v);
-      for (let i = BUILT_IN.length - 1; i >= 0; i--) {
-        builtIn.define(BUILT_IN[i], true, 0);
-      }
+  const ContextMenu = realm.classOf(menuProto, (self, args, v) => {
+    const builtIn = realm.newObject(v);
+    for (let i = BUILT_IN.length - 1; i >= 0; i--) {
+      builtIn.define(BUILT_IN[i], true, 0);
+    }
 
-      return menu(self, args[0], builtIn, realm.newArray([], v));
-    },
-    () => undefined,
-  );
+    return menu(self, args[0], builtIn, realm.newArray([], v));
+  });
   menuProto.define(
     "copy",
     realm.method((self, _, v) => {

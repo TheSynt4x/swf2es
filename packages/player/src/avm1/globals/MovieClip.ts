@@ -627,7 +627,7 @@ function pathProperty(face: ClipNative, name: string, version: number): Value | 
       return movie.faceOf(movie.rootOf(face.target)) ?? undefined;
     case "_parent": {
       const parent = movie.levelOf(face.target) !== null ? null : face.target.parent;
-      return parent === null ? undefined : (give(parent) ?? undefined);
+      return parent === null ? undefined : (give(scriptedAs(parent, version)) ?? undefined);
     }
     case "_global":
       return version >= 6 ? movie.realm.global : avm1.ABSENT;
@@ -661,6 +661,17 @@ function levelOf(digits: string): number {
 export function nativeOf(d: DisplayObject): ClipNative | null {
   const native = d.avm1?.display;
   return native instanceof ClipNative ? native : null;
+}
+
+/** What `d` is to a script of `version`: up to SWF 5, whose only objects are clips, the clip it is in (Flash Player 32). */
+export function scriptedAs(d: DisplayObject, version: number): DisplayObject {
+  if (version <= 5) {
+    while (!(d instanceof MovieClip) && d.parent !== null) {
+      d = d.parent;
+    }
+  }
+
+  return d;
 }
 
 /** `d`'s AVM1 object for a script to keep: a reference to it keeps the path `d` has now (ClipNative.given). */
@@ -749,7 +760,7 @@ export class ClipNative implements avm1.DisplayNative {
     const child = childByName(this.target, name, version > 6);
     if (child !== null) {
       // An object without an AVM1 object of its own, a shape's, is its parent's.
-      return give(child) ?? give(this.target) ?? undefined;
+      return give(scriptedAs(child, version)) ?? give(this.target) ?? undefined;
     }
 
     if (magic) {

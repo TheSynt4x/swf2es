@@ -443,6 +443,8 @@ export class Scripting {
   mouseStageX = 0;
   mouseStageY = 0;
   frameRate = 24;
+  /** Whether the SWF's header has a rate of 0, which stage.frameRate reads until a script sets one. */
+  unrated = false;
   /** Frames played since the start. */
   frames = 0;
   quality = "HIGH";
@@ -715,6 +717,7 @@ export class Scripting {
     this.rt.anyBefore = (version) => this.code.anyBefore(version);
     // At any version (`swf-version-10-in-30`).
     this.rt.sealsArrays = true;
+    this.rt.anyVectorAlias = "";
     this.mainDomain = this.rt.childDomain(this.rt.root);
     this.codegen.reset(this.rt.apiVersion);
   }
