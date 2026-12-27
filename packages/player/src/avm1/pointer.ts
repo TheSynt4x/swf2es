@@ -94,20 +94,22 @@ export class Avm1Pointer implements Pointer {
       lastX: this.last?.x ?? 0,
       lastY: this.last?.y ?? 0,
     };
-    this.dragged();
+    this.dragged(false);
   }
 
   stopDrag(): void {
-    this.dragged();
+    this.dragged(false);
     this.drag = null;
   }
 
   /**
    * The dragged clip brought to where the pointer is, and its `_droptarget`
    * the topmost clip or button under the pointer, the dragged clip left
-   * out, as Ruffle picks it; a drag of one taken off the stage ends.
+   * out, as Ruffle picks it; a drag of one taken off the stage ends. The
+   * drop target is as after the last move's handlers or the last frame's
+   * scripts, which a drag that starts or stops leaves (Flash Player 32).
    */
-  private dragged(): void {
+  private dragged(drop = true): void {
     const drag = this.drag;
     if (drag === null) {
       return;
@@ -125,7 +127,7 @@ export class Avm1Pointer implements Pointer {
       this.redraws++;
     }
 
-    if (d instanceof MovieClip) {
+    if (drop && d instanceof MovieClip) {
       const visible = d.visible;
       d.visible = false;
       try {

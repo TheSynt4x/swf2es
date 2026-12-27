@@ -621,7 +621,9 @@ export function hitsPoint(
   // A mask is not drawn, and adl hits nothing of it, a script's or a timeline's, nor of what
   // is in it. Nor the stage's shape test, though the stage is a root for what a script puts
   // on it: the one root with no parent.
-  const stands = standing(d, root);
+  // A text field that is one is a hitArea all the same (Flash Player 32).
+  const field = pointer === "all" && d instanceof TextObject;
+  const stands = standing((field && d.parent) || d, root);
   if (stands === NOWHERE || (d.parent === null && d.loaderInfo !== null)) {
     return false;
   }

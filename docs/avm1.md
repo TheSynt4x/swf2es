@@ -1484,8 +1484,9 @@ whose object has or inherits one of the seven button methods (`onPress`,
 searched from the top: in a button, what its state shows, then its hit
 test state; a clip in button mode takes the pointer itself, its buttons
 and text fields with it, where its `hitArea` or it is drawn, what is
-hidden in the clip left out and in the area not (Flash Player 32); other
-clips' children are searched topmost first.
+hidden in the clip left out and in the area not (Flash Player 32); an area
+removed since counts for nothing, but where another stands at its path.
+Other clips' children are searched topmost first.
 A text field in the clip, in its `hitArea` or in a button's hit test
 state counts by its whole box, with text there or not (Flash Player 32's
 mouse), so a list's rows may be buttons of a field alone; in the state a
@@ -1512,9 +1513,10 @@ matrix from the clip's twips to the screen's pixels (`Avm1.pixelRatio` a
 stage pixel), whose translation a matrix keeps in whole screen pixels,
 and back to whole twips, each rounded half to even; where that matrix
 cannot be inverted, as for a clip scaled to nothing, the screen pixels
-are taken as its twips (the corpus's `mouse_pos*`). As it moves, a
-dragged clip's `_droptarget` becomes the slash path of what is under the
-pointer, the clip left out (`""` for nothing), picked as the pointer
+are taken as its twips (the corpus's `mouse_pos*`). After a move's
+handlers and after each frame's scripts, not as `startDrag` or `stopDrag`
+is called, a dragged clip's `_droptarget` becomes the slash path of what
+is under the pointer, the clip left out (`""` for nothing), picked as the pointer
 picks but where a clip's own drawing and any text field count too, the
 topmost deciding, and in a clip in button mode what is in it, not the
 clip nor its `hitArea` (the corpus's `drag_drop`; Flash Player 32 names
