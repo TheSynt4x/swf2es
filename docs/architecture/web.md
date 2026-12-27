@@ -576,8 +576,7 @@ An AS3 SWF's scripts see the element's `scale` and `salign` as Stage's
 scaleMode and align, and what they set there places the stage again; in
 noScale the stage is the box's size, and Event.RESIZE follows it.
 
-Not done yet: AVM1 custom context menus are not implemented; a
-`javascript:` URL from navigateToURL never runs, allowed or not; and
+Not done: a `javascript:` URL from navigateToURL never runs, allowed or not; and
 `document[name]`, which found an `<embed>` by its name, does not find
 the element. Nor can a page give the element modules compiled ahead of
 time yet: its only cache is `cache`'s IndexedDB.

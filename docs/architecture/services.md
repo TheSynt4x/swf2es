@@ -355,8 +355,9 @@ and `resolvePath` take a native path or a `file:`, `app:` or
 File made with no path throws Error 2037, and what reads a file that is
 not there throws Error 3003 (3007 for listing a file). FileReference's
 `name`, `size`, dates and `type` read a File's on disk. The launch's
-`InvokeEvent` carries the directory it was launched from as a File. What
-writes, the dialogs and the asynchronous methods are not supported yet.
+`InvokeEvent` carries the directory it was launched from as a File. The
+dialogs (`browseForOpen` and the like), `spaceAvailable`, the trash and
+`openWithDefaultApplication` are not supported yet.
 `File.test.ts` holds all of it to what adl traced for the same scripts,
 with a POSIX host's paths in place of Windows'.
 
@@ -580,8 +581,10 @@ hosts; the web tests exercise Chrome's actual file input and File reads.
 Some of playerglobal stands for what the player does not have, and acts
 as Flash does without it (the `system-natives` case). `Stage.stage3Ds` are Flash's four Stage3Ds, whose
 positions are kept within -8192 to 8191, ArgumentError 2006 beyond, and
-by default each request for a Context3D gets ErrorEvent #3702 in the next frame, as
-Flash without a GPU gives, so content can fall back to the display list.
+without a host for them, as in Node, each request for a Context3D gets
+ErrorEvent #3702 in the next frame, as Flash without a GPU gives, so that
+content can fall back to the display list. The web element and the desktop
+app have one.
 `stageVideos` is empty. A `Video` has its own display box (320 by 240 where
 an argument is 0, RangeError 2006 for a negative one) and can show a host-owned
 `VideoSource`. Camera pictures upload directly to WebGL; plain bitmap copies read
