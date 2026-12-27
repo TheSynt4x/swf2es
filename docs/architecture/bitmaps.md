@@ -869,9 +869,9 @@ and leaves the line as it was for arrays that would draw nothing.
 
 ## PNG
 
-`encode` writes a PNG as Flash does: IHDR, one IDAT and IEND, RGBA for a
-transparent bitmap and RGB for an opaque one, each colour divided out of
-alpha as floor(c · 256 / a) up to 255, Flash's encoder's own rule, which
+`encode` writes a PNG as Flash does: IHDR, one IDAT and IEND, RGB where
+every pixel written is opaque and RGBA where one is not, each colour
+divided out of alpha as floor(c · 256 / a) up to 255, Flash's encoder's own rule, which
 adl showed for every alpha and value and which is not `getPixel32`'s.
 Only what the file decodes to is Flash's: `fastCompression` filters no
 row and deflates at level 1, as Flash does; otherwise each row takes the
@@ -880,8 +880,8 @@ filter whose output sums smallest, libpng's heuristic, deflated at level
 about 120) and 520 ms otherwise (Flash 2.7 s), at 1% more bytes than
 level 9. The rect is rounded and clipped as other methods' are, and an
 empty one is ArgumentError 2006; a null rect or compressor is TypeError
-2007, a compressor not an encoder's options ArgumentError 2004; the file
-goes into the ByteArray given, from its position, or a new one. The
+2007 before that, a compressor not an encoder's options ArgumentError
+2004 after it; the file goes into the ByteArray given, from its position, or a new one. The
 `bitmap-encode` case traces the file and each refusal under adl; fast
 compression's file is Flash's byte for byte, as it is deflated
 by zlib itself. `getPixels` and
