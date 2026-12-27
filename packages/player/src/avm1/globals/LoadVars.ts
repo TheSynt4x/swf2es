@@ -54,9 +54,9 @@ export function startLoad(
   version: number,
   httpStatus = true,
 ): void {
+  setHidden(target, "loaded", false, version);
   setHidden(target, "_bytesLoaded", 0, version);
   setHidden(target, "_bytesTotal", undefined, version);
-  setHidden(target, "loaded", false, version);
   // As the answer comes, its length as its headers tell it, then the bytes so far (adl: a
   // LoadVars polled each frame has its bytes grow a piece at a time), the total as AS3's loads
   // have it (piecesOf): 0 once more came than told, all that came at the end; none until then
@@ -254,8 +254,11 @@ export function loadVarsClass(host: LoadHost): avm1.Avm1Function {
     );
     return true;
   });
+  // The variables are read whether or not they go anywhere, as Flash reads
+  // them (the corpus's load_vars_allow_networking).
   method("send", (self, args, v) => {
     if (args.length === 0) {
+      formVars(self, v);
       return false;
     }
 
@@ -266,12 +269,14 @@ export function loadVarsClass(host: LoadHost): avm1.Avm1Function {
   });
   method("sendAndLoad", (self, args, v) => {
     const url = avm1.stringOf(args[0], v);
+    const verb = methodOf(args[2], v);
+    const vars = formVars(self, v);
     const target = args[1];
     if (!(target instanceof avm1.Avm1Object)) {
       return false;
     }
 
-    const request = formRequest(url, methodOf(args[2], v), formVars(self, v), [
+    const request = formRequest(url, verb, vars, [
       ...headersOf(self),
       ["Content-Type", contentType(self, v)],
     ]);
