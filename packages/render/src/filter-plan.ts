@@ -801,8 +801,10 @@ function blurredOf(
 const blurredScratch: Blurred = { slot: 0, across: 1, down: 1 };
 
 /**
- * The box's runs over slot `input`'s frame into slot `output`'s, through
- * slots between them, the second only where a third run needs one:
+ * The box's runs over slot `input`'s frame into slot `output`'s, all across
+ * before any down, as Flash runs them on the stage and in a draw as in
+ * applyFilter: each is truncated to bytes, so another order gives other
+ * pixels. Through slots between them, the second only where a third run needs one:
  * `texelsX` and `texelsY` to a stage pixel each way, which the blur is in,
  * each step a texel of the input. Rounded up rather than truncated where `up`.
  */
@@ -837,7 +839,7 @@ function boxRuns(
   for (let k = 0; k < runs; k++) {
     const to = k === runs - 1 ? output : k % 2 === 0 ? first : second;
     plan.pass(BOX_PASS, from, width, height, to, width, height);
-    if (across && (!down || k % 2 === 0)) {
+    if (across && (!down || k < quality)) {
       plan.uniform("uDirection", 2, step, 0);
       plan.uniform("uWidth", 1, blurX * texelsX);
     } else {

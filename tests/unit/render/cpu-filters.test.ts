@@ -1,6 +1,6 @@
 // Frame records at one unit per pixel, translated and run over a display
 // layer. The JS references take the filters directly, before planFilters.
-// A layer and BitmapData.applyFilter use different blur passes, rounding
+// A layer and BitmapData.applyFilter use different rounding, offsets
 // and colour matrices. Check each against its reference, and the shared
 // convolution and displacement kernels against applyFilter in their box.
 // A gradient layer draws nothing beyond its region, where applyFilter

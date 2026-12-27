@@ -974,9 +974,9 @@ The CPU backend translates the frame's filter records (`render/src/filters.ts`:
 colours in 255ths, values with the target's units) into the kernels'
 parameters (`LayerFilter`, `ConvolutionFilter`, a matrix), taking the
 player's clamps on the blur, strength and number of passes. Display layers
-alternate horizontal and vertical passes. They keep floating-point matrix
-coefficients and interpolate the offset samples before truncation.
-`BitmapData.applyFilter` groups its passes by axis, usually uses fixed-point
+run their passes across, then those down, as `BitmapData.applyFilter` does.
+They keep floating-point matrix coefficients and interpolate the offset
+samples before truncation. `BitmapData.applyFilter` usually uses fixed-point
 matrices and quantizes the interpolation weights. The translation test
 checks both sets of pixels on the same random inputs. It uses JS references
 for those differences and compares the shared convolution and displacement

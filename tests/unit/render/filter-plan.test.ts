@@ -40,7 +40,7 @@ function planned(add: (filters: Filters) => void, hasTexture = (_: number) => tr
   return plan;
 }
 
-test("a blur of quality 2 both ways is four runs in turn, through two slots between", () => {
+test("a blur of quality 2 both ways is two runs across, then two down, through two slots between", () => {
   const plan = planned((f) => f.add(BLUR, [4, 4, 2, 1]));
   assert.deepEqual(passes(plan), [
     [BOX_PASS, 0, 2, NO_BLUR],
@@ -49,15 +49,15 @@ test("a blur of quality 2 both ways is four runs in turn, through two slots betw
     [BOX_PASS, 2, 1, NO_BLUR],
   ]);
   assert.equal(plan.result, 1);
-  // Across, then down, each run as wide as the blur.
+  // As Flash orders them, which shows: each is truncated to bytes.
   const direction = (k: number) => {
     const at = plan.uniformAt[plan.passes[k].first];
     return [plan.values[at], plan.values[at + 1]];
   };
   assert.deepEqual([0, 1, 2, 3].map(direction), [
     [1, 0],
-    [0, 1],
     [1, 0],
+    [0, 1],
     [0, 1],
   ]);
 });
