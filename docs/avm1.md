@@ -1032,7 +1032,10 @@ properties are undefined while nothing is there, as `BitmapData.draw` of
 it gives -2; for GetProperty and the actions beside it, and those of
 `loadMovie`, `unloadMovie` and `loadVariables`, its path is then the
 empty one, the target's: a `loadMovie` of a reference to nothing
-replaces the movie its code is on. `loadClip` and `unloadClip` of one
+replaces the movie its code is on. Where the target is gone too, or
+`tellTarget` found none, the empty path is nothing's: a clip's handler
+that removes the clip and then calls `unloadMovie(this)` leaves the
+movie as it is. `loadClip` and `unloadClip` of one
 that is gone give true and do nothing.
 
 A container whose clips are so asked for keeps how many of its children

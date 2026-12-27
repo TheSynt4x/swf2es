@@ -89,6 +89,43 @@ this.n = 0;`,
   assert.deepEqual(take(played), ["true true", "child _level0.told", "5 5"]);
 });
 
+test("a clip that removed itself, or code whose target is no clip, unloads nothing by itself or the empty path, though its paths find others", async () => {
+  // As Flash Player 32's projector traces it, the clip's handler made on its own timeline.
+  const gone = `stop();
+onEnterFrame = function () {
+  removeMovieClip(this);
+  unloadMovie(this);
+  loadMovie("none.swf", this);
+};`;
+  const played = await play(
+    `marker = "root";
+_root.createEmptyMovieClip("a", 1).createEmptyMovieClip("kid", 1);
+_root.createEmptyMovieClip("b", 2).createEmptyMovieClip("kid", 1);
+_root.attachMovie("gone", "self", 3);
+tellTarget("/nope") {
+  unloadMovie("");
+  unloadMovie("/a");
+}
+_root.createEmptyMovieClip("clock", 4);
+clock.frames = 0;
+clock.onEnterFrame = function () {
+  this.frames++;
+  if (this.frames == 3) {
+    trace(_root.marker + " " + _root.a.kid + " " + _root.b.kid + " " + _root.self);
+  }
+};`,
+    {},
+    8,
+    [w.sprite(5, 1, [actions(gone, 8), w.showFrame(), w.end()]), w.exportAssets([[5, "gone"]])],
+  );
+  for (let i = 0; i < 4; i++) {
+    await played.deliver();
+    played.player.tick();
+  }
+
+  assert.deepEqual(take(played), ["root undefined _level0.b.kid undefined"]);
+});
+
 test("a loaded SWF's class keeps working after its clip is removed, its methods' calls returning", async () => {
   const played = await play(
     `var a = createEmptyMovieClip("a", 1);
