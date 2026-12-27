@@ -217,7 +217,7 @@ trace(x.load(null));`,
   ]);
 });
 
-test("send goes as sendToURL does, and allowNetworking internal refuses it", async () => {
+test("send goes as sendToURL does, and gives true where allowNetworking internal sends nothing", async () => {
   const sent: string[] = [];
   const source = `trace(new XML("<a/>").send("log.php") + " " + new XML().send());`;
   const fetch = async (request: { method: string; url: string }) => {
@@ -229,8 +229,8 @@ test("send goes as sendToURL does, and allowNetworking internal refuses it", asy
   assert.deepEqual(take(open), ["true false"]);
   assert.deepEqual(sent.splice(0), ["POST file:///t/log.php"]);
 
-  const internal = await play(source, { fetch, sendToUrl: false });
-  assert.deepEqual(take(internal), ["false false"]);
+  const internal = await play(source, { fetch, allowNetworking: "internal" });
+  assert.deepEqual(take(internal), ["true false"]);
   assert.deepEqual(sent, []);
 });
 

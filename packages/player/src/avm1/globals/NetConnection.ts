@@ -397,6 +397,10 @@ export function netConnectionClass(host: NetConnectionHost, remoting: Remoting):
     }
 
     const text = avm1.stringOf(url, v);
+    if (host.net.offline) {
+      return false;
+    }
+
     if (/^https?:\/\//i.test(text)) {
       remoting.open(self, "remoting", text, text);
     } else {

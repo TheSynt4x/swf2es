@@ -8,6 +8,7 @@
 import { avm1 } from "@swf2es/runtime";
 import { bytesFor, type NetRequest } from "../net.js";
 import { fillPrototype } from "../prototypes.js";
+import { integer } from "./fills.js";
 import {
   addRequestHeader,
   FORM,
@@ -336,8 +337,6 @@ interface Document {
   loaded: boolean | undefined;
 }
 
-const castInt = (n: number) => (n > -0x80000001 && n < 0x80000000 ? Math.trunc(n) : -0x80000000);
-
 /** What XML needs of the movie. */
 export interface XmlClassHost extends XmlHost, LoadHost {}
 
@@ -439,7 +438,7 @@ export function xmlClass(host: XmlClassHost, nodes: XmlNodes): avm1.Avm1Function
       "status",
       (doc) => doc.status,
       (doc, value, v) => {
-        doc.status = castInt(avm1.toNumber(value, v));
+        doc.status = integer(avm1.toNumber(value, v));
       },
     );
     property(
@@ -523,7 +522,9 @@ export function xmlClass(host: XmlClassHost, nodes: XmlNodes): avm1.Avm1Function
       return false;
     }
 
-    return host.net.send(postOf(self, args[0], doc.root, v));
+    // True whatever becomes of it, as sendAndLoad's is (the corpus's allow_networking).
+    host.net.send(postOf(self, args[0], doc.root, v));
+    return true;
   });
   method("sendAndLoad", (self, args, v) => {
     const doc = documents.get(self);
@@ -533,7 +534,7 @@ export function xmlClass(host: XmlClassHost, nodes: XmlNodes): avm1.Avm1Function
     }
 
     startLoad(host, target, postOf(self, args[0], doc.root, v), v);
-    return undefined;
+    return true;
   });
   method("onLoad", () => undefined);
   method("onData", (self, args, v) => {

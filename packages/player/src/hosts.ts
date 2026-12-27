@@ -22,6 +22,14 @@ type Value = avm2.Value;
  */
 export type Navigate = (request: FetchRequest, window: string | null) => void;
 
+/**
+ * What an embedding lets a SWF reach, as Flash's allowNetworking had it:
+ * "all"; "internal", which refuses it the page, navigateToURL, getURL and
+ * fscommand among it; or "none", which refuses it the network too, its
+ * SharedObjects and LocalConnection.
+ */
+export type AllowNetworking = "all" | "internal" | "none";
+
 /** Targets that would replace the player's own page or a frame around it. */
 const IN_PLACE = new Set(["_self", "_parent", "_top", ""]);
 

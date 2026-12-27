@@ -464,7 +464,7 @@ async function scriptingFor(
       socket === null || allowNetworking === "none"
         ? undefined
         : scriptedSockets(socket, trace, logFetch, uncaught),
-    sendToUrl: allowNetworking === "all",
+    allowNetworking,
     storage,
     deviceFonts,
     ...(corpusHost
@@ -722,7 +722,7 @@ async function avm1For(
     fetch: allowNetworking === "none" ? noFetch : testFetch(swfUrl, trace, logFetch),
     socket:
       allowNetworking === "none" ? undefined : scriptedSockets(socket, trace, logFetch, uncaught),
-    sendToUrl: allowNetworking === "all",
+    allowNetworking,
     storage,
     warnings: debugLog,
     ...(corpusHost ? { fileHost: corpusFiles() } : {}),

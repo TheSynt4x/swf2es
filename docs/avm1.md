@@ -1203,7 +1203,8 @@ in `tests/unit/player/avm1/avm1.test.ts`, the levels' in `loads.test.ts`.
 `System` has `capabilities`, the values AS3's `Capabilities` reports, as
 plain, enumerable, writable values; `security`, whose `allowDomain`
 and, from SWF 7, `allowInsecureDomain` return true and grant nothing
-more, `loadPolicyFile` doing nothing, and `sandboxType` the host's
+more, `loadPolicyFile` returning true and doing nothing, and
+`sandboxType` the host's
 (`Avm1`'s `sandboxType` option, "remote" by default; "remote" for an
 AVM1 SWF an AS3 one loaded from the network), which reports and gates
 nothing;
@@ -2173,8 +2174,17 @@ with `onConnect(false)`, never an error. Answers are delivered between
 frames, in the root's activation, as Flash's network callbacks come,
 each inside a call of its own, so a setter, watcher or timeout it sets
 off ends that one alone; a SWF stopped for good has its loads aborted
-and its connections closed. `XML.send`, which sends without a window, is
-refused under allowNetworking "internal", as AS3's sendToURL is.
+and its connections closed. LoadVars' `send` and `sendAndLoad` read
+their variables whether or not they go anywhere, as Flash does, and
+`send` and `sendAndLoad` give true whatever becomes of what they sent.
+
+`Avm1`'s `allowNetworking` is the page's of that name. Under "internal"
+`getURL`, `fscommand` and the two `send`s do nothing; under "none" loads
+fail as a missing file does, `XMLSocket.connect`,
+`NetConnection.connect` to a URL and LocalConnection's `connect` and
+`send` give false, and `SharedObject.getLocal` and `getRemote` null.
+AVM1 throws for none of them (the corpus's `allow_networking`, Flash
+Player's). `getRemote` otherwise gives an object that never connects.
 `XMLSocket` refuses a port outside 0 to 65535 as AS3's Socket does,
 fails a connection not open by its `timeout` with `onConnect(false)`, and
 closes one whose message passes 16 MB without its zero byte. The tree

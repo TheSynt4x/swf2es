@@ -38,6 +38,7 @@ import {
 import { browserFileHost, type FileHost } from "./files.js";
 import {
   type AirApplication,
+  type AllowNetworking,
   browserClipboard,
   browserNavigate,
   type CaptureHost,
@@ -297,6 +298,17 @@ export class Scripting {
     return this.stopped.signal;
   }
 
+  /**
+   * Throws Flash's SecurityError of `api` where allowNetworking is "none",
+   * or, for what reaches the page, "internal" too.
+   */
+  checkNetworking(api: string, page = false): void {
+    const given = this.allowNetworking;
+    if (given === "none" || (page && given === "internal")) {
+      throw this.rt.error("SecurityError", 2146, this.url, api, given);
+    }
+  }
+
   /** Whether destroy has been called: the player plays, loads and connects no more. */
   destroyed = false;
   /**
@@ -306,8 +318,10 @@ export class Scripting {
    */
   halted = false;
   readonly localConnections: LocalConnections;
-  /** Whether sendToURL sends, as an embedding's allowNetworking "internal" or "none" has it not. */
+  /** Whether sendToURL sends. */
   readonly sendToUrl: boolean;
+  /** What the embedding lets the SWF reach (checkNetworking). */
+  readonly allowNetworking: AllowNetworking;
   /** Takes what fscommand sends, or nothing does. */
   readonly fsCommand: ((command: string, args: string, callers: string[]) => void) | null;
   /** What System.gc asks of the host, or nothing does. */
@@ -560,8 +574,15 @@ export class Scripting {
        * ignored it.
        */
       exit?: ((code: number) => void) | null;
-      /** Whether sendToURL sends: true by default; false drops what it sends, as allowNetworking "internal" did. */
+      /** Whether sendToURL sends: true by default; false drops what it sends. */
       sendToUrl?: boolean;
+      /**
+       * What the SWF may reach: "all" by default. What Flash refused under
+       * "internal" and "none" throws its SecurityErrors, #2146 and
+       * fscommand's #2149; an AIR application's is not asked. The hosts are
+       * the embedder's still: this keeps the SWF's calls from them.
+       */
+      allowNetworking?: AllowNetworking;
       /** Where to keep compiled modules across page loads: none by default (see ModuleCache). */
       moduleCache?: ModuleCache | null;
       decodeImage?: ImageDecode | null;
@@ -678,6 +699,7 @@ export class Scripting {
       this.code.recorder = new ModuleRecorder();
     }
     this.sendToUrl = options.sendToUrl ?? true;
+    this.allowNetworking = options.air ? "all" : (options.allowNetworking ?? "all");
     this.moduleCache = options.moduleCache ?? null;
     const fetch = options.fetch;
     this.fetch = fetch

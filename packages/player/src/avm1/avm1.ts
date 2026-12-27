@@ -53,6 +53,7 @@ import { pictureDrawn, qualitySet } from "../display/picture.js";
 import type { Library, SoundCharacter, Timeline } from "../display/timeline.js";
 import { browserFileHost, type FileHost } from "../files.js";
 import {
+  type AllowNetworking,
   browserNavigate,
   type CaptureHost,
   type Drawer,
@@ -320,12 +321,15 @@ export interface Avm1Options {
    * "localWithNetwork" by its FileAttributes, as AS3's Scripting has it.
    */
   sandboxType?: string;
-  /**
-   * Whether XML.send, which sends without a window, sends: true by
-   * default; false refuses it, as allowNetworking "internal" refuses AS3's
-   * sendToURL.
-   */
+  /** Whether XML.send, which sends without a window, sends: true by default. */
   sendToUrl?: boolean;
+  /**
+   * What the SWF may reach: "all" by default. Under "internal" its getURL,
+   * sends and fscommand do nothing; under "none" neither do its loads, and
+   * its connections, sockets and SharedObjects are refused, false or null,
+   * with no error, as Flash's AVM1 has them.
+   */
+  allowNetworking?: AllowNetworking;
   /**
    * What decodes the images loadMovie brings, and those in the SWFs it
    * loads: the browser's by default, or Wuffs' where there is none
@@ -606,11 +610,13 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
     this.deferLocalTo = options.deferLocal ?? null;
     this.storage = options.storage ?? defaultStorage();
     this.moduleCache = options.moduleCache ?? null;
+    const reachesPage = (options.allowNetworking ?? "all") === "all";
     this.net = new Avm1Net(
       options.fetch ?? null,
       options.socket ?? null,
       options.base ?? this.url,
-      options.sendToUrl ?? true,
+      (options.sendToUrl ?? true) && reachesPage,
+      options.allowNetworking === "none",
     );
     this.deviceFonts = options.deviceFonts;
     this.audio = options.audio === undefined ? browserAudioHost() : options.audio;
@@ -705,17 +711,22 @@ export class Avm1 implements Movie, FocusState, BitmapHost, BindingHost {
         this.loadMovie(typeof into === "number" ? into : (into as DisplayObject), url, form),
       printMovie: (target, box, bitmap, v) => this.printing.printMovie(target, box, bitmap, v),
       fsCommand: (command, args) => {
+        if (!reachesPage) {
+          return;
+        }
+
         if (options.fsCommand === undefined) {
           this.fsCommand(command);
         } else {
           options.fsCommand(command, args, this.external.callerUrls());
         }
       },
-      navigate:
-        (options.navigate === undefined
-          ? // A page's window opens what the movie's base names, as its loads load it (Flash's plug-in).
-            getUrlNavigate(browserNavigate(), this.net.base)
-          : options.navigate) ?? undefined,
+      navigate: reachesPage
+        ? ((options.navigate === undefined
+            ? // A page's window opens what the movie's base names, as its loads load it (Flash's plug-in).
+              getUrlNavigate(browserNavigate(), this.net.base)
+            : options.navigate) ?? undefined)
+        : undefined,
     };
   }
 

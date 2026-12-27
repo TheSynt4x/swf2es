@@ -29,6 +29,8 @@ export interface SharedObjectHost {
   /** The sandbox the host placed the main SWF in, to separate localWithNetwork saves. */
   readonly sandboxType: string;
   readonly storage: SharedObjectStorage;
+  /** Whether the movie reaches nothing, not its saves either (allowNetworking "none"). */
+  readonly net: { readonly offline: boolean };
   /** The name Object.registerClass gave `constr`, which AMF0 writes an object of as typed; null for none. */
   registeredName(constr: Value): string | null;
   /** The class Object.registerClass bound to `name`, which a typed object is read back as; null for none. */
@@ -327,7 +329,7 @@ export function sharedObjectClass(host: SharedObjectHost): {
     "getLocal",
     realm.method((_, args, v) => {
       const name = avm1.stringOf(args[0], v);
-      if (name === "" || BAD_NAME.test(name)) {
+      if (name === "" || BAD_NAME.test(name) || host.net.offline) {
         return null;
       }
 
@@ -499,7 +501,21 @@ export function sharedObjectClass(host: SharedObjectHost): {
     }),
     0,
   );
-  constr.define("getRemote", realm.method(stub), 0);
+  // An object that never connects, no server's here.
+  constr.define(
+    "getRemote",
+    realm.method((_, _args, v) => {
+      if (host.net.offline) {
+        return null;
+      }
+
+      const o = new avm1.Avm1Object(avm1.get(constr, "prototype", v));
+      avm1.nativeObjects.add(o);
+      o.define("data", realm.newObject(v), avm1.DONT_DELETE | avm1.READ_ONLY);
+      return o;
+    }),
+    0,
+  );
   constr.define("deleteAll", realm.method(stub), avm1.DONT_ENUM);
   constr.define("getDiskUsage", realm.method(stub), avm1.DONT_ENUM);
 

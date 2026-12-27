@@ -488,9 +488,12 @@ origin (including `blob:`, `data:` and `load(bytes)` without an explicit
 its fscommand dropped, `available` false and a call throwing #2067, as
 Ruffle has it, where Flash's plug-in threw a SecurityError.
 `allownetworking` is `all`, `internal`, which takes ExternalInterface,
-fscommand, navigateToURL and sendToURL away (Scripting's `sendToUrl`), or
-`none`, which takes every fetch, socket and WebSocket too; Flash threw SecurityErrors for them, where
-here they fail as networks do. `objectID` is the element's id, else its
+fscommand and navigateToURL away, or `none`, which takes sendToURL and
+every fetch, socket, WebSocket, LocalConnection and SharedObject too. It
+is Scripting's and Avm1's `allowNetworking`: AS3 calls throw Flash's
+SecurityErrors, #2146 and fscommand's #2149, and AVM1's fail without one
+([avm1.md](../avm1.md)). Under `none` the hosts reach nothing either,
+whatever calls them. `objectID` is the element's id, else its
 name, as the plug-in's was the `<object>`'s id or the `<embed>`'s name.
 
 ## Replacing Flash tags
