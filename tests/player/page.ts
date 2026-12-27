@@ -360,6 +360,7 @@ async function scriptingFor(
     debugLog = false,
     socket = null,
     corpusHost = false,
+    allowNetworking = "all",
     install,
     deviceFonts,
   }: {
@@ -391,6 +392,8 @@ async function scriptingFor(
     socket?: SocketStep[] | null;
     /** Its dialogs and pages Ruffle's test runner's (corpus-host.ts), as avm1For's. */
     corpusHost?: boolean;
+    /** What the page lets it reach (chrome.ts's PlayerJob), as avm1For's. */
+    allowNetworking?: AllowNetworking;
     /** Given the scripting before its libraries, whose classes bind their natives as they load. */
     install?: (scripting: Scripting) => void;
     /** What measures and draws its device fonts: the browser by default. */
@@ -455,15 +458,19 @@ async function scriptingFor(
     screenCapabilities: url?.startsWith("/corpus/")
       ? { screenResolutionX: 1536, screenResolutionY: 864, pixelAspectRatio: 1, screenDPI: 72 }
       : undefined,
-    fetch: testFetch(swfUrl?.href, trace, logFetch, true),
+    fetch: allowNetworking === "none" ? noFetch : testFetch(swfUrl?.href, trace, logFetch, true),
     // Only for a test that scripts its server: one without fails to connect, as it did before.
-    socket: socket === null ? undefined : scriptedSockets(socket, trace, logFetch, uncaught),
+    socket:
+      socket === null || allowNetworking === "none"
+        ? undefined
+        : scriptedSockets(socket, trace, logFetch, uncaught),
+    sendToUrl: allowNetworking === "all",
     storage,
     deviceFonts,
     ...(corpusHost
       ? {
           fileHost: corpusFiles(),
-          navigate: logFetch ? corpusNavigate(trace) : null,
+          navigate: logFetch && allowNetworking === "all" ? corpusNavigate(trace) : null,
         }
       : {}),
     // Background workers on Web Workers, which load the packages as serve.ts resolves them for one.
@@ -487,6 +494,11 @@ async function scriptingFor(
   await scripting.loadLibraries(libraries);
   return scripting;
 }
+
+type AllowNetworking = "all" | "internal" | "none";
+
+/** The fetch of a movie allowed no network (allowNetworking "none"), as the web element gives it. */
+const noFetch: FetchHost = () => Promise.reject(new Error("allowNetworking is none"));
 
 /**
  * A test's fetch: logged as Ruffle's test navigator logs it where the test
@@ -698,6 +710,7 @@ async function avm1For(
   storage?: SharedObjectStorage,
   debugLog = false,
   corpusHost = false,
+  allowNetworking: AllowNetworking = "all",
 ): Promise<Avm1 | null> {
   if (!playsAvm1(readSwf(bytes))) {
     return null;
@@ -715,23 +728,26 @@ async function avm1For(
   const fileName = swfUrl ? new URL(swfUrl).pathname.split("/").pop() : undefined;
   const avm1 = new Avm1(await avm1Codegen, {
     ...avm1Options(bytes, trace, uncaught, fileName),
-    fetch: testFetch(swfUrl, trace, logFetch),
-    socket: scriptedSockets(socket, trace, logFetch, uncaught),
+    fetch: allowNetworking === "none" ? noFetch : testFetch(swfUrl, trace, logFetch),
+    socket:
+      allowNetworking === "none" ? undefined : scriptedSockets(socket, trace, logFetch, uncaught),
+    sendToUrl: allowNetworking === "all",
     storage,
     warnings: debugLog,
     ...(corpusHost ? { fileHost: corpusFiles() } : {}),
     // A page is never opened: a test that logs fetches traces it as Ruffle's navigator logs it.
-    navigate: logFetch
-      ? (url, window, form) => {
-          trace.push("Navigator::navigate_to_url:", `  URL: ${url}`, `  Target: ${window}`);
-          if (form) {
-            trace.push(`  Method: ${form.method}`);
-            for (const [name, value] of form.vars) {
-              trace.push(`  Param: ${name}=${value}`);
+    navigate:
+      logFetch && allowNetworking === "all"
+        ? (url, window, form) => {
+            trace.push("Navigator::navigate_to_url:", `  URL: ${url}`, `  Target: ${window}`);
+            if (form) {
+              trace.push(`  Method: ${form.method}`);
+              for (const [name, value] of form.vars) {
+                trace.push(`  Param: ${name}=${value}`);
+              }
             }
           }
-        }
-      : null,
+        : null,
   });
   streamByFrames(avm1.audio);
   return avm1;
@@ -848,6 +864,8 @@ interface RunSwfOptions {
   release?: boolean;
   /** Its SharedObjects' files to start from, base64 by key, kept in memory and given back. */
   storage?: Record<string, string>;
+  /** What the page lets it reach (chrome.ts's PlayerJob). */
+  allowNetworking?: AllowNetworking;
   /** Played as Flash Player's debug projector logs (chrome.ts's PlayerJob). */
   debugLog?: boolean;
   /** Its Stage3D contexts made on WebGL 2 (chrome.ts's PlayerJob). */
@@ -877,6 +895,7 @@ async function runSwf(
     release = false,
     measure = false,
     storage: files,
+    allowNetworking = "all",
     debugLog = false,
     stage3D = false,
     corpusHost = false,
@@ -915,6 +934,7 @@ async function runSwf(
       release,
       collections,
       storage: kept?.storage,
+      allowNetworking,
       debugLog,
       socket,
       corpusHost,
@@ -937,6 +957,7 @@ async function runSwf(
         kept?.storage,
         debugLog,
         corpusHost,
+        allowNetworking,
       ),
     );
     // A host draws a pixel a stage pixel, not the grid of samples a capture averages.
