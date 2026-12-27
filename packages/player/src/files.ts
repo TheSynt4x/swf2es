@@ -389,37 +389,28 @@ export class FileReference {
       }
 
       const transfer = async () => {
-        const answer =
-          bytes instanceof Uint8Array
-            ? { bytes, status: 0 }
-            : await this.services.fetch(bytes, operation.signal);
-        const result = answer.bytes ?? new Uint8Array();
+        if (bytes instanceof Uint8Array) {
+          await destination.write(bytes, operation.signal);
+          return bytes;
+        }
+
+        const answer = await this.services.fetch(bytes, operation.signal);
+        operation.signal.throwIfAborted();
         if (answer.bytes === null && !answer.status) {
           throw new Error("download failed");
         }
 
-        // An HTTP error and an empty file are written nowhere: the download fails as it opens.
-        operation.signal.throwIfAborted();
-        if (bytes !== result && result.length === 0) {
-          return result;
+        // It opens as its answer comes, whatever becomes of that then (Flash Player 32).
+        this.services.defer(() => this.emit(operation, "open"));
+        // An HTTP error and an empty file are written nowhere.
+        if (!answer.bytes?.length) {
+          throw new Error("download failed");
         }
 
-        await destination.write(result, operation.signal);
-        return result;
+        await destination.write(answer.bytes, operation.signal);
+        return answer.bytes;
       };
       this.after(operation, transfer(), (saved) => {
-        // A download opens as its answer comes, and fails where that has nothing (Flash Player 32).
-        if (saved !== bytes) {
-          if (!this.emit(operation, "open")) {
-            return;
-          }
-
-          if (saved.length === 0) {
-            this.fail(operation);
-            return;
-          }
-        }
-
         if (this.file) {
           this.file.size = saved.length;
           this.file.modificationDate = Date.now();
