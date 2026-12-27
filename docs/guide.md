@@ -105,22 +105,26 @@ and [Stage3D](#stage3d) to give SWFs a Context3D.
 
 ### Replace existing Flash embeds
 
-For a page with Flash `<object>` or `<embed>` tags, use this in
-`player.js` instead of creating a player yourself:
+For a page with Flash `<object>` or `<embed>` tags, or one that writes
+them with swfobject, add this at the top of its `<head>`, before the
+page's own scripts:
 
-```js title="player.js"
-import { configure, watchFlash } from "https://unpkg.com/swf2es@0.1.72";
+```html title="index.html"
+<!-- Makes the page find Flash Player installed -->
+<script src="https://unpkg.com/swf2es@0.1.72/dist/plugin.js" crossorigin></script>
 
-configure({ cache: { maxBytes: 128 * 1024 * 1024 } });
+<script type="module">
+  import { configure, watchFlash } from "https://unpkg.com/swf2es@0.1.72";
 
-// Replace Flash tags now and as the page adds more.
-const stop = watchFlash();
+  configure({ cache: { maxBytes: 128 * 1024 * 1024 } });
+
+  // Replace Flash tags now and as the page adds more.
+  watchFlash();
+</script>
 ```
 
-Call `stop()` to stop watching for changes. `replaceFlash()` replaces
-only the Flash tags already on the page. See
-[replacing Flash tags](#replace-the-flash-tags-on-an-existing-page) for
-plug-in detection and other options.
+See [replacing Flash tags](#replace-the-flash-tags-on-an-existing-page)
+for iframes, sockets and other options.
 
 ### Pin the version
 
@@ -920,57 +924,57 @@ pass messages, and sharing throws an error that says so
 
 ## Replace the Flash tags on an existing page
 
-```js
-import { configure, watchFlash } from "@swf2es/web";
-
-// Each Flash <object>/<embed> becomes a <swf2es-player> with its params, now and as the
-// page adds more, until stop(). replaceFlash() does it once, for the tags there now.
-const stop = watchFlash();
-```
-
-Many old pages look for Flash before they write a Flash tag, swfobject
-among them, and write "Flash Player required" in its place when they find
-none. So `watchFlash` also lists Flash Player's plug-in in
-`navigator.plugins`, after the browser's own: "Shockwave Flash" with the
-description "Shockwave Flash 32.0 r0", the version `Capabilities.version`
-reports, and its MIME types `application/x-shockwave-flash` and
-`application/futuresplash` in `navigator.mimeTypes`. It does by default,
-as it swaps the tags such a page writes later;
-`watchFlash(document, { plugin: false })` leaves it out. `replaceFlash`
-does not by default, as it swaps only the tags there now, and a page that
-looked later would write tags nothing swaps;
-`replaceFlash(document, { plugin: true })` lists it.
-`installFlashPlugin()` lists it alone. Where a browser will not have
-`navigator.plugins` replaced, the plug-in is named on its own listing
-(`navigator.plugins["Shockwave Flash"]`, `namedItem`), which is what
-detection scripts ask, but not counted in its `length`, as the browser
-will not index it. There is no `ActiveXObject`: old scripts take a page
-that has one for Internet Explorer's, which no page now is, and every
-detection script asks `navigator` first.
-
-A page's script that looks as it loads runs before any module does, so
-before `watchFlash`. On such a page, load the browser build's
-`dist/plugin.js`, a classic script that only lists the plug-in, before
-the page's scripts (`crossorigin` lets it load on a cross-origin isolated
-page whose policy is `require-corp`, too):
+Add this at the top of the page's `<head>`, before its own scripts:
 
 ```html
 <script src="https://unpkg.com/swf2es@0.1.72/dist/plugin.js" crossorigin></script>
-<script src="swfobject.js"></script>
 <script type="module">
-  import { watchFlash } from "https://unpkg.com/swf2es@0.1.72";
+  import { configure, watchFlash } from "https://unpkg.com/swf2es@0.1.72";
 
+  configure({
+    // Only for a SWF that opens sockets: your own WebSocket relay.
+    socketProxy: (host, port) => `wss://relay.example/${host}/${port}`,
+  });
   watchFlash();
 </script>
 ```
 
-A bundler's output, where that is a classic script loaded before the
-page's, can call `installFlashPlugin` from `@swf2es/web/plugin`, which
-imports nothing else. Each frame has a `navigator` of its own: detection
-in an `<iframe>` needs `plugin.js` loaded in that frame.
+| | What it does |
+| --- | --- |
+| `dist/plugin.js` | The page finds Flash Player 32 installed. Without it, a page that checks for Flash as it loads, as swfobject does, shows "Flash Player required" and writes no Flash tag. |
+| `watchFlash()` | Each Flash `<object>` and `<embed>` becomes a `<swf2es-player>` with its parameters, `id`, `name` and `class`, now and as the page adds more. Returns a function that stops it. It lists the plug-in too, for checks made later. |
+| `replaceFlash()` | The same once, for the tags there now. Returns the players made. Lists the plug-in only with `replaceFlash(document, { plugin: true })`. |
+| `installFlashPlugin()` | Lists the plug-in alone, as `plugin.js` does. |
 
-Pass `plugin: false` where a page's scripts would do worse for finding
-Flash:
+- **`plugin.js` comes first.** It is a classic script, so it runs before
+  the scripts after it. A module runs only once the page has been read,
+  which is too late for such a check.
+- **Each iframe needs both scripts** in its own page. `watchFlash` does not
+  look into frames, and each has a `navigator` of its own.
+- **`configure` comes before `watchFlash`.** See
+  [page-wide configuration](#page-wide-configuration) for its options.
+- **Find a player by its `id`** when the page's scripts need it, as
+  `document.getElementById("game")`. What swfobject's callback gives as
+  `ref` is the tag it wrote, which is no longer in the page.
+- With a bundler, import from `@swf2es/web`, and call `installFlashPlugin`
+  from `@swf2es/web/plugin`, which imports nothing else, in a classic
+  script loaded before the page's.
+
+The plug-in listed is "Shockwave Flash" with the description "Shockwave
+Flash 32.0 r0", the version `Capabilities.version` reports, after the
+browser's own in `navigator.plugins`, and its MIME types
+`application/x-shockwave-flash` and `application/futuresplash` in
+`navigator.mimeTypes`. Where a browser will not have `navigator.plugins`
+replaced, the plug-in is named on its own listing
+(`navigator.plugins["Shockwave Flash"]`, `namedItem`), which is what
+detection scripts ask, but not counted in its `length`, as the browser
+will not index it. There is no `ActiveXObject`: old scripts take a page
+that has one for Internet Explorer's, which no page now is, and every
+detection script asks `navigator` first. `crossorigin` lets `plugin.js`
+load on a cross-origin isolated page whose policy is `require-corp`, too.
+
+Leave `plugin.js` out and call `watchFlash(document, { plugin: false })`
+where a page's scripts would do worse for finding Flash:
 
 - libraries that prefer Flash where they detect it pick their SWF over
   the HTML5 path that works: SoundManager 2 with `preferFlash`, the Flash
