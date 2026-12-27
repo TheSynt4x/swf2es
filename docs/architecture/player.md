@@ -181,7 +181,11 @@ past the last shows what follows the last ShowFrame and leaves the clip on
 that frame (`MovieClip.past`): `prevFrame` goes to the one before it, a
 goto to it does nothing, its script runs only where one was due already,
 and `currentLabel` may be that of a label after it. A clip of no ShowFrame
-is on frame 0 and runs no script (`past-last-frame-9`). From
+is on frame 0 and runs no script (`past-last-frame-9`). Frame 0, which
+`gotoAndStop(0)`, a first frame's `prevFrame` and, before SWF 11, a label
+that is not there ask for, is the first frame, but in the clip's own frame
+script no goto at all: it calls off the one asked for before it, and the
+clip plays or stays stopped as it was. From
 the last it loops to its first frame where an End tag ends it and it ended
 more than one, and else stays, the root as well, still playing to
 `isPlaying`, as adl shows (`end-tags`, the corpus's
