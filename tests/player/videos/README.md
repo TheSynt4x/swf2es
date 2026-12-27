@@ -7,7 +7,8 @@ bytes, the lowest first, and its bytes, as VideoFrame has them.
 `../videos.ts` reads them.
 
 - `sorenson.vid`, `sorenson-odd.vid`, `sorenson-fixed.vid`,
-  `sorenson-wide.vid` and `sorenson-droppable.vid` are those of
+  `sorenson-wide.vid`, `sorenson-droppable.vid`, `vp6-simple.vid`,
+  `vp6-advanced.vid`, `vp6-huffman.vid` and `vp6-alpha.vid` are those of
   [swf2es/video-decoders](https://github.com/swf2es/video-decoders)
   (`tests/streams/`, v0.1.0), whose `tools/streams.mjs` draws the pictures
   and says how each is coded.

@@ -49,14 +49,18 @@ const byRatio = (count: number, more: (ratio: number) => Uint8Array[] = () => []
   ]).flat();
 
 /** A player of a root that shows `file`'s frames one after the other, or what `timeline` has. */
-async function playing(file: VideoFile, timeline = byRatio(file.frames.length)): Promise<Player> {
+async function playing(
+  file: VideoFile,
+  timeline = byRatio(file.frames.length),
+  [width, height] = [WIDTH, HEIGHT],
+): Promise<Player> {
   const player = new Player(
     w.swf({
       width: 100,
       height: 100,
       frameRate: 24,
       frameCount: timeline.filter((tag) => tag.length === 2).length,
-      tags: [w.fileAttributes(true), ...videoTags(1, file, WIDTH, HEIGHT), ...timeline, w.end()],
+      tags: [w.fileAttributes(true), ...videoTags(1, file, width, height), ...timeline, w.end()],
     }),
   );
   await player.start();
@@ -320,6 +324,53 @@ test("a frame larger than a picture may be shows nothing", async () => {
   player.destroy();
 });
 
+test("a VP6 picture is cut to its stream's size", async () => {
+  for (const name of ["vp6-huffman", "vp6-alpha"]) {
+    const file = videoFile(name);
+    const player = await playing(file, undefined, [61, 45]);
+    const decoder = new VideoDecoder(file.codec, 4096, 4096);
+    const [video] = videosOf(player);
+    for (const frame of file.frames) {
+      decoder.decode(frame);
+      const expected = decoder.pixels(0, null, 61, 45);
+      const picture = video.picture;
+      assert.ok(expected && picture && "pixels" in picture);
+      assert.deepEqual([picture.width, picture.height], [61, 45]);
+      assert.equal(Buffer.compare(picture.pixels, expected), 0);
+      tick(player);
+    }
+
+    decoder.close();
+    player.destroy();
+  }
+});
+
+test("a VP6 picture smaller than its stream is black, and with alpha empty", async () => {
+  for (const [name, alpha, size] of [
+    ["vp6-simple", 255, [65, 48]],
+    ["vp6-simple", 255, [30, 49]],
+    ["vp6-alpha", 0, [81, 64]],
+  ] as [string, number, [number, number]][]) {
+    const player = await playing(videoFile(name), undefined, size);
+    const [video] = videosOf(player);
+    const picture = video.picture;
+    assert.ok(picture && "pixels" in picture);
+    assert.deepEqual([picture.width, picture.height], size);
+    assert.ok(picture.pixels.every((byte, at) => byte === (at % 4 === 3 ? alpha : 0)));
+
+    // The next is the same one, which is not uploaded again.
+    tick(player);
+    assert.equal(video.picture, picture);
+    player.destroy();
+  }
+});
+
+test("a VP6 stream of no size shows nothing", async () => {
+  const player = await playing(videoFile("vp6-simple"), undefined, [0, 48]);
+  assert.equal(videosOf(player)[0].picture, null);
+  player.destroy();
+});
+
 test("only a stream with frames of a codec there is a decoder for loads the module", async () => {
   const stream = (codec: number, count: number): VideoCharacter => ({
     type: "video",
@@ -339,7 +390,10 @@ test("only a stream with frames of a codec there is a decoder for loads the modu
   const fresh: { needsDecoders: typeof needsDecoders } = await import(
     `../../../../packages/player/dist/media/embedded-video.js?${Date.now()}`
   );
-  assert.equal(fresh.needsDecoders(stream(2, 3)), true);
+  for (const codec of [2, 4, 5]) {
+    assert.equal(fresh.needsDecoders(stream(codec, 3)), true);
+  }
+
   assert.equal(fresh.needsDecoders(stream(2, 0)), false);
   assert.equal(fresh.needsDecoders(stream(3, 3)), false);
   assert.equal(fresh.needsDecoders(stream(0, 3)), false);

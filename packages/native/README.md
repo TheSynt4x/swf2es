@@ -1097,7 +1097,8 @@ picture. A frame larger than the decoder was made for is refused before any
 memory is taken for it. `pixels()` gives the picture, premultiplied, in the
 bytes it is given where they are as many. Its argument is Sorenson's
 deblocking: 0 as the frame says, 1 off, 2 and up on; the next frames build on
-the picture without it.
+the picture without it. VP6 codes whole blocks of 16 pixels; `pixels()` takes
+the width and height to cut the picture to, from its top left.
 
 All decoders share one instance, which goes with the last of them, as wasm
 memory never shrinks. Should the module trap, that instance is dropped: its

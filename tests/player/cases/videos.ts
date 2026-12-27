@@ -278,8 +278,18 @@ interface Shown {
   place?: Placed;
 }
 
-/** Streams side by side, each played by the root's own frames: no script, so AVM1's and AS3's play alike. */
-function playing(as3: boolean, size: [number, number], frames: number, shown: Shown[]): Uint8Array {
+/**
+ * Streams side by side, each played by the root's own frames: no script, so
+ * AVM1's and AS3's play alike. `under` and `over` are what is placed below
+ * and above them, of character 100, a square of 40 pixels.
+ */
+function playing(
+  as3: boolean,
+  size: [number, number],
+  frames: number,
+  shown: Shown[],
+  { under = [], over = [] }: { under?: Placed[]; over?: Placed[] } = {},
+): Uint8Array {
   return w.swf({
     width: size[0],
     height: size[1],
@@ -289,11 +299,14 @@ function playing(as3: boolean, size: [number, number], frames: number, shown: Sh
       w.fileAttributes(as3),
       w.backgroundColor(0x336699),
       ...shown.flatMap(({ file, box, flags }, i) => videoTags(1 + i, file, ...box, flags)),
+      ...(under.length + over.length > 0 ? [square(100, 0xffcc00, 800)] : []),
+      ...under.map((place, i) => w.place({ depth: 1 + i, character: 100, ...place })),
+      ...over.map((place, i) => w.place({ depth: 100 + i, character: 100, ...place })),
       ...upTo(frames).flatMap((ratio) => [
         ...shown.map(({ place }, i) =>
           ratio === 0
-            ? w.place({ depth: 1 + i, character: 1 + i, ratio, ...place })
-            : w.place({ depth: 1 + i, move: true, ratio }),
+            ? w.place({ depth: 50 + i, character: 1 + i, ratio, ...place })
+            : w.place({ depth: 50 + i, move: true, ratio }),
         ),
         w.showFrame(),
       ]),
@@ -418,12 +431,106 @@ function placedAlike(as3: boolean): Uint8Array {
   });
 }
 
+const VP6_ALPHA = videoFile("vp6-alpha");
+
+/** One in the place of a picture's last column, `height` pixels of it. */
+const column = (x: number, y: number, height: number): Placed => ({
+  matrix: { a: 1 / 40, d: height / 40, ...at(x, y) },
+});
+
+/**
+ * VP6 is coded in whole blocks of 16 pixels, and cut to the stream's size: the
+ * first two are 64 by 48 and 64 by 64. One smaller than its stream is black.
+ * On all but key frames Flash limits the last column's luma and chroma to
+ * video's range before it converts them, and no other's: so that is covered.
+ */
+const vp6 = (as3: boolean) =>
+  playing(
+    as3,
+    [430, 80],
+    13,
+    [
+      { file: videoFile("vp6-simple"), box: [61, 45], place: { matrix: at(5, 5) } },
+      { file: videoFile("vp6-huffman"), box: [50, 60], place: { matrix: at(75, 5) } },
+      { file: videoFile("vp6-advanced"), box: [80, 48], place: { matrix: at(135, 5) } },
+      // The levels of deblocking change nothing.
+      {
+        file: videoFile("vp6-advanced"),
+        box: [80, 48],
+        flags: deblocking(5),
+        place: { matrix: at(225, 5) },
+      },
+      { file: videoFile("vp6-huffman"), box: [65, 64], place: { matrix: at(315, 5) } },
+      { file: videoFile("vp6-simple"), box: [20, 49], place: { matrix: at(390, 5) } },
+    ],
+    { over: [column(65, 5, 45), column(124, 5, 60), column(214, 5, 48), column(304, 5, 48)] },
+  );
+
+/** VP6 with alpha over a square: whole, cut, one smaller than its stream, which is nothing, and larger. */
+const vp6Alpha = (as3: boolean) =>
+  playing(
+    as3,
+    [480, 140],
+    9,
+    [
+      { file: VP6_ALPHA, box: [80, 64], place: { matrix: at(5, 5) } },
+      { file: VP6_ALPHA, box: [70, 50], place: { matrix: at(95, 5) } },
+      { file: VP6_ALPHA, box: [81, 64], place: { matrix: at(185, 5) } },
+      {
+        file: VP6_ALPHA,
+        box: [80, 64],
+        flags: SMOOTHED,
+        place: { matrix: { a: 2, d: 2, ...at(275, 5) } },
+      },
+    ],
+    { under: [5, 95, 185, 275].map((x) => ({ matrix: at(x, 5) })) },
+  );
+
+/** One with alpha masked, masking, in colour, blended and drawn into a bitmap; and where it is hit. */
+function vp6AlphaPlaced(): Uint8Array {
+  const video = (depth: number, x: number, place: Placed = {}): Uint8Array =>
+    w.place({ depth, character: 1, ratio: 5, matrix: at(x, 0), ...place });
+  return avm1Movie({
+    width: 540,
+    height: 70,
+    tags: [
+      ...videoTags(1, VP6_ALPHA, 80, 64),
+      square(2, 0xffcc00, 800),
+      w.place({ depth: 1, character: 2, clipDepth: 2, matrix: at(10, 10) }),
+      video(2, 0),
+      video(3, 90, { clipDepth: 4 }),
+      w.place({ depth: 4, character: 2, matrix: at(90, 0) }),
+      w.place({ depth: 5, character: 2, matrix: at(200, 20) }),
+      video(6, 180, { colorTransform: { mult: [0.5, 1, 1, 0.5], add: [80, 0, 0, 0] } }),
+      w.place({ depth: 7, character: 2, matrix: at(290, 20) }),
+      video(8, 270, { blendMode: 3, name: "hit" }),
+      w.place({ depth: 9, character: 2, matrix: at(380, 20) }),
+      video(10, 360, { blendMode: 5, name: "drawn" }),
+    ],
+    scripts: [
+      `var b = new flash.display.BitmapData(80, 64, true, 0);
+       b.draw(this, new flash.geom.Matrix(1, 0, 0, 1, -360, 0));
+       this.createEmptyMovieClip("copy", 20).attachBitmap(b, 1);
+       copy._x = 450;
+       trace("corner " + this.hitTest(271, 1, true) + " outside " + this.hitTest(355, 1, true));
+       trace(hit.width + "x" + hit.height + " alpha " + (b.getPixel32(40, 32) >>> 24));`,
+    ],
+  });
+}
+
 /**
  * What a channel of coded pictures may differ by: Flash's inverse transform
  * and colours round otherwise, which grows a little from a key frame on.
  * Deblocking or not is up to 14 on these.
  */
 const CODED = 9;
+/** VP6 leaves no choice but the colours' rounding. */
+const EXACT = 1;
+/**
+ * And with alpha, whose colours Flash limits to video's range before it
+ * converts them: some dark pixels' are up to 12 brighter in it.
+ */
+const LIMITED = 12;
 /** And of those drawn larger, smoothed: here the stage has several samples a pixel, in Flash one. */
 const ENLARGED = 14;
 
@@ -506,4 +613,29 @@ export const videoCases: PlayerCase[] = [
     tolerance: CODED,
     maxOutliers: 0,
   })),
+  ...[true, false].map((as3) => ({
+    name: `${as3 ? "" : "avm1-"}embedded-vp6`,
+    swf: vp6(as3),
+    frames: 14,
+    capture: [1, 2, 6, 9, 11, 13],
+    tolerance: EXACT,
+    maxOutliers: 0,
+  })),
+  ...[true, false].map((as3) => ({
+    name: `${as3 ? "" : "avm1-"}embedded-vp6-alpha`,
+    swf: vp6Alpha(as3),
+    frames: 10,
+    capture: [1, 4, 6, 9],
+    tolerance: LIMITED,
+    maxOutliers: 0,
+  })),
+  {
+    name: "avm1-embedded-vp6-alpha-placed",
+    swf: vp6AlphaPlaced(),
+    traced: true,
+    frames: 3,
+    capture: [2],
+    tolerance: LIMITED,
+    maxOutliers: 0,
+  },
 ];

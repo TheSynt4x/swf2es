@@ -2,6 +2,7 @@
   "avm1-draw-erase": 11,
   "avm1-drawing-swf8": 33,
   "avm1-embedded-video": 21,
+  "avm1-embedded-vp6-alpha-placed": 1,
   "avm1-shape-masks": 1,
   "bitmap-placement": 1,
   "bitmap-rects": 230,
