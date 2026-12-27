@@ -20,6 +20,7 @@ import {
   ShapeObject,
   StaticTextObject,
   TextObject,
+  VideoObject,
 } from "../display/display.js";
 import {
   apply,
@@ -60,6 +61,7 @@ const isInteractive = (d: DisplayObject): boolean =>
     d instanceof ShapeObject ||
     d instanceof BitmapObject ||
     d instanceof StaticTextObject ||
+    d instanceof VideoObject ||
     d.avm1Root
   );
 

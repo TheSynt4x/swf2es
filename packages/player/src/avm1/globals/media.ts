@@ -391,7 +391,7 @@ export function videoClass(realm: avm1.Realm, capture: Avm1Capture) {
   video.proto.define(
     "clear",
     realm.method((self) => {
-      videoOf(self)?.clear();
+      videoOf(self)?.clear(true);
       return undefined;
     }),
     HIDDEN | avm1.VERSION_6,

@@ -19,6 +19,7 @@ import { CLEAN, type DisplayObject } from "../display/displayobject.js";
 import { ShapeObject } from "../display/shapeobject.js";
 import { facing } from "../display/shapes.js";
 import { StaticTextObject, TextObject } from "../display/textobjects.js";
+import { VideoObject } from "../display/videoobject.js";
 import { finenessOf, placedFineness } from "./fineness.js";
 import { maskLayers } from "./mask-fills.js";
 import type { Parts } from "./parts.js";
@@ -101,7 +102,7 @@ export class Masks {
   /**
    * `o` and all in it drawn as a mask, under its parent's transform: fills
    * alone, a drawing's as one and with drawPath's lines (maskLayers),
-   * glyphs and bitmaps' rectangles, whatever their visibility, as Flash
+   * glyphs, and bitmaps' and videos' rectangles, whatever their visibility, as Flash
    * masks by them. `least` is a pixel of the screen, the least a line is
    * wide. `own` says (a b c d tx ty) is already `o`'s own place, as a mask
    * elsewhere on the list is found; else its own matrix is applied. `alone`
@@ -201,9 +202,18 @@ export class Masks {
       }
     }
 
-    const store = o instanceof BitmapObject ? o.store : null;
-    if (store && !store.disposed && store.width > 0 && store.height > 0) {
-      const quad = this.parts.quad(store.width, store.height);
+    // Bitmaps' rectangles, and videos' boxes once they show a picture.
+    let width = 0;
+    let height = 0;
+    if (o instanceof BitmapObject && o.store && !o.store.disposed) {
+      ({ width, height } = o.store);
+    } else if (o instanceof VideoObject && o.picture) {
+      width = o.boxWidth;
+      height = o.boxHeight;
+    }
+
+    if (width > 0 && height > 0) {
+      const quad = this.parts.quad(width, height);
       this.geometries.use(quad.id);
       if (row < 0) {
         row = rows.add(a, b, c, d, tx, ty, null);

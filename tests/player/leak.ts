@@ -52,6 +52,10 @@
 //   Workers as the SWF plays on, some closed or replaced while they are
 //   (scripts/LeakImages.as): their pixels must go with them.
 //
+// - videos: loader's, SWFs that play two videos of their own, each kept a
+//   few frames: the pictures must go with them, and the decoders, whose
+//   WebAssembly memory is given back only with all of them.
+//
 // And panels a menu shows, each listening for frame and wheel events
 // with methods of its own it never removes, on the stage for a few frames
 // and then forgotten (scripts/LeakPanels.as):
@@ -95,6 +99,7 @@ import { bare, probeFont } from "./cases.ts";
 import { type GlObjects, withSteppedPage } from "./chrome.ts";
 import { libraryAbcs } from "./libraries.ts";
 import { compileScripts } from "./scripts.ts";
+import { videoFile, videoTags } from "./videos.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const args = process.argv.slice(2);
@@ -325,6 +330,35 @@ const gearSwf = oneFrame([
   w.symbolClass([[0, "LeakGear"]]),
 ]);
 
+/** Two of a stream's videos over one another, which loop. */
+const video = videoFile("sorenson-fixed");
+const videoFrames = video.frames.length;
+names.forEach((_, i) => {
+  writeFileSync(
+    `${served}video-${i}.swf`,
+    w.swf({
+      width: 160,
+      height: 120,
+      frameRate: 24,
+      frameCount: videoFrames,
+      tags: [
+        w.fileAttributes(true),
+        w.backgroundColor(i),
+        ...videoTags(1, video, 160, 120),
+        ...video.frames.flatMap((_, ratio) => [
+          ...[1, 2].map((depth) =>
+            ratio === 0
+              ? w.place({ depth, character: 1, ratio })
+              : w.place({ depth, move: true, ratio: (ratio * depth) % videoFrames }),
+          ),
+          w.showFrame(),
+        ]),
+        w.end(),
+      ],
+    }),
+  );
+});
+
 // AVM1 SWFs of KINDS kinds, each of frames whose DoAction blocks trace.
 const avm1Children = names.map((name, i) =>
   w.swf({
@@ -434,6 +468,7 @@ await withSteppedPage(
       "bitmaps",
       "rooms",
       "images",
+      "videos",
       "weak",
       "strong",
     ]) {
@@ -454,11 +489,11 @@ await withSteppedPage(
       let error: string | null = null;
       const measure = async (n: number) => {
         heaps.push(await page.heap());
-        if (mode === "avm1") {
+        if (mode === "avm1" || mode === "videos") {
           memories.push(await page.memories());
         }
 
-        if (mode === "images") {
+        if (mode === "images" || mode === "videos") {
           buffers.push(await page.buffers());
         }
 
@@ -480,13 +515,19 @@ await withSteppedPage(
         }
       } else {
         error =
-          mode === "loader" || mode === "same" || mode === "handed" || mode === "avm1movie"
+          mode === "loader" ||
+          mode === "same" ||
+          mode === "handed" ||
+          mode === "avm1movie" ||
+          mode === "videos"
             ? await page.open(
                 mainSwf,
-                mode === "avm1movie"
-                  ? `/leak/main.swf?kinds=${KINDS}&prefix=avm1-movie-&keep=3&vary=1`
+                mode === "avm1movie" || mode === "videos"
+                  ? `/leak/main.swf?kinds=${KINDS}&prefix=${mode === "videos" ? "video-" : "avm1-movie-"}&keep=3&vary=1`
                   : `/leak/main.swf?kinds=${mode === "same" ? 1 : KINDS}${mode === "handed" ? "&hand=1" : ""}`,
                 cached,
+                // Drawn, as a video nothing shows is not decoded.
+                mode === "videos" ? "stage" : undefined,
               )
             : mode === "bitmaps"
               ? await page.open(bitmapsSwf, "/leak/bitmaps.swf", cached, "display")

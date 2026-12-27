@@ -39,9 +39,11 @@ It needs Node 22.18 or later; the first run downloads Electron, about
 - **Gamepads and printing.** ActionScript 3's `GameInput` reads controllers
   exposed by the browser. Both AVM1 and AVM2 can open the system print
   dialog from a user gesture in the browser or desktop app.
-- **Not yet:** embedded and streamed video, and Pixel Bender's shader
-  lines. Compatibility is incomplete: a SWF that plays otherwise than in
-  Flash is worth [a report](#report-a-problem).
+- **Embedded video.** Sorenson H.263 video in a SWF's own timeline plays,
+  in AVM1 and AVM2.
+- **Not yet:** streamed video, and Pixel Bender's shader lines.
+  Compatibility is incomplete: a SWF that plays otherwise than in Flash
+  is worth [a report](#report-a-problem).
 
 ## Quick start
 

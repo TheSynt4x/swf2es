@@ -30,10 +30,14 @@ links; how much of AS3 and Flash's behaviour it matches, in
 
 ## Next
 
-- **Embedded video:** the video frames a SWF's timeline holds, in
-  Sorenson Spark and VP6, decoded in WebAssembly (#1699).
-- **Large images off the page's thread,** JPEG XR first, whose decoding
-  holds up the frames of games that load their textures that way.
+- **Embedded video in VP6,** with and without alpha; Sorenson H.263 plays
+  ([embedded video](architecture/bitmaps.md#embedded-video), #1699).
+- **API documentation** on the site, generated from what the code
+  declares: the packages' types, and the classes of `flash.*` the player
+  has, with what each is missing.
+- **Crowds:** scenes with a hundred animated characters and more, whose
+  frames go to the display list's walk and to draw calls; measured on a
+  scene of our own first ([renderer.md](renderer.md#measuring)).
 - **Tests of AVM1 games in Node** (#1776): a movie played from a script,
   with a fixed clock and seed, its objects read between frames.
 - **Pixel Bender shader lines** (`lineShaderStyle`). Shader filters,
@@ -100,6 +104,8 @@ order:
 - [Pixel Bender](architecture/bitmaps.md#pixel-bender) filters, blends
   and fills on the GPU, with `ShaderJob` on the CPU;
 - the [CPU rasterizer](cpu-raster.md), and stages drawn in Node;
+- large [JPEG XR](architecture/bitmaps.md#jpeg-xr) images decoded on Web
+  Workers (#1802);
 - AIR applications, in the desktop app and in a page;
 - a movie's objects read, called and hooked
   [from the page](guide.md#scripting-a-movie), AS3's and AVM1's;

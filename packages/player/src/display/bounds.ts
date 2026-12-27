@@ -12,6 +12,7 @@ import {
   ShapeObject,
   StaticTextObject,
   TextObject,
+  VideoObject,
 } from "./display.js";
 import {
   apply,
@@ -1094,8 +1095,12 @@ function ownAskedAt(
 ): boolean {
   const { drawing } = d;
   const { drawn, now } = asked;
-  // Flash finds a Bitmap and a TextLine where they are.
-  if (d instanceof BitmapObject || (drawing === null && d instanceof TextLineObject)) {
+  // Flash finds a Bitmap, a Video and a TextLine where they are.
+  if (
+    d instanceof BitmapObject ||
+    d instanceof VideoObject ||
+    (drawing === null && d instanceof TextLineObject)
+  ) {
     return ownAt(d, nx, ny, now);
   }
 
@@ -1372,7 +1377,7 @@ function turnsIn(d: DisplayObject, x: number, y: number, probe: Probe, way: numb
 
 /** turnsIn's, of what `d` itself draws. */
 function ownTurns(d: DisplayObject, x: number, y: number, probe: Probe, way: number): number {
-  if (d instanceof BitmapObject) {
+  if (d instanceof BitmapObject || d instanceof VideoObject) {
     return ownAt(d, x, y, probe) ? way : 0;
   }
 
@@ -1560,6 +1565,11 @@ function ownAt(
   if (d instanceof BitmapObject) {
     const store = d.store;
     return !!store && !store.disposed && x >= 0 && x < store.width && y >= 0 && y < store.height;
+  }
+
+  // So is a Video that shows a picture; one that shows none is not hit.
+  if (d instanceof VideoObject) {
+    return x >= 0 && x < d.boxWidth && y >= 0 && y < d.boxHeight && d.picture !== null;
   }
 
   if (d instanceof StaticTextObject) {

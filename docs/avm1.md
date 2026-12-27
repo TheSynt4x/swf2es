@@ -2707,8 +2707,8 @@ AVM1, so nothing is expected from it.
   an XML takes itself in Flash, are plain values here.
 - **Classes and natives.** `System` has no `setClipboard`,
   `showSettings`, `privateBytes` or `Product`, and `useCodepage` changes
-  nothing. `Accessibility` is a stub. Embedded video, `NetStream` playback
-  and publishing to a media server are missing. ASnative's display,
+  nothing. `Accessibility` is a stub. `NetStream` playback and publishing
+  to a media server are missing. ASnative's display,
   text, sound and I/O tables give functions that do nothing, and
   `ASconstructor` is left out. Button's prototype has only `enabled`,
   `useHandCursor`, `getDepth` and, from SWF 8, `filters`, `blendMode`
