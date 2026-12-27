@@ -196,8 +196,7 @@ export class TextObject extends DisplayObject {
   htmlSource: string | null = null;
   /** A script set the default format, which the next whole text set takes, even the text it has. */
   defaultFormatPending = false;
-  /** The default format it was made with. */
-  /** The default before any HTML: its tag's, or a new field's. */
+  /** The default format it was made with: its tag's, or a new field's. */
   readonly initialFormat: CharFormat;
   /** The default as a script set it, which AS3's HTML goes back to; null where its edits have left it so. */
   private scriptedDefault: CharFormat | null = null;
